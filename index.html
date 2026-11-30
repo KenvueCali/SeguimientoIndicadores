@@ -271,6 +271,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .chk-item{display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer;margin:0}
 .chk-item input{width:auto;margin:0}
 .badges-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.hoy{background:linear-gradient(135deg,rgba(14,143,131,.14),rgba(124,77,255,.12));border:1px solid var(--teal);border-radius:14px;padding:16px;margin-bottom:14px}
+.hoy h2{margin:0}
+.hh-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.hh-lvl{display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border-radius:20px;background:var(--card);border:1px solid var(--gold);font-weight:700;font-size:.86rem}
+.hh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:12px 0}
+.hh-t{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.hh-t.urg{border-color:var(--coral)}
+.hh-l{font-size:.76rem;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.hh-v{font-size:1.65rem;line-height:1.15}
+.hh-s{font-size:.82rem;color:var(--mute)}
+.hh-t .up{color:var(--teal);font-weight:700}.hh-t .down{color:var(--coral);font-weight:700}
+.hh-mini{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}
+.hh-mini i{display:block;height:100%;background:var(--gold)}
+.hh-rivals{font-size:.9rem;display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:8px}
+.hh-pulse{display:flex;height:12px;border-radius:8px;overflow:hidden;margin:4px 0}
+.hoy details{margin-top:8px}.hoy summary{cursor:pointer;font-weight:700}
+.badge-chip.lock{background:var(--bg);border:1px dashed var(--line);filter:grayscale(1);opacity:.6}
 .badge-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;background:linear-gradient(135deg,rgba(244,196,78,.24),rgba(224,165,38,.14));border:1px solid var(--gold);font-size:.88rem;font-weight:700}
 
 .neg-card{border-left:5px solid var(--coral)}
@@ -1820,6 +1837,187 @@ function panelCreadorMisionesHtml(){
   </div>`;
 }
 
+// ===== Inicio "Hoy", rachas, niveles y vitrina de insignias =====
+const HITOS_RACHA = [3,7,15,30];
+function calcRachaPerfecta(){
+  const d = (H && H.dias) || [];
+  let r = 0;
+  for(const x of d){
+    if(x.indicadores && x.indicadores.length && x.indicadores.every(y => y.cumplido)) r++; else break;
+  }
+  return r;
+}
+function nivelPorInsignias(n){
+  const niveles = [
+    {min:0,  icono:'🌱', nombre:'Novato'},
+    {min:2,  icono:'🧭', nombre:'Explorador'},
+    {min:5,  icono:'⭐', nombre:'Experto'},
+    {min:10, icono:'👑', nombre:'Leyenda'}
+  ];
+  let idx = 0;
+  niveles.forEach((nv,i) => { if(n >= nv.min) idx = i; });
+  const sig = niveles[idx+1] || null;
+  return { ...niveles[idx], sig, faltan: sig ? sig.min - n : 0 };
+}
+function celebrarHitosRacha(){
+  try{
+    if(!S || S.a || S.creador || !H || !Array.isArray(H.dias)) return;
+    const r = calcRachaPerfecta();
+    const key = 'racha_hito_' + S.ced;
+    const hito = HITOS_RACHA.filter(h => r >= h).pop() || 0;
+    const raw = localStorage.getItem(key);
+    if(raw === null){ localStorage.setItem(key, String(hito)); return; }   // primera vez: sin celebrar
+    if(hito > Number(raw)){
+      localStorage.setItem(key, String(hito));
+      notify('🔥 ¡Racha de ' + hito + ' días perfectos!', 'Sigues cumpliendo todos tus indicadores. ¡No la rompas!', 'success', '', `racha-${S.ced}-${hito}`, 1000);
+    }else if(hito < Number(raw)){
+      localStorage.setItem(key, String(hito));                              // racha rota: se reinician los hitos
+    }
+  }catch(e){}
+}
+function deltaPuesto(puesto){
+  try{
+    const key = `rk_snap_${S.ced}_${vistaRk}`;
+    const hoy = new Date().toLocaleDateString('en-CA');
+    let snap = JSON.parse(localStorage.getItem(key) || 'null');
+    if(!snap || typeof snap !== 'object') snap = { fecha: hoy, puesto, previo: null };
+    else if(snap.fecha !== hoy) snap = { fecha: hoy, puesto, previo: snap.puesto };
+    else snap.puesto = puesto;
+    localStorage.setItem(key, JSON.stringify(snap));
+    return snap.previo == null ? null : snap.previo - puesto;   // positivo = subió
+  }catch(e){ return null; }
+}
+function nombreCorto(n){ return esc(String(n||'').split(' ').slice(0,2).join(' ')); }
+
+function heroHoyHtml(rk, i, pts, rkGlobal, misionesVisibles, nombreUsr, insigniasN){
+  const pd = perfectDay();
+  const racha = calcRachaPerfecta();
+  const nv = nivelPorInsignias(insigniasN);
+  const primer = esc(String(nombreUsr || '').split(' ')[0] || '');
+
+  // Puesto
+  let tPuesto = `<div class="hh-t"><span class="hh-l">🏆 Tu puesto</span><b class="hh-v">—</b><span class="hh-s">Aún sin ranking</span></div>`;
+  if(i >= 0){
+    const dl = deltaPuesto(i + 1);
+    const dTxt = dl == null ? 'Primer registro' : dl > 0 ? `<span class="up">▲ subiste ${dl}</span>` : dl < 0 ? `<span class="down">▼ bajaste ${Math.abs(dl)}</span>` : '= sin cambios';
+    tPuesto = `<div class="hh-t"><span class="hh-l">🏆 Tu puesto</span><b class="hh-v">#${i+1} <small style="font-size:.9rem;font-weight:600">de ${rk.length}</small></b><span class="hh-s">${dTxt} · ${pts} pts</span></div>`;
+  }
+
+  // Racha
+  const nextH = HITOS_RACHA.find(h => h > racha);
+  const tRacha = `<div class="hh-t"><span class="hh-l">🔥 Racha perfecta</span><b class="hh-v">${racha} <small style="font-size:.9rem;font-weight:600">día${racha===1?'':'s'}</small></b>
+    <span class="hh-s">${racha === 0 ? 'Hoy puedes empezarla' : nextH ? `Faltan ${nextH - racha} para 🔥${nextH}` : '¡Racha legendaria!'}</span>
+    <div class="hh-mini"><i style="width:${nextH ? Math.round(racha / nextH * 100) : 100}%"></i></div></div>`;
+
+  // Próximo premio acumulativo
+  const accum = ((D && D.incentivos) || []).map(enrichIncentivo).filter(n => n.tipo_meta !== 'indicador');
+  const prox = accum.filter(n => n.meta > pts).sort((a,b) => a.meta - b.meta)[0];
+  let tPremio;
+  if(prox){
+    const pct = Math.min(100, Math.round(pts / Math.max(1, prox.meta) * 100));
+    tPremio = `<div class="hh-t"><span class="hh-l">🎁 Próximo premio</span><b class="hh-v">${prox.meta - pts} <small style="font-size:.9rem;font-weight:600">pts</small></b>
+      <span class="hh-s">${esc(prox.premio || prox.nombre)} · ${pct}%</span><div class="hh-mini"><i style="width:${pct}%"></i></div></div>`;
+  }else{
+    tPremio = `<div class="hh-t"><span class="hh-l">🎁 Premios</span><b class="hh-v">${accum.length ? '🏆' : '—'}</b><span class="hh-s">${accum.length ? '¡Alcanzaste todas las metas de puntos!' : 'Aún no hay premios definidos'}</span></div>`;
+  }
+
+  // Misión activa más próxima a cerrar
+  const now = new Date();
+  const BIG = 8.64e15;
+  const act = (misionesVisibles || []).filter(m => {
+    if(m._yaValidada || m._est === 'aprobada' || m._est === 'rechazada' || m._est === 'pendiente') return false;
+    if(m.fecha_inicio && new Date(m.fecha_inicio) > now) return false;
+    if(m.fecha_limite && new Date(m.fecha_limite) <= now) return false;
+    return true;
+  }).sort((a,b) => (a.fecha_limite ? new Date(a.fecha_limite).getTime() : BIG) - (b.fecha_limite ? new Date(b.fecha_limite).getTime() : BIG));
+  let tMision;
+  if(act.length){
+    const m = act[0];
+    const urg = !!(m.fecha_limite && (new Date(m.fecha_limite) - now) <= 3600000);
+    tMision = `<div class="hh-t ${urg ? 'urg' : ''}"><span class="hh-l">🚀 Misión activa${act.length > 1 ? ` (+${act.length-1} más)` : ''}</span>
+      <b style="font-size:1rem;line-height:1.25">${esc(m.titulo)}</b>
+      <span class="hh-s" data-start="${esc(m.fecha_inicio||'')}" data-deadline="${esc(m.fecha_limite||'')}">⏳ ${esc(tiempoRestante(m.fecha_limite, m.fecha_inicio))}</span>
+      <button type="button" class="gold" style="margin-top:6px;padding:4px 10px;font-size:.82rem" data-user-tab="misiones">Ir a la misión</button></div>`;
+  }else{
+    tMision = `<div class="hh-t"><span class="hh-l">🚀 Misión activa</span><b class="hh-v">—</b><span class="hh-s">No tienes misiones pendientes ahora</span></div>`;
+  }
+
+  // Rivales cercanos
+  let rivales = '';
+  if(i >= 0 && rk.length > 1){
+    const partes = [];
+    if(i > 0) partes.push(`⬆️ A <b>${Math.max(0, rk[i-1].puntos - pts)} pts</b> de <b>${nombreCorto(rk[i-1].nombre)}</b>`);
+    if(rk[i+1]) partes.push(`⬇️ <b>${nombreCorto(rk[i+1].nombre)}</b> te sigue a <b>${Math.max(0, pts - rk[i+1].puntos)} pts</b>`);
+    if(i === 0) partes.unshift('👑 ¡Vas liderando!');
+    rivales = `<div class="hh-rivals">${partes.map(x => `<span>${x}</span>`).join('')}</div>`;
+  }
+
+  // Pulso Tradicional vs Social (promedio por persona)
+  let pulso = '';
+  const eqs = { tradicional: [], social: [] };
+  (rkGlobal || []).forEach(x => { const e = getEquipo(x.nombre, x.cedula); if(eqs[e]) eqs[e].push(Number(x.puntos) || 0); });
+  if(eqs.tradicional.length && eqs.social.length){
+    const avg = a => a.reduce((x,y) => x + y, 0) / a.length;
+    const aT = avg(eqs.tradicional), aS = avg(eqs.social), tot = (aT + aS) || 1;
+    const lider = aT === aS ? 'Empate' : aT > aS ? 'Tradicional va adelante' : 'Social va adelante';
+    pulso = `<div style="margin-top:6px"><div class="row" style="font-size:.86rem"><b>⚔️ Pulso de equipos</b><span class="mute">${lider} · promedio por persona</span></div>
+      <div class="hh-pulse"><i style="width:${(aT/tot*100).toFixed(1)}%;background:var(--teal)"></i><i style="width:${(aS/tot*100).toFixed(1)}%;background:var(--purple)"></i></div>
+      <div class="row mute" style="font-size:.8rem"><span>🟢 Tradicional ${aT.toFixed(0)} pts</span><span>🟣 Social ${aS.toFixed(0)} pts</span></div></div>`;
+  }
+
+  const accion = racha > 0
+    ? `Mantén tu racha de <b>${racha} día${racha===1?'':'s'}</b>: cumple todos tus indicadores hoy${pd ? ` (+${pd} pts)` : ''}.`
+    : `Hoy puedes empezar una racha: cumple todos tus indicadores${pd ? ` (+${pd} pts)` : ''}.`;
+
+  return `<div class="hoy">
+    <div class="hh-top">
+      <h2>👋 Hola${primer ? ', ' + primer : ''}, esto es lo que importa hoy</h2>
+      <span class="hh-lvl" title="${nv.sig ? `Te faltan ${nv.faltan} insignia${nv.faltan===1?'':'s'} para ${nv.sig.icono} ${nv.sig.nombre}` : 'Nivel máximo'}">${nv.icono} Nivel ${nv.nombre}</span>
+    </div>
+    <div class="hh-grid">${tPuesto}${tRacha}${tPremio}${tMision}</div>
+    ${rivales}
+    <div class="row" style="gap:8px"><span>🎯 ${accion}</span><button type="button" class="sec" style="padding:4px 10px;font-size:.84rem" data-user-action="post">✨ Postular una atención</button></div>
+    ${pulso}
+    <details><summary>💡 ¿Cómo se ganan los puntos?</summary>
+      <ul class="mute" style="margin:6px 0 0;padding-left:20px;font-size:.9rem">
+        <li><b>Indicadores:</b> cada indicador cumplido en el día suma puntos. Un <b>día perfecto</b> es cumplir todos.</li>
+        <li><b>Racha:</b> días perfectos seguidos. Hitos en 3, 7, 15 y 30 días.</li>
+        <li><b>Misiones:</b> complétalas, envía la evidencia y al validarse ganas puntos e insignia.</li>
+        <li><b>Atenciones increíbles:</b> postula un caso; si se aprueba ganas <b>${PTS_INCREIBLE} pts</b>.</li>
+        <li><b>Mal comportamiento:</b> es informativo, <b>no resta</b> puntos.</li>
+      </ul>
+    </details>
+  </div>`;
+}
+
+function vitrinaInsignias(ganadas, visibles){
+  const n = ganadas.length;
+  const nv = nivelPorInsignias(n);
+  const ganIds = new Set(ganadas.map(m => String(m.id)));
+  const bloqueadas = (visibles || []).filter(m => !ganIds.has(String(m.id)) && !m._yaValidada && m._est !== 'aprobada' && m._est !== 'rechazada');
+  const pct = nv.sig ? Math.min(100, Math.round((n - nv.min) / (nv.sig.min - nv.min) * 100)) : 100;
+  return `<div class="card" style="border-left:5px solid var(--gold)">
+    <div class="row">
+      <div>
+        <h3 style="margin:0">🏅 Mi vitrina de insignias (${n} ganada${n===1?'':'s'}${bloqueadas.length ? ` · ${bloqueadas.length} por conseguir` : ''})</h3>
+        <div class="mute">Las ganadas se desbloquean cuando el admin valida una misión. Toca una para compartir su imagen.</div>
+      </div>
+      <span class="hh-lvl">${nv.icono} Nivel ${nv.nombre}</span>
+    </div>
+    <div class="hh-mini" style="height:8px;margin-top:10px"><i style="width:${pct}%"></i></div>
+    <div class="mute" style="font-size:.84rem;margin-top:3px">${nv.sig ? `Te ${nv.faltan===1?'falta':'faltan'} <b>${nv.faltan}</b> insignia${nv.faltan===1?'':'s'} para ${nv.sig.icono} <b>${nv.sig.nombre}</b>` : '👑 ¡Alcanzaste el nivel máximo!'}</div>
+    ${(n || bloqueadas.length)
+      ? `<div class="badges-grid">${ganadas.map(m => `
+          <button type="button" class="badge-chip" onclick='copiarImagenLogro(${jsArg(m.titulo)}, ${Number(m.puntos)||0}, ${jsArg(m.insignia_icono)}, ${jsArg(m.insignia_nombre)})'>
+            <span>${esc(m.insignia_icono)}</span><span>${esc(m.insignia_nombre)}</span><span class="mute" style="font-size:.78rem">· Compartir</span>
+          </button>`).join('')}${bloqueadas.map(m => `
+          <button type="button" class="badge-chip lock" data-user-tab="misiones" title="${esc('Completa «' + m.titulo + '» para desbloquearla')}">
+            <span>🔒</span><span>${esc(m.insignia_nombre)}</span>
+          </button>`).join('')}</div>`
+      : '<p class="mute" style="margin:8px 0 0">Aún no hay insignias por conseguir ni ganadas este mes.</p>'}
+  </div>`;
+}
+
 function drawUser(){
   const nombreUsr = (D && D.nombre) ? D.nombre : 'Usuario';
   const mesAct = (D && D.mes) ? D.mes : '';
@@ -1845,6 +2043,7 @@ function drawUser(){
   }).length;
   const insigniasGanadas = getInsigniasGanadasUsuario();
   const dgUser = getDesglosePuntosUsuario(pts);
+  celebrarHitosRacha();
   const misPropPend = MISIONES_PROPUESTAS.filter(p => String(p.creador_ced) === String(S.ced) && p.estado === 'pendiente').length;
 
   const navUser = `<div class="tabs">
@@ -1855,24 +2054,7 @@ function drawUser(){
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
   </div>`;
 
-  const bloqueInsignias = `<div class="card" style="border-left:5px solid var(--gold)">
-    <div class="row">
-      <div>
-        <h3 style="margin:0">🏅 Mis insignias ganadas (${insigniasGanadas.length})</h3>
-        <div class="mute">Se desbloquean cuando el admin valida una misión completada. Haz clic para compartir su imagen.</div>
-      </div>
-    </div>
-    ${insigniasGanadas.length
-      ? `<div class="badges-grid">${insigniasGanadas.map(m => `
-          <button type="button" class="badge-chip" onclick='copiarImagenLogro(${jsArg(m.titulo)}, ${Number(m.puntos)||0}, ${jsArg(m.insignia_icono)}, ${jsArg(m.insignia_nombre)})'>
-            <span>${esc(m.insignia_icono)}</span>
-            <span>${esc(m.insignia_nombre)}</span>
-            <span class="mute" style="font-size:.78rem">· Compartir</span>
-          </button>
-        `).join('')}</div>`
-      : '<p class="mute" style="margin:8px 0 0">Aún no has ganado insignias de misiones validadas este mes.</p>'
-    }
-  </div>`;
+  const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
 
   let cuerpoUser = '';
   if(userTab === 'dashboard'){
@@ -1898,7 +2080,7 @@ function drawUser(){
       <p class="mute">Vista general de todas las personas y sus puntos negativos informativos (<b>1 pt</b> por reporte · <b>no resta puntos</b> del ranking). El envío de reportes es anónimo.</p>
     </div>` + seccionNegativosUsuario(miEq);
   }else{
-    cuerpoUser = `
+    cuerpoUser = heroHoyHtml(rkActivo, iAct, pts, rkGlobal, misionesVisibles, nombreUsr, insigniasGanadas.length) + `
     <div class="lay">
     <aside>
       <div class="row" style="margin-bottom:6px">
