@@ -287,6 +287,25 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .hh-rivals{font-size:.9rem;display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:8px}
 .hh-pulse{display:flex;height:12px;border-radius:8px;overflow:hidden;margin:4px 0}
 .hoy details{margin-top:8px}.hoy summary{cursor:pointer;font-weight:700}
+.info-wrap{position:relative;display:inline-block;vertical-align:middle;margin-left:6px}
+.info-btn{width:24px;height:24px;padding:0;margin:0;border-radius:50%;background:var(--bg);color:var(--teal);border:1.5px solid var(--teal);font-weight:800;font-size:.85rem;line-height:1;cursor:help}
+.info-pop{display:none;position:absolute;z-index:40;top:30px;left:0;width:min(280px,80vw);background:#0f2a43;color:#fff;border-radius:10px;padding:10px 12px;font-size:.85rem;font-weight:400;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.info-wrap:hover .info-pop,.info-wrap:focus-within .info-pop,.info-wrap.open .info-pop{display:block}
+.reward-strip{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,rgba(224,165,38,.22),rgba(224,165,38,.06));border:1px dashed var(--gold)}
+.rw-pts{font-weight:800;font-size:1.25rem;color:#c98a0b}
+.rw-badge{font-size:1.8rem;line-height:1}
+.mstep{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;font-size:.78rem}
+.mstep span{padding:3px 9px;border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--mute);font-weight:700}
+.mstep .ok{background:rgba(14,143,131,.15);border-color:var(--teal);color:var(--teal)}
+.mstep .now{background:var(--purple);border-color:var(--purple);color:#fff}
+.cta-mision{background:linear-gradient(135deg,var(--purple),#a066ff);color:#fff;border:0;font-weight:800;font-size:1rem;padding:12px 18px;border-radius:12px;box-shadow:0 6px 18px rgba(124,77,255,.4);animation:ctaPulse 1.8s ease-in-out infinite}
+.cta-mision.go{background:linear-gradient(135deg,var(--teal),#14b8a6);box-shadow:0 6px 18px rgba(14,143,131,.4)}
+@keyframes ctaPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+.reto-card.urgente{border-left-color:var(--coral);animation:urgGlow 1.6s ease-in-out infinite}
+.reto-card.urgente .timer-pill{background:var(--coral);color:#fff;border-color:var(--coral)}
+@keyframes urgGlow{0%,100%{box-shadow:0 2px 8px rgba(15,42,67,.04)}50%{box-shadow:0 0 0 4px rgba(214,84,63,.25)}}
+@keyframes confFall{to{transform:translateY(110vh) rotate(540deg);opacity:.9}}
+@media(prefers-reduced-motion:reduce){.cta-mision,.reto-card.urgente{animation:none}}
 .badge-chip.lock{background:var(--bg);border:1px dashed var(--line);filter:grayscale(1);opacity:.6}
 .badge-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;background:linear-gradient(135deg,rgba(244,196,78,.24),rgba(224,165,38,.14));border:1px solid var(--gold);font-size:.88rem;font-weight:700}
 
@@ -833,6 +852,12 @@ async function loadExtras(){
     ASIGNACIONES_EQ = { ...ASIGNACIONES_EQ, ...freshMap };
     localStorage.setItem('eq_map', JSON.stringify(ASIGNACIONES_EQ));
   }catch(e){}
+  if(nivelesRpcDisponible){
+    try{
+      const lst = normalizarNiveles(await rpc('obtener_niveles_insignias', {}));
+      if(lst){ NIVELES = lst; localStorage.setItem('niveles_insignias', JSON.stringify(lst)); }
+    }catch(e){ nivelesRpcDisponible = false; }
+  }
   try{
     const cfg = await rpc('obtener_config_ranking', {});
     if(cfg && typeof cfg.puntos_atencion_increible === 'number'){
@@ -850,7 +875,7 @@ function buildSignature(d, h, mis, vals, props){
   const mSig = (mis||[]).map(m=>`${m.id}:${m.fecha_inicio||''}:${m.fecha_limite||''}:${m.estado_usuario||''}:${(m.pendientes_validacion||[]).map(x=>x.cedula).join(',')}:${(m.completados||[]).length}:${m.completada?1:0}`).join('|');
   const vSig = (vals||[]).map(v=>`${v.incentivo_id}:${v.cedula}:${v.estado}`).join('|');
   const pSig = (props||[]).map(x=>`${x.prop_id}:${x.estado}`).join('|');
-  return `${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}`;
+  return `${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}::${NIVELES.map(n=>n.min+n.nombre+n.icono).join(',')}`;
 }
 
 function detectarYNotificarCambios(prevState, nextState){
@@ -873,6 +898,7 @@ function detectarYNotificarCambios(prevState, nextState){
         const fueRechazada = (!oldM || oldM.estado_usuario !== 'rechazada') && m.estado_usuario === 'rechazada';
         if(fueAprobada){
           setEstadoLocalMision(m.id, 'aprobada');
+          lanzarConfeti();
           notify(
             '🏅 ¡Misión validada!',
             `Ganaste +${m.puntos} pts y tu insignia ${m.insignia_icono} ${m.insignia_nombre}.`,
@@ -1122,6 +1148,14 @@ function setupRealtime(){
       );
     }
     scheduleRealtimeSync(false);
+  });
+
+  rtChannel.on('broadcast', { event: 'niveles_actualizados' }, ({ payload }) => {
+    const l = normalizarNiveles(payload && payload.niveles);
+    if(!l) return;
+    NIVELES = l;
+    localStorage.setItem('niveles_insignias', JSON.stringify(l));
+    if(S && !S.a) scheduleRealtimeSync(false);
   });
 
   rtChannel.on('broadcast', { event: 'mision_publicada' }, ({ payload }) => {
@@ -1847,17 +1881,82 @@ function calcRachaPerfecta(){
   }
   return r;
 }
+const NIVELES_DEFAULT = [
+  {min:0,  icono:'🌱', nombre:'Novato'},
+  {min:2,  icono:'🧭', nombre:'Explorador'},
+  {min:5,  icono:'⭐', nombre:'Experto'},
+  {min:10, icono:'👑', nombre:'Leyenda'}
+];
+function normalizarNiveles(arr){
+  if(typeof arr === 'string'){ try{ arr = JSON.parse(arr); }catch(e){ return null; } }
+  if(!Array.isArray(arr)) return null;
+  const vistos = new Set();
+  const lista = arr.map(n => ({
+    nombre: String((n && n.nombre) || '').trim().slice(0, 24),
+    icono: String((n && n.icono) || '🏅').trim().slice(0, 4) || '🏅',
+    min: Math.max(0, Math.floor(Number(n && n.min) || 0))
+  })).filter(n => n.nombre).sort((a,b) => a.min - b.min)
+    .filter(n => { if(vistos.has(n.min)) return false; vistos.add(n.min); return true; });
+  if(lista.length < 2) return null;
+  lista[0].min = 0;
+  return lista.slice(0, 8);
+}
+let NIVELES = normalizarNiveles(localStorage.getItem('niveles_insignias')) || NIVELES_DEFAULT.map(x => ({...x}));
+let nivelesDraft = null, nivelesRpcDisponible = true;
 function nivelPorInsignias(n){
-  const niveles = [
-    {min:0,  icono:'🌱', nombre:'Novato'},
-    {min:2,  icono:'🧭', nombre:'Explorador'},
-    {min:5,  icono:'⭐', nombre:'Experto'},
-    {min:10, icono:'👑', nombre:'Leyenda'}
-  ];
   let idx = 0;
-  niveles.forEach((nv,i) => { if(n >= nv.min) idx = i; });
-  const sig = niveles[idx+1] || null;
-  return { ...niveles[idx], sig, faltan: sig ? sig.min - n : 0 };
+  NIVELES.forEach((nv,i) => { if(n >= nv.min) idx = i; });
+  const sig = NIVELES[idx+1] || null;
+  return { ...NIVELES[idx], sig, faltan: sig ? sig.min - n : 0 };
+}
+function nivelesAdminCard(){
+  const rows = nivelesDraft || NIVELES;
+  return `<div class="card" style="border-left:5px solid var(--gold)">
+    <h3 style="margin:0">🏆 Niveles de los usuarios</h3>
+    <p class="mute" style="margin:4px 0 8px">Define cuántas <b>insignias ganadas</b> necesita un usuario para llegar a cada nivel (mínimo 2 y máximo 8 niveles). El primer nivel siempre empieza en 0.</p>
+    ${rows.map((n,i) => `<div class="row" style="gap:6px;margin:6px 0;justify-content:flex-start;flex-wrap:wrap">
+      <input value="${esc(n.icono)}" maxlength="4" style="width:60px;margin:0;text-align:center" aria-label="Icono del nivel ${i+1}" onchange="nivelEdit(${i},'icono',this.value)">
+      <input value="${esc(n.nombre)}" maxlength="24" style="width:170px;margin:0" aria-label="Nombre del nivel ${i+1}" onchange="nivelEdit(${i},'nombre',this.value)">
+      <span class="mute" style="font-size:.82rem">desde</span>
+      <input type="number" min="0" value="${n.min}" ${i===0?'disabled':''} style="width:80px;margin:0" aria-label="Insignias necesarias para el nivel ${i+1}" onchange="nivelEdit(${i},'min',this.value)">
+      <span class="mute" style="font-size:.82rem">insignias</span>
+      ${rows.length > 2 && i > 0 ? `<button type="button" class="sec" style="padding:4px 10px" aria-label="Quitar nivel" onclick="nivelQuitar(${i})">🗑</button>` : ''}
+    </div>`).join('')}
+    <div class="row" style="gap:8px;margin-top:8px;justify-content:flex-start;flex-wrap:wrap">
+      <button type="button" class="sec" ${rows.length >= 8 ? 'disabled' : ''} onclick="nivelAgregar()">+ Agregar nivel</button>
+      <button type="button" class="gold" onclick="guardarNiveles()">Guardar niveles</button>
+      <button type="button" class="sec" onclick="nivelesRestaurar()">Restaurar por defecto</button>
+    </div>
+  </div>`;
+}
+function nivelesBorrador(){ if(!nivelesDraft) nivelesDraft = NIVELES.map(x => ({...x})); return nivelesDraft; }
+function nivelEdit(i, campo, val){
+  const d = nivelesBorrador();
+  if(!d[i]) return;
+  if(campo === 'min') d[i].min = Math.max(0, Math.floor(Number(val) || 0));
+  else d[i][campo] = String(val);
+}
+function nivelAgregar(){ const d = nivelesBorrador(); d.push({nombre:'Nuevo nivel', icono:'🏅', min:(d[d.length-1].min || 0) + 5}); drawAdmin(); }
+function nivelQuitar(i){ const d = nivelesBorrador(); if(d.length > 2 && i > 0) d.splice(i,1); drawAdmin(); }
+function nivelesRestaurar(){ nivelesDraft = NIVELES_DEFAULT.map(x => ({...x})); drawAdmin(); }
+async function guardarNiveles(){
+  const src = nivelesDraft || NIVELES;
+  const mins = src.map(n => n.min);
+  if(new Set(mins).size !== mins.length){ alert('Dos niveles no pueden empezar en la misma cantidad de insignias.'); return; }
+  if(src.some(n => !String(n.nombre || '').trim())){ alert('Todos los niveles necesitan un nombre.'); return; }
+  const lista = normalizarNiveles(src);
+  if(!lista){ alert('Define al menos 2 niveles válidos.'); return; }
+  NIVELES = lista; nivelesDraft = null;
+  localStorage.setItem('niveles_insignias', JSON.stringify(NIVELES));
+  broadcastEvent('niveles_actualizados', { niveles: NIVELES });
+  try{
+    await rpc('admin_set_niveles_insignias', { p_admin: S.clave, p_niveles: NIVELES });
+    nivelesRpcDisponible = true;
+    notify('🏆 Niveles guardados', 'Todos los usuarios verán los nuevos niveles.', 'success');
+  }catch(e){
+    notify('⚠️ Niveles guardados solo en este navegador', 'Para que todos los usuarios los vean falta crear las funciones en Supabase (archivo niveles_insignias.sql).', 'warn', '', 'niveles-local', 1000);
+  }
+  drawAdmin();
 }
 function celebrarHitosRacha(){
   try{
@@ -2018,6 +2117,38 @@ function vitrinaInsignias(ganadas, visibles){
   </div>`;
 }
 
+function lanzarConfeti(){
+  try{
+    if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const em = ['🎉','✨','🏅','⭐','🔥','🎊'];
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:200';
+    for(let i = 0; i < 28; i++){
+      const sp = document.createElement('span');
+      sp.textContent = em[i % em.length];
+      sp.style.cssText = `position:absolute;top:-30px;left:${Math.random()*100}%;font-size:${18+Math.random()*18}px;animation:confFall ${2+Math.random()*1.6}s ease-in ${Math.random()*.5}s forwards`;
+      box.appendChild(sp);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 4500);
+  }catch(e){}
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.info-btn');
+  document.querySelectorAll('.info-wrap.open').forEach(w => { if(!b || w !== b.parentElement) w.classList.remove('open'); });
+  if(b) b.parentElement.classList.toggle('open');
+});
+function prioridadMision(m){
+  const now = new Date();
+  const comp = !!m._yaValidada || m._est === 'aprobada' || !!m.completada;
+  if(comp) return 3;
+  if(m._est === 'rechazada') return 4;
+  if(m._est === 'pendiente') return 1;
+  if(m.fecha_inicio && new Date(m.fecha_inicio) > now) return 2;
+  if(m.fecha_limite && new Date(m.fecha_limite) < now) return 4;
+  return 0;
+}
+
 function drawUser(){
   const nombreUsr = (D && D.nombre) ? D.nombre : 'Usuario';
   const mesAct = (D && D.mes) ? D.mes : '';
@@ -2170,7 +2301,9 @@ function tiempoRestante(fechaLimite, fechaInicio=''){
 }
 
 function seccionRetosUsuario(){
-  const lista = getMisionesVisiblesUsuario();
+  const BIGM = 8.64e15;
+  const lista = getMisionesVisiblesUsuario().sort((a,b) => prioridadMision(a) - prioridadMision(b)
+    || (a.fecha_limite ? new Date(a.fecha_limite).getTime() : BIGM) - (b.fecha_limite ? new Date(b.fecha_limite).getTime() : BIGM));
   if(!lista.length) return '<div class="card"><p class="mute" style="margin:0">No hay misiones activas o pendientes por mostrar en este momento.</p></div>';
 
   return lista.map(m => {
@@ -2182,11 +2315,21 @@ function seccionRetosUsuario(){
     const vencidaSinCompletar = !completada && !rechazada && !pendienteVal && !noIniciada && !!(m.fecha_limite && new Date(m.fecha_limite) < now);
     const aceptada = !completada && !rechazada && !pendienteVal && !vencidaSinCompletar && !noIniciada && (m._est === 'aceptada' || m.obligatoria);
     const cardCls = completada ? 'done' : (rechazada || vencidaSinCompletar) ? 'oblig-card' : m.obligatoria ? 'oblig-card' : aceptada ? 'accepted' : '';
+    const activaM = !completada && !rechazada && !pendienteVal && !vencidaSinCompletar && !noIniciada;
+    const urgente = activaM && !!m.fecha_limite && (new Date(m.fecha_limite) - now) <= 3600000;
+    const paso = completada ? 4 : pendienteVal ? 2 : aceptada ? 1 : 0;
+    const infoEv = (!completada && !rechazada && !vencidaSinCompletar && !pendienteVal)
+      ? `<span class="info-wrap"><button type="button" class="info-btn" aria-label="¿Qué evidencia necesito?">?</button><span class="info-pop" role="tooltip"><b>📸 ¿Qué evidencia necesito?</b><br>${m.evidencia ? esc(m.evidencia) : 'Una foto o captura que demuestre que cumpliste la misión.'}<br><br>Envíala a tu jefe y luego marca la misión como completada para validar tus puntos y desbloquear tu insignia.${m.obligatoria ? '<br><br>🔒 Misión obligatoria: no se puede omitir.' : ''}</span></span>`
+      : '';
+    const stepper = (!rechazada && !vencidaSinCompletar && !noIniciada)
+      ? `<div class="mstep">${['✋ Aceptar','📸 Evidencia','⏳ Validación','🏅 Insignia'].map((t,k) => `<span class="${k < paso ? 'ok' : k === paso ? 'now' : ''}">${t}</span>`).join('')}</div>` : '';
+    const premio = (!completada && !rechazada && !vencidaSinCompletar)
+      ? `<div class="reward-strip"><span class="rw-pts">+${Number(m.puntos)||0} pts</span><span class="rw-badge">${esc(m.insignia_icono)}</span><span>Desbloqueas la insignia <b>${esc(m.insignia_nombre)}</b></span></div>` : '';
 
-    return `<div class="card reto-card ${cardCls}">
+    return `<div class="card reto-card ${cardCls} ${urgente ? 'urgente' : ''}">
       <div class="row">
         <div>
-          <b style="font-size:1.1rem">${esc(m.titulo)}</b>
+          <b style="font-size:1.1rem">${esc(m.titulo)}</b>${infoEv}
           <span class="tag ${completada?'aprobada':(rechazada||vencidaSinCompletar)?'rechazada':noIniciada?'pendiente':pendienteVal?'pendiente':aceptada?'aceptada':''}" style="margin-left:6px">
             ${completada ? 'Validada · +' + m.puntos + ' pts' : rechazada ? 'Rechazada' : vencidaSinCompletar ? 'Fuera de tiempo' : noIniciada ? 'Próxima · +' + m.puntos + ' pts' : '+' + m.puntos + ' pts'}
           </span>
@@ -2199,9 +2342,9 @@ function seccionRetosUsuario(){
       </div>
       ${(m.fecha_inicio || m.fecha_limite) ? `<div class="mute" style="font-size:.82rem;margin-top:4px">🗓️ ${esc(resumenVigencia(m.fecha_inicio, m.fecha_limite))}</div>` : ''}
       ${m.descripcion ? `<p style="margin:6px 0">${esc(m.descripcion)}</p>` : ''}
-      <div class="ev-box">
-        <b>📸 Evidencia:</b> ${completada ? 'Esta misión ya fue validada y tus puntos ya fueron asignados; no puede realizarse nuevamente.' : noIniciada ? `Esta misión abrirá el <b>${esc(fmtFechaCorta(m.fecha_inicio))}</b>.` : (m.obligatoria ? 'Esta misión es <b>obligatoria</b> y no se puede omitir. ' : '') + 'Envía la foto/captura al jefe y marca que la completaste para validar tus puntos y desbloquear tu insignia.'}
-      </div>
+      ${premio}
+      ${noIniciada ? `<div class="mute" style="font-size:.86rem;margin:4px 0">🔔 Se habilita el <b>${esc(fmtFechaCorta(m.fecha_inicio))}</b>. Te avisaremos con una alerta cuando abra.</div>` : ''}
+      ${stepper}
       <div style="margin-top:8px">
         ${completada
           ? `<div class="row">
@@ -2230,12 +2373,12 @@ function seccionRetosUsuario(){
                    <label for="ev-nota-${m.id}" style="font-size:.85rem">Evidencia o nota (opcional)</label>
                    <input id="ev-nota-${m.id}" placeholder="Opcional: escribe enlace o detalle de tu evidencia enviada al jefe">
                    <div class="row" style="gap:8px">
-                     <button type="button" onclick='marcarMisionCompletada(${Number(m.id)}, ${jsArg(m.titulo)})'>✔ Marcar como completada</button>
+                     <button type="button" class="cta-mision go" onclick='marcarMisionCompletada(${Number(m.id)}, ${jsArg(m.titulo)})'>✅ ¡Ya la hice! Marcar como completada</button>
                      ${!m.obligatoria ? `<button type="button" class="sec" onclick='omitirMision(${Number(m.id)}, ${jsArg(m.titulo)})'>Omitir misión</button>` : ''}
                    </div>
                  </div>`
               : `<div class="row" style="gap:8px">
-                   <button type="button" onclick='aceptarMision(${Number(m.id)}, ${jsArg(m.titulo)})'>✋ Aceptar misión o reto</button>
+                   <button type="button" class="cta-mision" onclick='aceptarMision(${Number(m.id)}, ${jsArg(m.titulo)})'>🚀 ¡Aceptar el reto y ganar +${Number(m.puntos)||0} pts!</button>
                    ${!m.obligatoria ? `<button type="button" class="sec" onclick='omitirMision(${Number(m.id)}, ${jsArg(m.titulo)})'>Omitir</button>` : ''}
                  </div>`
         }
@@ -2313,6 +2456,7 @@ async function marcarMisionCompletada(misionId, tituloMision='Misión'){
   const ahoraIso = new Date().toISOString();
 
   setEstadoLocalMision(misionId, 'pendiente');
+  lanzarConfeti();
   guardarPendienteLocalMision(misionId, res.cedula, res.nombre, nota, ahoraIso);
   MISIONES = enrichMisiones(MISIONES);
 
@@ -3186,7 +3330,7 @@ function adminMisionesView(){
     }).join('') : '<p class="mute" style="margin:0">Ningún usuario tiene misiones pendientes de aprobación en este momento.</p>'}
   </div>`;
 
-  return `${bandejaPropuestas}${bandejaPendientes}
+  return `${nivelesAdminCard()}${bandejaPropuestas}${bandejaPendientes}
   <div class="card">
     <h3 style="margin-bottom:8px">Crear nueva misión o reto con insignia</h3>
     <label for="m-tit" style="font-size:.85rem">Nombre de la misión</label>
@@ -3707,6 +3851,7 @@ async function lote(){
 
 Object.assign(window, {
   out, drawUser, drawAdmin, syncState, playTone, notify,
+  nivelEdit, nivelAgregar, nivelQuitar, nivelesRestaurar, guardarNiveles,
   alternarRolCreador, guardarClaveCreador, yaTieneMisionValidada,
   setUserTab, setVistaRk, setVistaNeg,
   toggleSelectorAlgunosCreador, enviarPropuestaMision, resolverPropuestaMision,
