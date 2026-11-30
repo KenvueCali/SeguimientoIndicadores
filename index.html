@@ -414,6 +414,27 @@ function fmtDias(n){
   const num = Number(n) || 0;
   return num + (num === 1 ? ' día' : ' días');
 }
+function validarRangoFechasMision(inicioIso, finIso){
+  if(inicioIso && finIso && new Date(finIso) <= new Date(inicioIso)){
+    alert('La fecha y hora de fin debe ser posterior a la fecha y hora de inicio.');
+    return false;
+  }
+  return true;
+}
+function fmtFechaCorta(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return '';
+  return d.toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+}
+function resumenVigencia(fechaInicio, fechaFin){
+  const fIni = fmtFechaCorta(fechaInicio);
+  const fFin = fmtFechaCorta(fechaFin);
+  if(fIni && fFin) return `Vigencia: ${fIni} → ${fFin}`;
+  if(fIni) return `Inicia: ${fIni}`;
+  if(fFin) return `Hasta: ${fFin}`;
+  return 'Sin rango de fechas definido';
+}
 function resolverDatosUsuario(cedula, nombreRaw=''){
   const cedStr = String(cedula || '').trim();
   const users = (D && Array.isArray(D.usuarios)) ? D.usuarios : [];
@@ -564,13 +585,15 @@ function setEstadoLocalMision(misionId, estado){
   MISIONES_LOCAL[k][String(misionId)] = estado;
   localStorage.setItem('misiones_estado_local', JSON.stringify(MISIONES_LOCAL));
 }
-function saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono){
+function saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, fechaInicio=null, fechaFin=null){
   MISIONES_META_LOCAL[norm(titulo)] = {
     obligatoria: !!obligatoria,
     asignacion_tipo: asignacionTipo || 'todos',
     asignados_cedulas: asignadosCedulas || [],
     insignia_nombre: insigniaNombre || ('Insignia: ' + titulo),
-    insignia_icono: insigniaIcono || '🏅'
+    insignia_icono: insigniaIcono || '🏅',
+    fecha_inicio: fechaInicio || null,
+    fecha_limite: fechaFin || null
   };
   localStorage.setItem('misiones_meta_local', JSON.stringify(MISIONES_META_LOCAL));
 }
@@ -585,6 +608,13 @@ function enrichMisiones(rawList){
       : (metaLoc.asignados_cedulas || []).map(String);
     const insignia_nombre = (m.insignia_nombre && m.insignia_nombre.trim()) || metaLoc.insignia_nombre || ('Insignia: ' + titulo);
     const insignia_icono = (m.insignia_icono && m.insignia_icono.trim()) || metaLoc.insignia_icono || '🏅';
+    // Prioriza el valor guardado en Supabase (m.fecha_inicio / m.fecha_limite) y recurre al local si no viene de BD
+    const fecha_inicio = (m.fecha_inicio !== undefined && m.fecha_inicio !== null && m.fecha_inicio !== '')
+      ? m.fecha_inicio
+      : (metaLoc.fecha_inicio || null);
+    const fecha_limite = (m.fecha_limite !== undefined && m.fecha_limite !== null && m.fecha_limite !== '')
+      ? m.fecha_limite
+      : (metaLoc.fecha_limite || null);
 
     const remPend = Array.isArray(m.pendientes_validacion) ? m.pendientes_validacion : [];
     const locPend = MISIONES_PENDIENTES_LOCAL[String(m.id)] || [];
@@ -614,6 +644,8 @@ function enrichMisiones(rawList){
       asignados_cedulas,
       insignia_nombre,
       insignia_icono,
+      fecha_inicio,
+      fecha_limite,
       pendientes_validacion: Array.from(mapPend.values())
     };
   });
@@ -768,7 +800,7 @@ function buildSignature(d, h, mis, vals, props){
   const pend = ((d && d.pendientes) || []).map(p=>`${p.id}`).join(',');
   const upd = h && h.actualizado ? h.actualizado : '';
   const rk = ((d && d.ranking) || []).map(r=>`${r.nombre}:${r.puntos}`).join('|');
-  const mSig = (mis||[]).map(m=>`${m.id}:${m.estado_usuario||''}:${(m.pendientes_validacion||[]).map(x=>x.cedula).join(',')}:${(m.completados||[]).length}:${m.completada?1:0}`).join('|');
+  const mSig = (mis||[]).map(m=>`${m.id}:${m.fecha_inicio||''}:${m.fecha_limite||''}:${m.estado_usuario||''}:${(m.pendientes_validacion||[]).map(x=>x.cedula).join(',')}:${(m.completados||[]).length}:${m.completada?1:0}`).join('|');
   const vSig = (vals||[]).map(v=>`${v.incentivo_id}:${v.cedula}:${v.estado}`).join('|');
   const pSig = (props||[]).map(x=>`${x.prop_id}:${x.estado}`).join('|');
   return `${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}`;
@@ -1068,7 +1100,7 @@ function setupRealtime(){
       `🌟 Postulación de ${res.nombre}`,
       `CC ${res.cedula || 'N/A'} · Caso ${payload?.caso || 'sin número'}.`,
       'alert',
-      `<button type="button" class="gold" onclick="bellOpen=true;tab='post';drawAdmin()">Ver en campana</button>`,
+      `<button type="button" class="gold" onclick="bellOpen=true;drawAdmin()">Ver en campana</button>`,
       `evt-post-${res.cedula}-${payload?.caso || ''}`,
       20000
     );
@@ -1103,7 +1135,7 @@ function setupRealtime(){
       `🎯 Corte de ${res.nombre}`,
       `CC ${res.cedula || 'N/A'} solicitó validar "${payload?.incentivo || 'un incentivo'}".`,
       'alert',
-      `<button type="button" class="gold" onclick="bellOpen=true;tab='inc';drawAdmin()">Validar en campana</button>`,
+      `<button type="button" class="gold" onclick="bellOpen=true;drawAdmin()">Validar en campana</button>`,
       `evt-corte-${res.cedula}-${payload?.incentivo || ''}`,
       20000
     );
@@ -1164,11 +1196,13 @@ function startClockTick(){
   clockTimer = setInterval(()=>{
     let redrawNeeded = false;
     document.querySelectorAll('[data-deadline]').forEach(el=>{
-      const dl = el.getAttribute('data-deadline');
-      if(dl && new Date(dl) < new Date()){
+      const ini = el.getAttribute('data-start') || '';
+      const dl = el.getAttribute('data-deadline') || '';
+      const now = new Date();
+      if((ini && new Date(ini) > now) || (dl && new Date(dl) < now)){
         redrawNeeded = true;
       }else{
-        el.textContent = '⏳ ' + tiempoRestante(dl);
+        el.textContent = '⏳ ' + tiempoRestante(dl, ini);
       }
     });
     if(redrawNeeded && S && !S.a){
@@ -1552,6 +1586,7 @@ async function enviarPropuestaMision(){
   const titulo = $('#cm-tit').value.trim();
   const descripcion = $('#cm-desc').value.trim();
   const puntos = +$('#cm-pts').value;
+  const inicio = $('#cm-ini').value ? new Date($('#cm-ini').value).toISOString() : null;
   const limite = $('#cm-lim').value ? new Date($('#cm-lim').value).toISOString() : null;
   const obligatoria = $('#cm-oblig').checked;
   const asignacionTipo = $('#cm-asig-tipo').value;
@@ -1562,6 +1597,7 @@ async function enviarPropuestaMision(){
   const insigniaNombre = ($('#cm-ins-nom').value || ('Insignia: ' + titulo)).trim();
 
   if(!titulo || !puntos){ alert('Ingresa el nombre de la misión y los puntos'); return; }
+  if(!validarRangoFechasMision(inicio, limite)) return;
   if(asignacionTipo === 'algunos' && !asignadosCedulas.length){
     alert('Selecciona al menos una persona para asignar la misión');
     return;
@@ -1573,6 +1609,7 @@ async function enviarPropuestaMision(){
     titulo,
     descripcion,
     puntos,
+    fecha_inicio: inicio,
     fecha_limite: limite,
     obligatoria,
     asignacion_tipo: asignacionTipo,
@@ -1607,9 +1644,10 @@ function panelCreadorMisionesHtml(){
     <input id="cm-tit" placeholder="Nombre de la misión">
     <label for="cm-desc" style="font-size:.85rem">Descripción o reglas del reto</label>
     <textarea id="cm-desc" rows="2" placeholder="Descripción o reglas del reto"></textarea>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
       <div><label for="cm-pts" style="font-size:.85rem">Puntos que otorga</label><input id="cm-pts" type="number" placeholder="Ej: 10"></div>
-      <div><label for="cm-lim" style="font-size:.85rem">Disponible hasta (fecha y hora)</label><input id="cm-lim" type="datetime-local"></div>
+      <div><label for="cm-ini" style="font-size:.85rem">Disponible desde (inicio)</label><input id="cm-ini" type="datetime-local"></div>
+      <div><label for="cm-lim" style="font-size:.85rem">Disponible hasta (fin)</label><input id="cm-lim" type="datetime-local"></div>
     </div>
     <div style="display:grid;grid-template-columns:110px 1fr;gap:8px">
       <div><label for="cm-ins-ico" style="font-size:.85rem">Ícono insignia</label><input id="cm-ins-ico" value="🏅" maxlength="8"></div>
@@ -1650,6 +1688,7 @@ function panelCreadorMisionesHtml(){
           <div>
             <b>${esc(pr.titulo)}</b> <span class="tag aprobada">+${pr.puntos} pts</span> <span class="tag badge-pill">${esc(pr.insignia_icono)} ${esc(pr.insignia_nombre)}</span>
             <div class="mute" style="font-size:.82rem">${esc(pr.descripcion || '')}</div>
+            <div class="mute" style="font-size:.78rem">${esc(resumenVigencia(pr.fecha_inicio, pr.fecha_limite))}</div>
           </div>
           <span class="tag ${pr.estado==='aprobada'?'aprobada':pr.estado==='rechazada'?'rechazada':'pendiente'}">${pr.estado==='aprobada'?'Aprobada y publicada':pr.estado==='rechazada'?'Rechazada por admin':'Pendiente de aprobación del admin'}</span>
         </div>
@@ -1807,9 +1846,17 @@ function drawUser(){
   ${cuerpoUser}`;
 }
 
-function tiempoRestante(fechaLimite){
+function tiempoRestante(fechaLimite, fechaInicio=''){
+  const now = new Date();
+  if(fechaInicio && new Date(fechaInicio) > now){
+    const diffIni = new Date(fechaInicio) - now;
+    const hrs = Math.floor(diffIni / 3600000);
+    const mins = Math.floor((diffIni % 3600000) / 60000);
+    if(hrs >= 24) return `Inicia en ${Math.floor(hrs/24)}d ${hrs%24}h ${mins}m`;
+    return `Inicia en ${hrs}h ${mins}m`;
+  }
   if(!fechaLimite) return 'Sin límite de tiempo';
-  const diff = new Date(fechaLimite) - new Date();
+  const diff = new Date(fechaLimite) - now;
   if(diff <= 0) return 'Tiempo agotado';
   const hrs = Math.floor(diff / 3600000);
   const mins = Math.floor((diff % 3600000) / 60000);
@@ -1822,30 +1869,33 @@ function seccionRetosUsuario(){
   if(!lista.length) return '<div class="card"><p class="mute" style="margin:0">No hay misiones activas o pendientes por mostrar en este momento.</p></div>';
 
   return lista.map(m => {
+    const now = new Date();
+    const noIniciada = !!(m.fecha_inicio && new Date(m.fecha_inicio) > now);
     const completada = !!m._yaValidada || m._est === 'aprobada' || !!m.completada;
     const rechazada = !completada && m._est === 'rechazada';
     const pendienteVal = !completada && !rechazada && m._est === 'pendiente';
-    const vencidaSinCompletar = !completada && !rechazada && !pendienteVal && !!(m.fecha_limite && new Date(m.fecha_limite) < new Date());
-    const aceptada = !completada && !rechazada && !pendienteVal && !vencidaSinCompletar && (m._est === 'aceptada' || m.obligatoria);
+    const vencidaSinCompletar = !completada && !rechazada && !pendienteVal && !noIniciada && !!(m.fecha_limite && new Date(m.fecha_limite) < now);
+    const aceptada = !completada && !rechazada && !pendienteVal && !vencidaSinCompletar && !noIniciada && (m._est === 'aceptada' || m.obligatoria);
     const cardCls = completada ? 'done' : (rechazada || vencidaSinCompletar) ? 'oblig-card' : m.obligatoria ? 'oblig-card' : aceptada ? 'accepted' : '';
 
     return `<div class="card reto-card ${cardCls}">
       <div class="row">
         <div>
           <b style="font-size:1.1rem">${esc(m.titulo)}</b>
-          <span class="tag ${completada?'aprobada':(rechazada||vencidaSinCompletar)?'rechazada':pendienteVal?'pendiente':aceptada?'aceptada':''}" style="margin-left:6px">
-            ${completada ? 'Validada · +' + m.puntos + ' pts' : rechazada ? 'Rechazada' : vencidaSinCompletar ? 'Fuera de tiempo' : '+' + m.puntos + ' pts'}
+          <span class="tag ${completada?'aprobada':(rechazada||vencidaSinCompletar)?'rechazada':noIniciada?'pendiente':pendienteVal?'pendiente':aceptada?'aceptada':''}" style="margin-left:6px">
+            ${completada ? 'Validada · +' + m.puntos + ' pts' : rechazada ? 'Rechazada' : vencidaSinCompletar ? 'Fuera de tiempo' : noIniciada ? 'Próxima · +' + m.puntos + ' pts' : '+' + m.puntos + ' pts'}
           </span>
           <span class="tag badge-pill" style="margin-left:4px">${esc(m.insignia_icono)} ${esc(m.insignia_nombre)}</span>
           ${m.obligatoria
             ? '<span class="tag oblig" style="margin-left:4px">🔒 Misión obligatoria</span>'
             : '<span class="tag" style="margin-left:4px">Opcional</span>'}
         </div>
-        <span class="timer-pill" data-deadline="${esc(m.fecha_limite||'')}">⏳ ${completada ? 'Completada (sin repetición)' : rechazada ? 'Misión cerrada' : vencidaSinCompletar ? 'Tiempo agotado' : esc(tiempoRestante(m.fecha_limite))}</span>
+        <span class="timer-pill" data-start="${esc(m.fecha_inicio||'')}" data-deadline="${esc(m.fecha_limite||'')}">⏳ ${completada ? 'Completada (sin repetición)' : rechazada ? 'Misión cerrada' : vencidaSinCompletar ? 'Tiempo agotado' : esc(tiempoRestante(m.fecha_limite, m.fecha_inicio))}</span>
       </div>
+      ${(m.fecha_inicio || m.fecha_limite) ? `<div class="mute" style="font-size:.82rem;margin-top:4px">🗓️ ${esc(resumenVigencia(m.fecha_inicio, m.fecha_limite))}</div>` : ''}
       ${m.descripcion ? `<p style="margin:6px 0">${esc(m.descripcion)}</p>` : ''}
       <div class="ev-box">
-        <b>📸 Evidencia:</b> ${completada ? 'Esta misión ya fue validada y tus puntos ya fueron asignados; no puede realizarse nuevamente.' : (m.obligatoria ? 'Esta misión es <b>obligatoria</b> y no se puede omitir. ' : '') + 'Envía la foto/captura al jefe y marca que la completaste para validar tus puntos y desbloquear tu insignia.'}
+        <b>📸 Evidencia:</b> ${completada ? 'Esta misión ya fue validada y tus puntos ya fueron asignados; no puede realizarse nuevamente.' : noIniciada ? `Esta misión abrirá el <b>${esc(fmtFechaCorta(m.fecha_inicio))}</b>.` : (m.obligatoria ? 'Esta misión es <b>obligatoria</b> y no se puede omitir. ' : '') + 'Envía la foto/captura al jefe y marca que la completaste para validar tus puntos y desbloquear tu insignia.'}
       </div>
       <div style="margin-top:8px">
         ${completada
@@ -1862,6 +1912,11 @@ function seccionRetosUsuario(){
             ? `<div class="row">
                  <span class="tag neg">⏰ No completada por fuera de tiempo</span>
                  <span class="mute">Misión cerrada porque se acabó el tiempo antes de completarla.</span>
+               </div>`
+          : noIniciada
+            ? `<div class="row">
+                 <span class="tag pendiente">🕒 Aún no inicia (${esc(fmtFechaCorta(m.fecha_inicio))})</span>
+                 ${!m.obligatoria ? `<button type="button" class="sec" onclick='omitirMision(${Number(m.id)}, ${jsArg(m.titulo)})'>Omitir</button>` : ''}
                </div>`
           : pendienteVal
             ? `<span class="tag pendiente">⏳ Completada · Esperando validación del líder</span>`
@@ -1888,6 +1943,11 @@ async function aceptarMision(misionId, titulo){
   if(yaTieneMisionValidada(misionId, S.ced, D && D.nombre)){
     notify('🔒 Misión ya validada', `Ya completaste "${titulo}" y fue validada; no puedes hacerla de nuevo.`, 'warn');
     drawUser();
+    return;
+  }
+  const mObj = MISIONES.find(x => Number(x.id) === Number(misionId));
+  if(mObj && mObj.fecha_inicio && new Date(mObj.fecha_inicio) > new Date()){
+    alert(`Esta misión inicia el ${fmtFechaCorta(mObj.fecha_inicio)}.`);
     return;
   }
   setEstadoLocalMision(misionId, 'aceptada');
@@ -1932,7 +1992,12 @@ async function marcarMisionCompletada(misionId, tituloMision='Misión'){
   }
 
   const mObj = MISIONES.find((x) => Number(x.id) === Number(misionId));
-  if(mObj && mObj.fecha_limite && new Date(mObj.fecha_limite) < new Date()){
+  const now = new Date();
+  if(mObj && mObj.fecha_inicio && new Date(mObj.fecha_inicio) > now){
+    alert(`Esta misión aún no inicia (inicia el ${fmtFechaCorta(mObj.fecha_inicio)}).`);
+    return;
+  }
+  if(mObj && mObj.fecha_limite && new Date(mObj.fecha_limite) < now){
     alert('El tiempo de esta misión ya se agotó y quedó cerrada como no completada por fuera de tiempo.');
     drawUser();
     return;
@@ -2737,22 +2802,25 @@ async function resolverPropuestaMision(propId, aprobar){
   guardarPropuestasLocal();
 
   if(aprobar){
-    saveMetaLocalMision(prop.titulo, prop.obligatoria, prop.asignacion_tipo, prop.asignados_cedulas, prop.insignia_nombre, prop.insignia_icono);
+    saveMetaLocalMision(prop.titulo, prop.obligatoria, prop.asignacion_tipo, prop.asignados_cedulas, prop.insignia_nombre, prop.insignia_icono, prop.fecha_inicio, prop.fecha_limite);
     try{
       await g('admin_crear_mision', {
-        p_titulo: prop.titulo, p_descripcion: prop.descripcion, p_puntos: prop.puntos, p_fecha_limite: prop.fecha_limite,
+        p_titulo: prop.titulo, p_descripcion: prop.descripcion, p_puntos: prop.puntos,
+        p_fecha_inicio: prop.fecha_inicio, p_fecha_limite: prop.fecha_limite,
         p_obligatoria: prop.obligatoria, p_asignacion_tipo: prop.asignacion_tipo,
         p_asignados_cedulas: prop.asignados_cedulas, p_insignia_nombre: prop.insignia_nombre, p_insignia_icono: prop.insignia_icono
       });
     }catch(e){
       await g('admin_crear_mision', {
-        p_titulo: prop.titulo, p_descripcion: prop.descripcion, p_puntos: prop.puntos, p_fecha_limite: prop.fecha_limite
+        p_titulo: prop.titulo, p_descripcion: prop.descripcion, p_puntos: prop.puntos,
+        p_fecha_inicio: prop.fecha_inicio, p_fecha_limite: prop.fecha_limite
       });
     }
     broadcastEvent('mision_publicada', {
       titulo: prop.titulo, puntos: prop.puntos, obligatoria: prop.obligatoria,
       asignacion_tipo: prop.asignacion_tipo, asignados_cedulas: prop.asignados_cedulas,
-      insignia_nombre: prop.insignia_nombre, insignia_icono: prop.insignia_icono
+      insignia_nombre: prop.insignia_nombre, insignia_icono: prop.insignia_icono,
+      fecha_inicio: prop.fecha_inicio, fecha_limite: prop.fecha_limite
     });
     notify('✅ Misión aprobada y publicada', `"${prop.titulo}" ya está activa para los usuarios.`, 'success');
   }else{
@@ -2782,7 +2850,7 @@ function adminMisionesView(){
           <div class="sol-who">📝 Propuesta por ${esc(pr.creador_nombre || 'Creador')} <span class="mute">(CC ${esc(pr.creador_ced || 'N/A')})</span></div>
           <div style="margin-top:3px"><b>${esc(pr.titulo)}</b> <span class="tag aprobada">+${pr.puntos} pts</span> <span class="tag badge-pill">${esc(pr.insignia_icono)} ${esc(pr.insignia_nombre)}</span> ${pr.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>'}</div>
           ${pr.descripcion ? `<div class="mute" style="margin-top:3px">${esc(pr.descripcion)}</div>` : ''}
-          <div class="mute" style="font-size:.82rem;margin-top:2px">${esc(resumenAsignacion(pr))} · <span data-deadline="${esc(pr.fecha_limite||'')}">⏳ ${esc(tiempoRestante(pr.fecha_limite))}</span></div>
+          <div class="mute" style="font-size:.82rem;margin-top:2px">${esc(resumenAsignacion(pr))} · ${esc(resumenVigencia(pr.fecha_inicio, pr.fecha_limite))} · <span data-start="${esc(pr.fecha_inicio||'')}" data-deadline="${esc(pr.fecha_limite||'')}">⏳ ${esc(tiempoRestante(pr.fecha_limite, pr.fecha_inicio))}</span></div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button type="button" onclick='resolverPropuestaMision(${jsArg(pr.prop_id)}, true)'>✔ Aprobar y publicar</button>
@@ -2820,9 +2888,10 @@ function adminMisionesView(){
     <input id="m-tit" placeholder="Nombre de la misión (ej: Cero recontactos hoy)">
     <label for="m-desc" style="font-size:.85rem">Descripción o reglas del reto</label>
     <textarea id="m-desc" rows="2" placeholder="Descripción o reglas del reto"></textarea>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
       <div><label for="m-pts" style="font-size:.85rem">Puntos que otorga</label><input id="m-pts" type="number" placeholder="Ej: 10"></div>
-      <div><label for="m-lim" style="font-size:.85rem">Disponible hasta (fecha y hora)</label><input id="m-lim" type="datetime-local"></div>
+      <div><label for="m-ini" style="font-size:.85rem">Disponible desde (fecha y hora inicio)</label><input id="m-ini" type="datetime-local"></div>
+      <div><label for="m-lim" style="font-size:.85rem">Disponible hasta (fecha y hora fin)</label><input id="m-lim" type="datetime-local"></div>
     </div>
     <div style="display:grid;grid-template-columns:110px 1fr;gap:8px">
       <div><label for="m-ins-ico" style="font-size:.85rem">Ícono insignia</label><input id="m-ins-ico" value="🏅" maxlength="8"></div>
@@ -2869,7 +2938,7 @@ function adminMisionesView(){
         </div>
         <button type="button" class="sec" style="color:var(--coral)" onclick="g('admin_borrar_mision',{p_id:${m.id}})">Borrar</button>
       </div>
-      <p class="mute" style="margin:4px 0">${esc(m.descripcion||'')} · <b>${esc(resumenAsignacion(m))}</b> · <span data-deadline="${esc(m.fecha_limite||'')}">⏳ ${esc(tiempoRestante(m.fecha_limite))}</span></p>
+      <p class="mute" style="margin:4px 0">${esc(m.descripcion||'')} · <b>${esc(resumenAsignacion(m))}</b> · ${esc(resumenVigencia(m.fecha_inicio, m.fecha_limite))} · <span data-start="${esc(m.fecha_inicio||'')}" data-deadline="${esc(m.fecha_limite||'')}">⏳ ${esc(tiempoRestante(m.fecha_limite, m.fecha_inicio))}</span></p>
       ${marcadasPend.length ? `<div style="margin:6px 0 0;font-size:.88rem"><b>Enviada por:</b> ${marcadasPend.map(pv=>{
         const res = resolverDatosUsuario(pv.cedula, pv.nombre);
         return `<span class="tag pendiente" style="margin-right:6px;margin-top:4px">👤 ${esc(res.nombre)} (CC ${esc(res.cedula||'N/A')})
@@ -2895,6 +2964,7 @@ async function crearMision(){
   const titulo = $('#m-tit').value.trim();
   const descripcion = $('#m-desc').value.trim();
   const puntos = +$('#m-pts').value;
+  const inicio = $('#m-ini').value ? new Date($('#m-ini').value).toISOString() : null;
   const limite = $('#m-lim').value ? new Date($('#m-lim').value).toISOString() : null;
   const obligatoria = $('#m-oblig').checked;
   const asignacionTipo = $('#m-asig-tipo').value;
@@ -2905,28 +2975,32 @@ async function crearMision(){
   const insigniaNombre = ($('#m-ins-nom').value || ('Insignia: ' + titulo)).trim();
 
   if(!titulo || !puntos){ alert('Ingresa el nombre de la misión y los puntos'); return; }
+  if(!validarRangoFechasMision(inicio, limite)) return;
   if(asignacionTipo === 'algunos' && !asignadosCedulas.length){
     alert('Selecciona al menos una persona para asignar la misión');
     return;
   }
 
-  saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono);
+  saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, inicio, limite);
 
   try{
     await g('admin_crear_mision', {
-      p_titulo: titulo, p_descripcion: descripcion, p_puntos: puntos, p_fecha_limite: limite,
+      p_titulo: titulo, p_descripcion: descripcion, p_puntos: puntos,
+      p_fecha_inicio: inicio, p_fecha_limite: limite,
       p_obligatoria: obligatoria, p_asignacion_tipo: asignacionTipo,
       p_asignados_cedulas: asignadosCedulas, p_insignia_nombre: insigniaNombre, p_insignia_icono: insigniaIcono
     });
   }catch(e){
     await g('admin_crear_mision', {
-      p_titulo: titulo, p_descripcion: descripcion, p_puntos: puntos, p_fecha_limite: limite
+      p_titulo: titulo, p_descripcion: descripcion, p_puntos: puntos,
+      p_fecha_inicio: inicio, p_fecha_limite: limite
     });
   }
 
   broadcastEvent('mision_publicada', {
     titulo, puntos, obligatoria, asignacion_tipo: asignacionTipo,
-    asignados_cedulas: asignadosCedulas, insignia_nombre: insigniaNombre, insignia_icono: insigniaIcono
+    asignados_cedulas: asignadosCedulas, insignia_nombre: insigniaNombre, insignia_icono: insigniaIcono,
+    fecha_inicio: inicio, fecha_limite: limite
   });
   notify('🚀 Misión publicada en tiempo real', `Se alertó a los usuarios sobre "${titulo}".`, 'success', '', `pub-mis-${norm(titulo)}`);
 }
