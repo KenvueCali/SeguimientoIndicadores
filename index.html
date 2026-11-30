@@ -253,6 +253,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .toast button{padding:4px 10px;font-size:.8rem;margin-top:6px}
 .toast .cls{background:none;color:#b9c7d6;padding:0 4px;font-size:1.2rem;margin:0}
 @keyframes slideIn{from{transform:translateX(110%);opacity:0}to{transform:none;opacity:1}}
+@keyframes alertPulse{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.3),0 0 0 0 rgba(214,84,63,.55)}50%{box-shadow:0 8px 24px rgba(0,0,0,.3),0 0 0 10px rgba(214,84,63,0)}}
+.toast.mision-abre-t{border-left-color:var(--purple);background:linear-gradient(135deg,#2b1d4d,var(--ink))}
+.toast.mision-cierre-t{border-left-color:var(--coral);background:linear-gradient(135deg,#5a1f14,var(--ink));animation:slideIn .3s ease,alertPulse 1.2s ease-in-out 3}
 
 .reto-card{border-left:5px solid var(--purple)}
 .reto-card.oblig-card{border-left:5px solid var(--coral);background:linear-gradient(145deg,rgba(214,84,63,.06),var(--card))}
@@ -472,12 +475,37 @@ function equipoLabel(eq){
 }
 
 let audioCtx = null;
+function playMisionTone(type){
+  // Sonidos exclusivos de misiones (distintos al resto de notificaciones)
+  // mision-abre : fanfarria ascendente tipo "nivel desbloqueado" (suave, positiva)
+  // mision-cierre: sirena de 2 tonos repetida 3 veces (urgente)
+  const now = audioCtx.currentTime;
+  const seq = type === 'mision-abre'
+    ? [[392,0,.14],[523.25,.14,.14],[659.25,.28,.14],[783.99,.42,.14],[1046.5,.56,.45],[783.99,.62,.12],[1046.5,.74,.5]]
+    : [0,.55,1.1].flatMap(t => [[988,t,.2],[740,t+.22,.2]]);
+  const wave = type === 'mision-abre' ? 'triangle' : 'square';
+  const vol  = type === 'mision-abre' ? 0.2 : 0.14;
+  seq.forEach(([freq, off, dur]) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, now + off);
+    gain.gain.setValueAtTime(0.001, now + off);
+    gain.gain.exponentialRampToValueAtTime(vol, now + off + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now + off);
+    osc.stop(now + off + dur + 0.02);
+  });
+}
 function playTone(type='info'){
   try{
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if(!Ctx) return;
     if(!audioCtx) audioCtx = new Ctx();
     if(audioCtx.state === 'suspended') audioCtx.resume();
+    if(type === 'mision-abre' || type === 'mision-cierre'){ playMisionTone(type); return; }
     const now = audioCtx.currentTime;
     const notes = type==='success' ? [523.25, 659.25, 783.99]
                 : type==='alert'   ? [587.33, 880, 587.33, 880]
@@ -511,10 +539,12 @@ function notify(title, body, type='info', actionHtml='', dedupKey='', minGapMs=1
   const box = document.getElementById('toast-box');
   if(!box) return;
   const el = document.createElement('div');
-  el.className = 'toast ' + (type==='success'?'ok-t':type==='warn'?'warn-t':'');
+  el.className = 'toast ' + (type==='success'?'ok-t':type==='warn'?'warn-t':type==='mision-abre'?'mision-abre-t':type==='mision-cierre'?'mision-cierre-t':'');
+  const esMisionAlert = type==='mision-abre' || type==='mision-cierre';
+  try{ if(esMisionAlert && navigator.vibrate) navigator.vibrate(type==='mision-cierre' ? [200,100,200,100,200] : [120,60,120]); }catch(e){}
   el.innerHTML = `<div><b>${esc(title)}</b><div style="font-size:.88rem;opacity:.92;margin-top:2px">${esc(body)}</div>${actionHtml}</div><button type="button" class="cls" aria-label="Cerrar" onclick="this.parentElement.remove()">×</button>`;
   box.appendChild(el);
-  setTimeout(()=>{ if(el.parentElement) el.remove(); }, 9500);
+  setTimeout(()=>{ if(el.parentElement) el.remove(); }, esMisionAlert ? 20000 : 9500);
 }
 
 const $=s=>document.querySelector(s), app=$('#app');
@@ -534,7 +564,7 @@ let vistaNeg='global';
 let adminFiltroEq='global';
 let bellOpen=false;
 let editIndId=null, editIncId=null, editUsrCed=null;
-let pollTimer=null, clockTimer=null, rtChannel=null, syncDebounce=null, lastSignature=null;
+let pollTimer=null, clockTimer=null, misionAlertTimer=null, rtChannel=null, syncDebounce=null, lastSignature=null;
 let rtConnected=false;
 
 async function rpc(fn,body){
@@ -1183,6 +1213,97 @@ function cleanupRealtime(){
   rtConnected = false;
 }
 
+// ===== Alertas de misiones: habilitación y última hora =====
+// Se guardan por usuario + misión + fechas, así cada alerta suena una sola vez
+// (y si el creador cambia las fechas de la misión, la alerta vuelve a aplicar).
+const ALERTA_ANTES_CIERRE_MS = 60 * 60 * 1000;   // 1 hora
+let misionAlertPrimerTick = true;
+function leerAlertasMision(){
+  try{ return JSON.parse(localStorage.getItem('misiones_alertas_v1') || '{}') || {}; }catch(e){ return {}; }
+}
+function guardarAlertasMision(obj){
+  const limite = Date.now() - 30*24*3600*1000;
+  Object.keys(obj).forEach(k => { if(obj[k] < limite) delete obj[k]; });
+  try{ localStorage.setItem('misiones_alertas_v1', JSON.stringify(obj)); }catch(e){}
+}
+function revisarAlertasMisiones(){
+  if(!S || S.a || S.creador || !Array.isArray(MISIONES)) return;
+  const now = Date.now();
+  const vistas = leerAlertasMision();
+  let cambio = false;
+  const mark = k => { vistas[k] = now; cambio = true; };
+
+  getMisionesVisiblesUsuario().forEach(m => {
+    const ini = m.fecha_inicio ? new Date(m.fecha_inicio).getTime() : null;
+    const fin = m.fecha_limite ? new Date(m.fecha_limite).getTime() : null;
+    if((ini && isNaN(ini)) || (fin && isNaN(fin))) return;
+
+    const completada = !!m._yaValidada || m._est === 'aprobada' || !!m.completada;
+    const rechazada = m._est === 'rechazada';
+    const pendienteVal = m._est === 'pendiente';      // ya la envió a validación
+    if(completada || rechazada || pendienteVal) return;
+
+    const base = `${S.ced}|${m.id}`;
+    const kEspera = `${base}|espera|${m.fecha_inicio || ''}`;
+    const kAbre   = `${base}|abre|${m.fecha_inicio || ''}`;
+    const kCierre = `${base}|cierre|${m.fecha_limite || ''}`;
+    const noIniciada = !!(ini && ini > now);
+    const vencida = !!(fin && fin <= now);
+
+    // Aún no abre: se recuerda que el usuario la vio "en espera"
+    if(noIniciada){
+      if(!vistas[kEspera]) mark(kEspera);
+      return;
+    }
+    if(vencida) return;
+
+    // 1) Misión recién habilitada
+    if(ini && !vistas[kAbre]){
+      const estabaEnEspera = !!vistas[kEspera];
+      const abrioHace24h = (now - ini) <= 24*3600*1000;
+      mark(kAbre);
+      // Alerta si la vio en espera, o si abrió mientras el usuario no estaba (al entrar)
+      if(estabaEnEspera || (misionAlertPrimerTick && abrioHace24h)){
+        notify(
+          '🔓 ¡Misión habilitada!',
+          `"${m.titulo}" ya está disponible (+${m.puntos || 0} pts · ${m.insignia_icono || '🏅'} ${m.insignia_nombre || ''}).` + (fin ? ` Cierra el ${fmtFechaCorta(m.fecha_limite)}.` : ''),
+          'mision-abre',
+          `<button type="button" class="gold" data-user-tab="misiones">Ir a la misión</button>`,
+          `mis-abre-${kAbre}`, 1000
+        );
+      }
+    }
+
+    // 2) Última hora antes del cierre
+    if(fin && (fin - now) <= ALERTA_ANTES_CIERRE_MS && !vistas[kCierre]){
+      mark(kCierre);
+      const mins = Math.max(1, Math.round((fin - now) / 60000));
+      notify(
+        '⏰ ¡Última hora para tu misión!',
+        `"${m.titulo}" cierra en ${mins >= 60 ? '1 hora' : mins + ' min'} y aún no la has completado.`,
+        'mision-cierre',
+        `<button type="button" class="gold" data-user-tab="misiones">Completar ahora</button>`,
+        `mis-cierre-${kCierre}`, 1000
+      );
+    }
+  });
+
+  misionAlertPrimerTick = false;
+  if(cambio) guardarAlertasMision(vistas);
+}
+function startMisionAlerts(){
+  if(misionAlertTimer) clearInterval(misionAlertTimer);
+  misionAlertPrimerTick = true;
+  revisarAlertasMisiones();
+  misionAlertTimer = setInterval(revisarAlertasMisiones, 10000);
+}
+function stopMisionAlerts(){
+  if(misionAlertTimer){ clearInterval(misionAlertTimer); misionAlertTimer = null; }
+}
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden) revisarAlertasMisiones();
+});
+
 function startPolling(){
   if(pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async ()=>{
@@ -1269,11 +1390,13 @@ async function load(){
     setupRealtime();
     startPolling();
     startClockTick();
+    startMisionAlerts();
   }catch(e){S=null;sessionStorage.removeItem('s');login(e.message)}
 }
 function login(err=''){
   if(pollTimer)clearInterval(pollTimer);
   if(clockTimer)clearInterval(clockTimer);
+  stopMisionAlerts();
   cleanupRealtime();
   popHide();app.className='';app.innerHTML=`<div class="card" style="margin-top:8vh"><h1>Ranking de indicadores</h1>
   <p class="mute">Ingresa con tu cédula y tu clave.</p>
@@ -1286,7 +1409,7 @@ function login(err=''){
   $('#cre').onclick=()=>{playTone('info');loginCreador()};
   $('#adm').onclick=()=>{playTone('info');S={a:1,clave:$('#k').value};load()};
 }
-function out(){if(pollTimer)clearInterval(pollTimer);if(clockTimer)clearInterval(clockTimer);cleanupRealtime();S=null;D=null;lastSignature=null;bellOpen=false;sessionStorage.removeItem('s');login()}
+function out(){if(pollTimer)clearInterval(pollTimer);if(clockTimer)clearInterval(clockTimer);stopMisionAlerts();cleanupRealtime();S=null;D=null;lastSignature=null;bellOpen=false;sessionStorage.removeItem('s');login()}
 function draw(){
   try{
     app.className=S.a?'':'wide';
