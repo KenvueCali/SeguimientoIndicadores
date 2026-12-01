@@ -2794,72 +2794,145 @@ async function marcarMisionCompletada(misionId, tituloMision='Misión'){
 async function copiarImagenLogro(tituloMision, puntos, iconoInsignia='🏅', nombreInsignia='Insignia de Misión', subtituloExtra=''){
   try{
     const canvas = document.createElement('canvas');
-    canvas.width = 900; canvas.height = 480;
+    canvas.width = 1080; canvas.height = 1350;
     const ctx = canvas.getContext('2d');
+    const titulo = String(tituloMision || 'Logro conseguido');
+    const detalle = String(subtituloExtra || 'Misión completada y validada');
+    const nombre = String((D && D.nombre) || 'Integrante');
+    const fecha = new Date().toLocaleDateString('es-CO', {day:'numeric', month:'long', year:'numeric'});
 
-    const grad = ctx.createLinearGradient(0, 0, 900, 480);
-    grad.addColorStop(0, '#0f2a43');
-    grad.addColorStop(1, '#0e8f83');
+    // La paleta cambia según el tipo de logro para que cada reconocimiento tenga identidad.
+    const tema = [
+      {keys:['cliente','atencion','servicio','experiencia'], a:'#063B55', b:'#087E8B', acento:'#55E6C1', luz:'#D9FFF5'},
+      {keys:['seguridad','calidad','cuidado','proteccion'], a:'#182C59', b:'#3156A6', acento:'#78B7FF', luz:'#E4F1FF'},
+      {keys:['equipo','colabor','apoyo','lider'], a:'#40205F', b:'#813D9B', acento:'#F5A7FF', luz:'#FCE8FF'},
+      {keys:['venta','meta','resultado','objetivo','crecimiento'], a:'#542A12', b:'#B85A16', acento:'#FFD166', luz:'#FFF2D1'},
+      {keys:['innov','idea','mejora','creativ'], a:'#29205E', b:'#5947B8', acento:'#B9A7FF', luz:'#F0ECFF'},
+      {keys:['ambiente','sosten','verde'], a:'#123D32', b:'#25845A', acento:'#9BE7A5', luz:'#E7FFEB'}
+    ];
+    const textoTema = (titulo + ' ' + detalle + ' ' + nombreInsignia).toLowerCase();
+    const paleta = tema.find(t => t.keys.some(k => textoTema.includes(k))) || {a:'#172554', b:'#075985', acento:'#FFD166', luz:'#FFF4D6'};
+
+    const grad = ctx.createLinearGradient(0, 0, 1080, 1350);
+    grad.addColorStop(0, paleta.a);
+    grad.addColorStop(1, paleta.b);
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 900, 480);
+    ctx.fillRect(0, 0, 1080, 1350);
 
-    ctx.strokeStyle = '#e0a526';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(24, 24, 852, 432);
+    // Destellos y formas de fondo.
+    ctx.globalAlpha = .13;
+    [[930,180,210],[120,1080,260],[960,1120,150],[120,300,90]].forEach(([x,y,r])=>{
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle='#FFFFFF'; ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(34,34,1012,1282);
 
-    ctx.fillStyle = '#e0a526';
-    ctx.font = 'bold 26px system-ui, sans-serif';
-    ctx.fillText('🏆 LOGRO VALIDADO · OPERACIÓN', 60, 82);
+    // Cabecera de celebración.
+    ctx.fillStyle = paleta.acento;
+    ctx.font = '800 27px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('RECONOCIMIENTO · LOGRO VALIDADO', 540, 112);
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 44px system-ui, sans-serif';
-    ctx.fillText(D.nombre, 60, 152);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 76px system-ui, sans-serif';
+    ctx.fillText(puntos > 0 ? '¡LO CONSEGUÍ!' : '¡LO LOGRÉ!', 540, 218);
 
-    ctx.fillStyle = '#b9c7d6';
-    ctx.font = '24px system-ui, sans-serif';
-    ctx.fillText(subtituloExtra || 'Logro completado y validado:', 60, 206);
+    ctx.fillStyle = 'rgba(255,255,255,.86)';
+    ctx.font = '500 29px system-ui, sans-serif';
+    ctx.fillText('Hay esfuerzos que merecen ser celebrados.', 540, 274);
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 32px system-ui, sans-serif';
-    ctx.fillText(`"${tituloMision}"`, 60, 252);
+    // Medallón central.
+    ctx.shadowColor = 'rgba(0,0,0,.28)';
+    ctx.shadowBlur = 34;
+    ctx.beginPath(); ctx.arc(540, 438, 116, 0, Math.PI*2);
+    ctx.fillStyle = paleta.acento; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.arc(540, 438, 96, 0, Math.PI*2);
+    ctx.fillStyle = paleta.a; ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.font = '100px system-ui, sans-serif';
+    ctx.fillText(iconoInsignia || '🏅', 540, 473);
 
-    ctx.fillStyle = 'rgba(224,165,38,0.22)';
-    ctx.beginPath();
-    ctx.roundRect(60, 274, 780, 48, 12);
-    ctx.fill();
-    ctx.fillStyle = '#ffd56b';
-    ctx.font = 'bold 24px system-ui, sans-serif';
-    ctx.fillText(`${iconoInsignia} ${nombreInsignia}`, 78, 306);
+    // Tarjeta del logro.
+    ctx.fillStyle = 'rgba(255,255,255,.12)';
+    ctx.beginPath(); ctx.roundRect(82, 600, 916, 350, 34); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(82, 600, 916, 350, 34); ctx.stroke();
 
-    ctx.fillStyle = '#e0a526';
-    ctx.beginPath();
-    ctx.roundRect(60, 342, 240, 62, 31);
-    ctx.fill();
-    ctx.fillStyle = '#1a1a1a';
-    ctx.font = 'bold 28px system-ui, sans-serif';
-    ctx.fillText(puntos > 0 ? `+${puntos} PUNTOS` : 'VALIDADO', 84, 383);
+    ctx.fillStyle = paleta.acento;
+    ctx.font = '800 25px system-ui, sans-serif';
+    ctx.fillText('MISIÓN CUMPLIDA', 540, 660);
 
-    ctx.fillStyle = '#e3f6f3';
-    ctx.font = '22px system-ui, sans-serif';
-    ctx.fillText(`Equipo: ${getEquipo(D.nombre, S.ced).toUpperCase()} · ${new Date().toLocaleDateString('es')}`, 330, 381);
+    // Ajuste de tamaño y salto de línea para títulos largos.
+    const maxWidth = 820;
+    let fontSize = 49;
+    const palabras = titulo.split(/\s+/);
+    let lineas = [];
+    while(fontSize > 30){
+      ctx.font = '800 ' + fontSize + 'px system-ui, sans-serif';
+      lineas = []; let linea = '';
+      palabras.forEach(p=>{
+        const prueba = linea ? linea + ' ' + p : p;
+        if(ctx.measureText(prueba).width > maxWidth && linea){ lineas.push(linea); linea = p; }
+        else linea = prueba;
+      });
+      if(linea) lineas.push(linea);
+      if(lineas.length <= 3) break;
+      fontSize -= 3;
+    }
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 ' + fontSize + 'px system-ui, sans-serif';
+    const altoLinea = fontSize * 1.22;
+    const inicioY = 735 + Math.max(0, (3-lineas.length)*altoLinea/2);
+    lineas.slice(0,3).forEach((l,i)=>ctx.fillText(l, 540, inicioY + i*altoLinea));
+
+    ctx.fillStyle = 'rgba(255,255,255,.82)';
+    ctx.font = '500 24px system-ui, sans-serif';
+    const detalleCorto = detalle.length > 82 ? detalle.slice(0,79) + '…' : detalle;
+    ctx.fillText(detalleCorto, 540, 895);
+
+    // Puntos / reconocimiento en una franja de alto contraste.
+    ctx.fillStyle = paleta.acento;
+    ctx.beginPath(); ctx.roundRect(160, 1000, 760, 150, 30); ctx.fill();
+    ctx.fillStyle = paleta.a;
+    ctx.font = '900 65px system-ui, sans-serif';
+    ctx.fillText(puntos > 0 ? '+' + Number(puntos) + ' PUNTOS' : 'RECONOCIMIENTO', 540, 1093);
+    ctx.font = '700 23px system-ui, sans-serif';
+    ctx.fillText(String(nombreInsignia || 'Insignia obtenida').toUpperCase(), 540, 1128);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 31px system-ui, sans-serif';
+    ctx.fillText(nombre, 540, 1212);
+    ctx.fillStyle = 'rgba(255,255,255,.78)';
+    ctx.font = '500 21px system-ui, sans-serif';
+    ctx.fillText(getEquipo(D.nombre, S.ced).toUpperCase() + '  ·  ' + fecha, 540, 1256);
+    ctx.fillStyle = paleta.acento;
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.fillText('¿CUÁL SERÁ EL PRÓXIMO RETO?', 540, 1292);
+    ctx.textAlign = 'start';
 
     canvas.toBlob(async blob => {
+      if(!blob){ notify('No se pudo crear la imagen', 'Intenta nuevamente.', 'warn'); return; }
       try{
         await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
-        notify('📤 ¡Imagen de logro lista!', 'Se copió la imagen al portapapeles; pégala (Ctrl+V) para compartirla.', 'success');
+        notify('📤 ¡Tu logro está listo!', 'La imagen se copió; pégala (Ctrl+V) para compartirla.', 'success');
       }catch(err){
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `logro-${norm(tituloMision)}.png`;
+        const url = URL.createObjectURL(blob);
+        a.href = url;
+        a.download = 'logro-' + norm(titulo).replace(/\s+/g,'-') + '.png';
         a.click();
-        notify('📥 Imagen descargada', 'Se descargó la imagen de logro para que la compartas.', 'info');
+        setTimeout(()=>URL.revokeObjectURL(url), 1500);
+        notify('📥 Imagen descargada', 'Ya puedes compartir tu reconocimiento.', 'info');
       }
     }, 'image/png');
   }catch(e){
+    console.error('Error generando imagen de logro:', e);
     alert('No se pudo generar la imagen de logro.');
   }
 }
-
 function construirTableroGeneralConducta(filtroEq='global'){
   const personas = personasConducta();
   const filtradas = filtroEq==='global'
