@@ -320,6 +320,45 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .board-tile.has-neg .pts-num{color:var(--coral)}
 .board-tile.zero .pts-num{color:var(--teal)}
 
+ 
+/* Estudio visual del avatar */
+.avatar-studio{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:22px;align-items:start}
+.avatar-preview-panel{position:sticky;top:14px;padding:0;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:18px;text-align:left;box-shadow:0 10px 28px rgba(15,42,67,.08)}
+.avatar-preview-heading{display:flex;align-items:center;gap:8px;padding:15px 17px;border-bottom:1px solid var(--line)}
+.avatar-live-dot{width:9px;height:9px;border-radius:50%;background:#18a58f;box-shadow:0 0 0 4px rgba(24,165,143,.13)}
+.avatar-preview-heading b{font-size:.96rem}
+.avatar-live-label{margin-left:auto;color:var(--teal);font-size:.64rem;font-weight:800;letter-spacing:.08em}
+.avatar-stage{position:relative;min-height:300px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 42%,rgba(14,143,131,.16),transparent 48%),linear-gradient(145deg,#eaf4f3,#f5f0e9 58%,#e9edf5)}
+.avatar-stage:before,.avatar-stage:after{content:'';position:absolute;border:1px solid rgba(14,143,131,.12);border-radius:50%;width:230px;height:230px}
+.avatar-stage:after{width:280px;height:280px}
+.avatar-stage-glow{position:absolute;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.62);filter:blur(2px)}
+#avatar-preview{position:relative;z-index:1;width:240px;height:270px;margin:0;display:grid;place-items:center;background:transparent;border:0;border-radius:0;overflow:visible}
+#avatar-preview svg{width:100%;max-width:100%;max-height:100%;height:auto;filter:drop-shadow(0 8px 7px rgba(15,42,67,.12))}
+.avatar-preview-status{padding:12px 16px 2px;text-align:center;font-size:.82rem;font-weight:700;color:var(--teal)}
+.avatar-preview-tip{padding:5px 16px 16px;text-align:center;color:var(--mute);font-size:.78rem}
+.avatar-studio-intro{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 2px 8px}
+.avatar-eyebrow{font-size:.68rem;letter-spacing:.1em;font-weight:800;color:var(--teal)}
+.avatar-studio-intro h3{font-size:1.35rem;margin:3px 0}
+.avatar-studio-intro p{font-size:.86rem;color:var(--mute);margin:0}
+.avatar-step-count{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:rgba(14,143,131,.1);color:var(--teal);font-size:1.2rem;font-weight:800}
+.avatar-step-count small{font-size:.55rem;font-weight:700;line-height:1}
+.avatar-group{padding:0;overflow:hidden;border-radius:13px;background:var(--card);box-shadow:0 2px 8px rgba(15,42,67,.035)}
+.avatar-group summary{list-style:none;display:flex;align-items:center;gap:11px;padding:13px;cursor:pointer}
+.avatar-group summary::-webkit-details-marker{display:none}
+.avatar-group-num{flex:none;width:34px;height:34px;border-radius:10px;background:rgba(14,143,131,.11);color:var(--teal);display:grid;place-items:center;font-size:.73rem;font-weight:800}
+.avatar-group-title{display:grid;gap:2px;min-width:0}
+.avatar-group-title b{font-size:.92rem}
+.avatar-group-title small{font-size:.76rem;color:var(--mute);font-weight:400}
+.avatar-group-chevron{margin-left:auto;color:var(--mute);font-size:1.2rem;transition:transform .2s}
+.avatar-group[open] .avatar-group-chevron{transform:rotate(180deg)}
+.avatar-group .avatar-fields{padding:0 13px 10px;border-top:1px solid var(--line);padding-top:10px}
+.avatar-field{font-size:.8rem;color:var(--mute)}
+.avatar-field select{font-size:.9rem;margin-top:5px}
+.avatar-actions{padding-top:4px}
+.avatar-actions button:first-child{flex:1;min-width:180px}
+@media(max-width:760px){.avatar-studio{grid-template-columns:1fr}.avatar-preview-panel{position:static}.avatar-stage{min-height:270px}#avatar-preview{height:245px}.avatar-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.avatar-fields{grid-template-columns:1fr}.avatar-live-label{font-size:.56rem}}
+@media(prefers-color-scheme:dark){.avatar-stage{background:radial-gradient(circle at 50% 42%,rgba(14,143,131,.25),transparent 48%),linear-gradient(145deg,#203b48,#293447)}.avatar-stage-glow{background:rgba(255,255,255,.08)}}
 .avatar-editor-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:18px;align-items:start}
 .avatar-preview-panel{position:sticky;top:14px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center}
 #avatar-preview{width:164px;height:184px;margin:0 auto 10px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -2412,8 +2451,8 @@ function leerAvatarEditor(){const c={};Object.keys(AVATAR_OPTS).forEach(k=>{cons
 function actualizarVistaAvatar(){const el=document.getElementById('avatar-preview');if(el){el.innerHTML=avatarSvg(leerAvatarEditor(),116);el.setAttribute('aria-label','Previsualización actualizada del avatar');}const st=document.getElementById('avatar-preview-status');if(st)st.textContent='Vista previa en vivo · Los cambios aún no están guardados';}
 function avatarSelectHtml(k,label,value){return '<label class="avatar-field">'+label+'<select id="avatar-'+k+'" oninput="actualizarVistaAvatar()" onchange="actualizarVistaAvatar()">'+AVATAR_OPTS[k].map(o=>'<option value="'+o[0]+'" '+(o[0]===value?'selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>';}
 function avatarEditorHtml(config){
-const c=avatarConfigValido(config),groups=[['Rostro y piel',['rostro','piel','orejas','cuello','pose']],['Ojos y expresión',['formaOjos','ojos','cejas','nariz','boca','dientes']],['Cabello y barba',['peinado','cabello','barba']],['Accesorios y estilo',['aretes','accesorio','ropa']]],labels={rostro:'Tipo de rostro',piel:'Tono de piel',orejas:'Tipo de orejas',cuello:'Cuello',pose:'Pose',formaOjos:'Forma de ojos',ojos:'Color de ojos',cejas:'Cejas',nariz:'Nariz',boca:'Boca',dientes:'Dientes y sonrisa',peinado:'Peinado',cabello:'Color de cabello',barba:'Barba y bigote',aretes:'Aretes',accesorio:'Accesorios',ropa:'Color de ropa'};
-return '<div class="avatar-editor-layout"><div class="avatar-preview-panel"><div id="avatar-preview" role="img" aria-label="Previsualización de tu avatar">'+avatarSvg(c,116)+'</div><div id="avatar-preview-status" class="mute">Vista previa en vivo · Cambia las opciones para personalizarlo</div><p class="mute">Cada cambio se refleja aquí antes de guardar.</p></div><div class="avatar-options">'+groups.map(g=>'<section class="avatar-group"><h3>'+g[0]+'</h3><div class="avatar-fields">'+g[1].map(k=>avatarSelectHtml(k,labels[k],c[k])).join('')+'</div></section>').join('')+'<div class="avatar-actions"><button type="button" onclick="guardarAvatarPerfil()">Guardar avatar</button><button type="button" class="sec" onclick="cancelarEdicionAvatar()">Cancelar</button></div></div></div>';
+const c=avatarConfigValido(config),groups=[['01','Rostro y piel','Define los rasgos principales de tu personaje.',['rostro','piel','orejas','cuello','pose']],['02','Expresión','Personaliza la mirada y la sonrisa.',['formaOjos','ojos','cejas','nariz','boca','dientes']],['03','Cabello y barba','Elige el peinado, color y estilo facial.',['peinado','cabello','barba']],['04','Tu estilo','Dale el toque final con ropa y accesorios.',['aretes','accesorio','ropa']]],labels={rostro:'Tipo de rostro',piel:'Tono de piel',orejas:'Tipo de orejas',cuello:'Cuello',pose:'Pose',formaOjos:'Forma de ojos',ojos:'Color de ojos',cejas:'Cejas',nariz:'Nariz',boca:'Boca',dientes:'Dientes y sonrisa',peinado:'Peinado',cabello:'Color de cabello',barba:'Barba y bigote',aretes:'Aretes',accesorio:'Accesorios',ropa:'Color de ropa'};
+return '<div class="avatar-studio"><div class="avatar-preview-panel"><div class="avatar-preview-heading"><span class="avatar-live-dot"></span><b>Tu personaje</b><span class="avatar-live-label">VISTA PREVIA EN VIVO</span></div><div class="avatar-stage"><div class="avatar-stage-glow"></div><div id="avatar-preview" role="img" aria-label="Previsualización en vivo de tu avatar">'+avatarSvg(c,190)+'</div></div><div id="avatar-preview-status" class="avatar-preview-status">Así se verá tu avatar · Los cambios se muestran al instante</div><div class="avatar-preview-tip">✨ Combina rasgos, colores y accesorios hasta encontrar tu estilo.</div></div><div class="avatar-options"><div class="avatar-studio-intro"><div><span class="avatar-eyebrow">AVATAR PERSONALIZADO</span><h3>Diseña tu identidad</h3><p>Explora cada categoría. Puedes cambiar todas las opciones antes de guardar.</p></div><span class="avatar-step-count">4 <small>categorías</small></span></div>'+groups.map((g,i)=>'<details class="avatar-group" '+(i===0?'open':'')+'><summary><span class="avatar-group-num">'+g[0]+'</span><span class="avatar-group-title"><b>'+g[1]+'</b><small>'+g[2]+'</small></span><span class="avatar-group-chevron">⌄</span></summary><div class="avatar-fields">'+g[3].map(k=>avatarSelectHtml(k,labels[k],c[k])).join('')+'</div></details>').join('')+'<div class="avatar-actions"><button type="button" onclick="guardarAvatarPerfil()">✓ Guardar mi avatar</button><button type="button" class="sec" onclick="cancelarEdicionAvatar()">Cancelar</button></div></div></div>';
 }
 function seccionAvatarUsuarioHtml(){const saved=!!(D&&D.avatar_config),c=avatarConfigValido(saved?D.avatar_config:AVATAR_DEFAULT);if(saved&&!avatarEditando)return '<div class="card avatar-saved"><div><h2 style="margin-top:0">🎨 Mi avatar</h2><p class="mute">Este es el personaje que aparece en tu ranking y perfil.</p><div class="avatar-saved-preview">'+avatarSvg(c,156)+'</div><button type="button" onclick="editarAvatarPerfil()">✏️ Editar mi avatar</button></div></div>';return '<div class="card"><h2 style="margin-top:0">'+(saved?'✏️ Edita tu avatar':'🎨 Crea tu avatar')+'</h2><p class="mute">Personaliza cada detalle y revisa la previsualización antes de guardar. Tu avatar solo cambiará cuando pulses «Guardar avatar».</p>'+avatarEditorHtml(c)+'</div>';}
 function editarAvatarPerfil(){avatarEditando=true;userTab='avatar';drawUser();}
