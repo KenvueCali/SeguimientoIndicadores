@@ -1533,16 +1533,16 @@ function mesDeEtiqueta(t){
 
 // ¿Los datos que entrega el servidor son de un mes anterior? (p. ej. el 1 de mes aún no se han cargado resultados nuevos)
 function datosServidorObsoletos(){
+  // D.mes/G.mes vienen del servidor y son la fuente autoritativa del corte mensual.
+  // H.hasta solo refleja la última fecha de registros diarios: no determina el mes
+  // de las misiones ni de las atenciones increíbles aprobadas.
+  const k = mesDeEtiqueta((D && D.mes) || (G && G.mes));
+  if(k) return k !== mesActualClave();
   if(G && G._obsoleto) return true;
   const fechas = [];
   if(G && Array.isArray(G.fechas)) G.fechas.forEach(f => f && fechas.push(f));
-  if(H){
-    if(H.hasta) fechas.push(H.hasta);
-    (H.dias || []).forEach(x => x && x.fecha && fechas.push(x.fecha));
-  }
-  if(fechas.length) return !fechas.some(esMesActual);
-  const k = mesDeEtiqueta((G && G.mes) || (D && D.mes));
-  return k ? k !== mesActualClave() : false;
+  if(H && Array.isArray(H.dias)) (H.dias || []).forEach(x => x && x.fecha && fechas.push(x.fecha));
+  return fechas.length ? !fechas.some(esMesActual) : false;
 }
 
 // Deja en D, H y G solo lo del mes en curso (el servidor puede devolver acumulados de meses anteriores).
@@ -1651,13 +1651,8 @@ function calcularPuntajeTotalIntegrado(entry, ptsPostExtra=0){
     return ptsInd + ptsMis + ptsPost;
   }
 
-  if(entry?.yo && H && Array.isArray(H.dias)){
-    const dg = getDesglosePuntosUsuario(0);
-    return dg.ptsIndicadores + dg.ptsMisiones + Math.max(dg.ptsAtenciones, ptsPost);
-  }
-
-  // El servidor ya entrega el ranking mensual con indicadores, misiones aprobadas y atenciones.
-  // No volver a sumar misiones ni postulaciones aquí: causaría duplicados y diferencias entre usuarios.
+  // El total del ranking es el consolidado mensual del servidor para TODOS los usuarios.
+  // No recalcular solo la fila propia con el historial parcial del navegador.
   return basePts;
 }
 
