@@ -684,7 +684,7 @@ function saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedul
 function enrichMisiones(rawList){
   return (rawList || []).map(m => {
     const titulo = m.titulo || m.nombre || 'Misión';
-    const metaLoc = (m.asignacion_tipo ? {} : (MISIONES_META_LOCAL[norm(titulo)] || {}));
+    const metaLoc = MISIONES_META_LOCAL[norm(titulo)] || {};
     const obligatoria = typeof m.obligatoria === 'boolean' ? m.obligatoria : !!metaLoc.obligatoria;
     const asignacion_tipo = m.asignacion_tipo || metaLoc.asignacion_tipo || 'todos';
     const asignados_cedulas = Array.isArray(m.asignados_cedulas) && m.asignados_cedulas.length
@@ -728,7 +728,7 @@ function enrichMisiones(rawList){
       asignados_cedulas,
       insignia_nombre,
       insignia_icono,
-      dificultad: normalizarDificultadMision(m.dificultad || metaLoc.dificultad),
+      dificultad: normalizarDificultadMision(metaLoc.dificultad || m.dificultad),
       fecha_inicio,
       fecha_limite,
       pendientes_validacion: Array.from(mapPend.values())
@@ -3864,14 +3864,15 @@ async function crearMision(){
     if(!creada || normalizarDificultadMision(creada.dificultad) !== dificultad){
       throw new Error('El servidor no confirmó el nivel de dificultad seleccionado. La misión no se marcará como publicada.');
     }
+    // Guarda primero la selección del administrador para que enrichMisiones()
+    // no la reemplace por el valor predeterminado de la base de datos durante la sincronización.
+    saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, inicio, limite, dificultad);
     await syncState({silent:false,allowNotif:false});
   }catch(e){
     console.error('No se pudo crear la misión con su dificultad:', e);
     alert('No se pudo guardar la misión con el nivel seleccionado. ' + (e.message || 'Verifica los datos e inténtalo nuevamente.'));
     return;
   }
-
-  saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, inicio, limite, dificultad);
 
   broadcastEvent('mision_publicada', {
     titulo, puntos, obligatoria, asignacion_tipo: asignacionTipo,
