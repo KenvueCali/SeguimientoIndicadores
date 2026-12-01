@@ -325,25 +325,29 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
 
 .avatar-img{display:block;object-fit:cover;border-radius:50%;flex:none}
-.avatar-settings{padding:14px 16px}
-.avatar-current{display:flex;align-items:center;gap:14px}
-.avatar-current>img{border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,.14)}
-.avatar-current-copy{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
-.avatar-current-copy button{margin-top:5px}
-.avatar-picker{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
-.avatar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
-.avatar-option{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 6px;background:var(--bg);color:var(--ink);border:2px solid transparent;border-radius:12px;min-width:0}
-.avatar-option img{width:68px;height:68px}
-.avatar-option span{font-size:.8rem;line-height:1.2;text-align:center}
+.avatar-settings{padding:18px}
+.avatar-picker-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.avatar-picker-heading h3{margin:0 0 4px}
+.avatar-picker-heading p{margin:0}
+.avatar-count{white-space:nowrap;border-radius:20px;background:var(--bg);padding:6px 10px;font-size:.75rem;font-weight:700;color:var(--mute)}
+.avatar-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.avatar-option{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;padding:12px 6px;background:var(--bg);color:var(--ink);border:2px solid transparent;border-radius:14px;min-width:0;cursor:pointer;transition:border-color .15s,transform .15s,background .15s}
+.avatar-option:hover{transform:translateY(-2px)}
+.avatar-option img{width:76px;height:76px}
+.avatar-option span{font-size:.82rem;font-weight:700;line-height:1.2;text-align:center;min-height:2.1em;display:flex;align-items:center}
 .avatar-option small{font-size:.7rem;color:var(--mute)}
-.avatar-option.selected{border-color:var(--purple);background:rgba(124,77,255,.10)}
-.avatar-preview{display:flex;align-items:center;gap:16px;margin-top:14px;padding:14px;background:var(--bg);border-radius:12px}
-.avatar-preview img{width:132px;height:132px}
-.avatar-preview p{margin:5px 0 10px}
+.avatar-option.selected{border-color:var(--purple);background:rgba(124,77,255,.10);box-shadow:0 0 0 1px var(--purple) inset}
 .avatar-option:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.avatar-preview{display:flex;align-items:center;gap:18px;margin-top:16px;padding:16px;background:var(--bg);border-radius:14px}
+.avatar-preview-image img{width:132px;height:132px}
+.avatar-preview-copy{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.avatar-preview-copy>b{font-size:1.1rem}
+.avatar-preview-copy p{margin:0 0 7px}
+.avatar-preview-copy .mute{font-size:.72rem}
 .rl .av{display:block}
 .rl .av img{width:40px;height:40px}
-@media(max-width:520px){.avatar-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.avatar-option img{width:58px;height:58px}.avatar-preview{align-items:flex-start}.avatar-preview img{width:104px;height:104px}}
+@media(max-width:760px){.avatar-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:420px){.avatar-settings{padding:12px}.avatar-option{padding:9px 3px}.avatar-option img{width:62px;height:62px}.avatar-option span{font-size:.73rem}.avatar-preview{gap:12px;padding:12px}.avatar-preview-image img{width:100px;height:100px}}
 
 </style>
 </head>
@@ -1457,7 +1461,7 @@ function login(err=''){
   $('#cre').onclick=()=>{playTone('info');loginCreador()};
   $('#adm').onclick=()=>{playTone('info');S={a:1,clave:$('#k').value};load()};
 }
-function out(){if(pollTimer)clearInterval(pollTimer);if(clockTimer)clearInterval(clockTimer);stopMisionAlerts();cleanupRealtime();avatarCatalogCache=null;avatarSeleccionado=null;avatarPickerAbierto=false;S=null;D=null;lastSignature=null;bellOpen=false;sessionStorage.removeItem('s');login()}
+function out(){if(pollTimer)clearInterval(pollTimer);if(clockTimer)clearInterval(clockTimer);stopMisionAlerts();cleanupRealtime();avatarCatalogCache=null;avatarSeleccionado=null;S=null;D=null;lastSignature=null;bellOpen=false;sessionStorage.removeItem('s');login()}
 function draw(){
   try{
     app.className=S.a?'':'wide';
@@ -2368,8 +2372,6 @@ function lanzarConfeti(){
 }
 
 document.addEventListener('click',e=>{
- const open=e.target.closest('[data-avatar-open]');
- if(open){avatarPickerAbierto=!avatarPickerAbierto;avatarSeleccionado=avatarIdValido(D&&D.avatar_id);drawUser();return;}
  const choice=e.target.closest('[data-avatar-choice]');
  if(choice){avatarSeleccionado=avatarIdValido(choice.getAttribute('data-avatar-choice'));drawUser();return;}
  const save=e.target.closest('[data-avatar-save]');
@@ -2400,7 +2402,7 @@ const AVATAR_CATALOG=[
  ['avatar_10','Chica de fuego'],['avatar_11','Rubia estrella'],['avatar_12','Duende turquesa'],
  ['avatar_13','Vampiro'],['avatar_14','Niña oso'],['avatar_15','Elfa morada']
 ];
-let avatarSeleccionado=null, avatarPickerAbierto=false, avatarCatalogCache=null;
+let avatarSeleccionado=null, avatarCatalogCache=null;
 function avatarIdValido(id){return /^avatar_(0[1-9]|1[0-5])$/.test(String(id||''))?String(id):'avatar_01'}
 function avatarImg(id,size=40,extra=''){
  const safe=avatarIdValido(id);
@@ -2427,15 +2429,14 @@ function avatarSelectorHtml(){
  const current=avatarIdValido(D&&D.avatar_id);
  const selected=avatarIdValido(avatarSeleccionado||current);
  const title=(AVATAR_CATALOG.find(x=>x[0]===selected)||AVATAR_CATALOG[0])[1];
- return '<section class="card avatar-settings"><div class="avatar-current">'+avatarImg(current,88)+'<div class="avatar-current-copy"><b>Tu avatar</b><span class="mute">'+(AVATAR_CATALOG.find(x=>x[0]===current)||AVATAR_CATALOG[0])[1]+'</span><button type="button" class="sec" data-avatar-open="1">'+(avatarPickerAbierto?'Cerrar selección':'Cambiar avatar')+'</button></div></div>'
- +(avatarPickerAbierto?'<div class="avatar-picker"><p class="mute">Elige uno de los 15 personajes prediseñados. Cada personaje conserva todos sus rasgos originales.</p><div class="avatar-grid">'+AVATAR_CATALOG.map(([id,name])=>'<button type="button" class="avatar-option '+(selected===id?'selected':'')+'" data-avatar-choice="'+id+'" aria-pressed="'+(selected===id)+'">'+avatarImg(id,68)+'<span>'+name+'</span><small>'+id.replace('avatar_','#')+'</small></button>').join('')+'</div><div class="avatar-preview"><div>'+avatarImg(selected,132)+'</div><div><b>Vista previa: '+title+'</b><p class="mute">Así se verá tu personaje en el perfil, comentarios y ranking.</p><button type="button" class="gold" data-avatar-save="1" '+(selected===current?'disabled':'')+'>Guardar avatar</button></div></div></div>':'')+'</section>';
+ return '<section class="card avatar-settings"><div class="avatar-picker-heading"><div><h3>Elige tu avatar</h3><p class="mute">Escoge el personaje que mejor te represente. Puedes cambiarlo cuando quieras.</p></div><span class="avatar-count">15 personajes</span></div><div class="avatar-grid">'+AVATAR_CATALOG.map(([id,name])=>'<button type="button" class="avatar-option '+(selected===id?'selected':'')+'" data-avatar-choice="'+id+'" aria-pressed="'+(selected===id)+'" aria-label="Elegir '+name+'">'+avatarImg(id,76)+'<span>'+name+'</span><small>'+(selected===id?'✓ Seleccionado':id.replace('avatar_','Avatar #'))+'</small></button>').join('')+'</div><div class="avatar-preview"><div class="avatar-preview-image">'+avatarImg(selected,132)+'</div><div class="avatar-preview-copy"><span class="mute">VISTA PREVIA</span><b>'+title+'</b><p class="mute">Este será tu personaje en el perfil, comentarios y ranking.</p><button type="button" class="gold" data-avatar-save="1" '+(selected===current?'disabled':'')+'>'+(selected===current?'Avatar guardado':'Guardar mi avatar')+'</button></div></div></section>';
 }
 async function guardarAvatarSeleccionado(){
  const id=avatarIdValido(avatarSeleccionado||D&&D.avatar_id);
  if(!S||S.a||S.creador)return;
  try{
   await rpc('guardar_avatar_usuario',{p_ced:S.ced,p_clave:S.clave,p_avatar_id:id});
-  D.avatar_id=id;avatarPickerAbierto=false;avatarSeleccionado=id;
+  D.avatar_id=id;avatarSeleccionado=id;
   if(Array.isArray(avatarCatalogCache))avatarCatalogCache=avatarCatalogCache.map(x=>String(x.cedula)===String(S.ced)?{...x,avatar_id:id}:x);
   notify('Avatar actualizado','Tu personaje se actualizó en el perfil y el ranking.','success');
   await syncState({silent:false,allowNotif:false});
