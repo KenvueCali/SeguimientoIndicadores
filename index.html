@@ -3754,7 +3754,7 @@ function adminMisionesView(){
       <div><label for="m-lim" style="font-size:.85rem">Disponible hasta (fecha y hora fin)</label><input id="m-lim" type="datetime-local"></div>
     </div>
     <label for="m-dificultad" style="font-size:.85rem">Nivel de dificultad</label>
-    <select id="m-dificultad"><option value="facil">🟢 Fácil · Imagen actual</option><option value="medio">🟤 Medio · Bronce</option><option value="dificil">🏆 Difícil · Trofeo dorado</option><option value="extremo">💎 Extremo · Diamante</option></select>
+    <select id="m-dificultad" required><option value="" selected disabled>Selecciona el nivel de dificultad</option><option value="facil">🟢 Fácil · Imagen actual</option><option value="medio">🟤 Medio · Bronce</option><option value="dificil">🏆 Difícil · Trofeo dorado</option><option value="extremo">💎 Extremo · Diamante</option></select>
     <p class="mute" style="font-size:.8rem;margin-top:4px">El nivel determina el estilo visual de la imagen que se comparte al completar la misión.</p>
     <div style="display:grid;grid-template-columns:110px 1fr;gap:8px">
       <div><label for="m-ins-ico" style="font-size:.85rem">Ícono insignia</label><input id="m-ins-ico" value="🏅" maxlength="8"></div>
@@ -3828,7 +3828,13 @@ async function crearMision(){
   const titulo = $('#m-tit').value.trim();
   const descripcion = $('#m-desc').value.trim();
   const puntos = +$('#m-pts').value;
-  const dificultad = normalizarDificultadMision($('#m-dificultad').value);
+  const dificultadSeleccionada = $('#m-dificultad').value;
+  if(!['facil','medio','dificil','extremo'].includes(dificultadSeleccionada)){
+    alert('Selecciona el nivel de dificultad de esta misión antes de publicarla.');
+    $('#m-dificultad').focus();
+    return;
+  }
+  const dificultad = dificultadSeleccionada;
   const inicio = $('#m-ini').value ? new Date($('#m-ini').value).toISOString() : null;
   const limite = $('#m-lim').value ? new Date($('#m-lim').value).toISOString() : null;
   const obligatoria = $('#m-oblig').checked;
@@ -3847,16 +3853,21 @@ async function crearMision(){
   }
 
   try{
-    await g('admin_crear_mision', {
-      p_titulo: titulo, p_descripcion: descripcion, p_puntos: puntos,
-      p_fecha_inicio: inicio, p_fecha_limite: limite,
-      p_obligatoria: obligatoria, p_asignacion_tipo: asignacionTipo,
-      p_asignados_cedulas: asignadosCedulas, p_insignia_nombre: insigniaNombre, p_insignia_icono: insigniaIcono,
-      p_dificultad: dificultad
+    const creada = await rpc('admin_crear_mision', {
+      p_admin:S.clave,
+      p_titulo:titulo, p_descripcion:descripcion, p_puntos:puntos,
+      p_fecha_inicio:inicio, p_fecha_limite:limite,
+      p_obligatoria:obligatoria, p_asignacion_tipo:asignacionTipo,
+      p_asignados_cedulas:asignadosCedulas, p_insignia_nombre:insigniaNombre, p_insignia_icono:insigniaIcono,
+      p_dificultad:dificultad
     });
+    if(!creada || normalizarDificultadMision(creada.dificultad) !== dificultad){
+      throw new Error('El servidor no confirmó el nivel de dificultad seleccionado. La misión no se marcará como publicada.');
+    }
+    await syncState({silent:false,allowNotif:false});
   }catch(e){
     console.error('No se pudo crear la misión con su dificultad:', e);
-    alert('No se pudo guardar la misión. Verifica los datos e inténtalo nuevamente. No se publicó ningún cambio.');
+    alert('No se pudo guardar la misión con el nivel seleccionado. ' + (e.message || 'Verifica los datos e inténtalo nuevamente.'));
     return;
   }
 
@@ -3867,9 +3878,9 @@ async function crearMision(){
     asignados_cedulas: asignadosCedulas, insignia_nombre: insigniaNombre, insignia_icono: insigniaIcono,
     dificultad, fecha_inicio: inicio, fecha_limite: limite
   });
-  notify('🚀 Misión publicada en tiempo real', `Se alertó a los usuarios sobre "${titulo}".`, 'success', '', `pub-mis-${norm(titulo)}`);
+  notify('🚀 Misión publicada en tiempo real', `Se alertó a los usuarios sobre "${titulo}" · Nivel: ${etiquetaDificultadMision(dificultad)}.`, 'success', '', `pub-mis-${norm(titulo)}`);
+  drawAdmin();
 }
-
 async function aprobarMision(misionId){
   const ced = $('#m-usr-'+misionId).value;
   if(!ced) return;
