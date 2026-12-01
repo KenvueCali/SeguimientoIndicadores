@@ -1457,7 +1457,7 @@ function login(err=''){
   $('#cre').onclick=()=>{playTone('info');loginCreador()};
   $('#adm').onclick=()=>{playTone('info');S={a:1,clave:$('#k').value};load()};
 }
-function out(){if(pollTimer)clearInterval(pollTimer);if(clockTimer)clearInterval(clockTimer);stopMisionAlerts();cleanupRealtime();S=null;D=null;lastSignature=null;bellOpen=false;sessionStorage.removeItem('s');login()}
+function out(){if(pollTimer)clearInterval(pollTimer);if(clockTimer)clearInterval(clockTimer);stopMisionAlerts();cleanupRealtime();avatarCatalogCache=null;avatarSeleccionado=null;avatarPickerAbierto=false;S=null;D=null;lastSignature=null;bellOpen=false;sessionStorage.removeItem('s');login()}
 function draw(){
   try{
     app.className=S.a?'':'wide';
@@ -2400,7 +2400,7 @@ const AVATAR_CATALOG=[
  ['avatar_10','Chica de fuego'],['avatar_11','Rubia estrella'],['avatar_12','Duende turquesa'],
  ['avatar_13','Vampiro'],['avatar_14','Niña oso'],['avatar_15','Elfa morada']
 ];
-let avatarSeleccionado=null, avatarPickerAbierto=false;
+let avatarSeleccionado=null, avatarPickerAbierto=false, avatarCatalogCache=null;
 function avatarIdValido(id){return /^avatar_(0[1-9]|1[0-5])$/.test(String(id||''))?String(id):'avatar_01'}
 function avatarImg(id,size=40,extra=''){
  const safe=avatarIdValido(id);
@@ -2409,10 +2409,13 @@ function avatarImg(id,size=40,extra=''){
 async function enriquecerAvatares(data){
  if(!data||!S)return data;
  try{
-  const rows=S.a
-   ? await rpc('admin_avatar_catalogo',{p_admin:S.clave})
-   : await rpc('mi_avatar_catalogo',{p_ced:S.ced,p_clave:S.clave});
-  const map=new Map((Array.isArray(rows)?rows:[]).map(x=>[String(x.cedula),avatarIdValido(x.avatar_id)]));
+  if(!avatarCatalogCache){
+   const rows=S.a
+    ? await rpc('admin_avatar_catalogo',{p_admin:S.clave})
+    : await rpc('mi_avatar_catalogo',{p_ced:S.ced,p_clave:S.clave});
+   avatarCatalogCache=Array.isArray(rows)?rows:[];
+  }
+  const map=new Map(avatarCatalogCache.map(x=>[String(x.cedula),avatarIdValido(x.avatar_id)]));
   if(data.usuarios)data.usuarios=data.usuarios.map(u=>({...u,avatar_id:map.get(String(u.cedula))||'avatar_01'}));
   if(data.ranking)data.ranking=data.ranking.map(u=>({...u,avatar_id:map.get(String(u.cedula))||'avatar_01'}));
   if(data.incentivos_historicos)data.incentivos_historicos=data.incentivos_historicos.map(i=>({...i,ganadores:(i.ganadores||[]).map(w=>({...w,avatar_id:map.get(String(w.cedula))||'avatar_01'}))}));
@@ -2433,6 +2436,7 @@ async function guardarAvatarSeleccionado(){
  try{
   await rpc('guardar_avatar_usuario',{p_ced:S.ced,p_clave:S.clave,p_avatar_id:id});
   D.avatar_id=id;avatarPickerAbierto=false;avatarSeleccionado=id;
+  if(Array.isArray(avatarCatalogCache))avatarCatalogCache=avatarCatalogCache.map(x=>String(x.cedula)===String(S.ced)?{...x,avatar_id:id}:x);
   notify('Avatar actualizado','Tu personaje se actualizó en el perfil y el ranking.','success');
   await syncState({silent:false,allowNotif:false});
  }catch(e){alert('No se pudo guardar el avatar: '+e.message)}
