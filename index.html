@@ -319,6 +319,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .board-tile .pts-num{font-size:1.7rem;font-weight:800;line-height:1.1;margin-top:8px}
 .board-tile.has-neg .pts-num{color:var(--coral)}
 .board-tile.zero .pts-num{color:var(--teal)}
+
+.avatar-editor-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:18px;align-items:start}
+.avatar-preview-panel{position:sticky;top:14px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center}
+#avatar-preview{width:164px;height:184px;margin:0 auto 10px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#avatar-preview svg{max-width:100%;height:auto}
+#avatar-preview-status{font-size:.82rem}
+.avatar-options{display:grid;gap:12px}
+.avatar-group{border:1px solid var(--line);border-radius:12px;padding:13px;background:var(--card)}
+.avatar-group h3{font-size:1rem;margin:0 0 10px}
+.avatar-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.avatar-field{display:block;font-size:.84rem;font-weight:700}
+.avatar-field select{margin:4px 0 8px}
+.avatar-actions{display:flex;gap:8px;flex-wrap:wrap}
+.avatar-saved{display:flex;justify-content:center;text-align:center;padding:24px}
+.avatar-saved-preview{width:210px;height:220px;display:grid;place-items:center;margin:12px auto 18px;background:var(--bg);border-radius:16px;border:1px solid var(--line)}
+@media(max-width:760px){.avatar-editor-layout{grid-template-columns:1fr}.avatar-preview-panel{position:static}.avatar-fields{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -580,6 +596,7 @@ let MISIONES_PENDIENTES_LOCAL = JSON.parse(localStorage.getItem('misiones_pendie
 let INCENTIVOS_META_LOCAL = JSON.parse(localStorage.getItem('incentivos_meta_local') || '{}');
 let INCENTIVOS_VAL_LOCAL = JSON.parse(localStorage.getItem('incentivos_val_local') || '{}');
 let selP='', tab='post', userTab='resultados', msg='';
+let avatarEditando=false;
 let vistaRk='equipo';
 let vistaNeg='global';
 let adminFiltroEq='global';
@@ -2353,14 +2370,54 @@ function prioridadMision(m){
   return 0;
 }
 
-const AVATAR_DEFAULT={piel:'#c68662',cabello:'#382318',peinado:'corto',ropa:'#0e8f83',accesorio:'ninguno',ojos:'#30231b'};
-const AVATAR_OPTS={piel:[['#f6d7c3','Marfil'],['#eec09b','Beige'],['#c68662','Canela'],['#8d5524','Marrón'],['#5c3425','Ébano']],cabello:[['#21150f','Negro'],['#382318','Castaño'],['#754c24','Chocolate'],['#d6a64f','Rubio'],['#b94b35','Cobrizo'],['#6b4c9a','Violeta'],['#d9d9d9','Plateado']],peinado:[['corto','Corto'],['largo','Largo'],['rizado','Rizado'],['afro','Afro'],['coleta','Coleta'],['rapado','Rapado']],ropa:[['#0e8f83','Turquesa'],['#1e6091','Azul'],['#7c4dff','Violeta'],['#d6543f','Coral'],['#e0a526','Dorado'],['#34495e','Gris'],['#e6e6e6','Blanco'],['#222222','Negro']],accesorio:[['ninguno','Sin accesorio'],['gafas','Gafas'],['gorra','Gorra'],['diadema','Diadema'],['aretes','Aretes'],['audifonos','Audífonos']],ojos:[['#30231b','Café'],['#28536b','Azul'],['#3d6b3d','Verde'],['#202020','Negro']]};
+
+const AVATAR_DEFAULT={piel:'#c68662',cabello:'#382318',peinado:'corto',ropa:'#0e8f83',ojos:'#30231b',rostro:'ovalado',orejas:'medianas',formaOjos:'almendrados',cejas:'naturales',nariz:'clasica',barba:'ninguna',boca:'sonrisa',dientes:'visibles',aretes:'ninguno',cuello:'medio',pose:'frontal',accesorio:'ninguno'};
+const AVATAR_OPTS={
+piel:[['#f6d7c3','Marfil'],['#eec09b','Beige'],['#c68662','Canela'],['#8d5524','Marrón'],['#5c3425','Ébano']],
+cabello:[['#21150f','Negro'],['#382318','Castaño'],['#754c24','Chocolate'],['#d6a64f','Rubio'],['#b94b35','Cobrizo'],['#6b4c9a','Violeta'],['#d9d9d9','Plateado']],
+peinado:[['corto','Corto'],['largo','Largo'],['rizado','Rizado'],['afro','Afro'],['coleta','Coleta'],['rapado','Rapado'],['ondas','Ondulado'],['flequillo','Flequillo']],
+rostro:[['ovalado','Ovalado'],['redondo','Redondo'],['cuadrado','Cuadrado'],['alargado','Alargado'],['corazon','Corazón']],
+orejas:[['pequenas','Pequeñas'],['medianas','Medianas'],['grandes','Grandes']],
+formaOjos:[['almendrados','Almendrados'],['redondos','Redondos'],['rasgados','Rasgados'],['caidos','Caídos']],
+ojos:[['#30231b','Café'],['#28536b','Azul'],['#3d6b3d','Verde'],['#202020','Negro'],['#8b6a3e','Miel'],['#697c86','Gris']],
+cejas:[['finas','Finas'],['naturales','Naturales'],['gruesas','Gruesas'],['arqueadas','Arqueadas']],
+nariz:[['pequena','Pequeña'],['clasica','Clásica'],['ancha','Ancha'],['respingada','Respingada']],
+barba:[['ninguna','Sin barba'],['sombra','Sombra'],['candado','Candado'],['corta','Corta'],['completa','Completa'],['bigote','Bigote']],
+boca:[['sonrisa','Sonrisa'],['neutra','Neutral'],['seria','Seria'],['labios','Labios marcados']],
+dientes:[['visibles','Visibles'],['sutiles','Sutiles'],['sin','No mostrar']],
+aretes:[['ninguno','Sin aretes'],['puntos','Broqueles'],['aros','Aros'],['largos','Colgantes']],
+cuello:[['corto','Corto'],['medio','Medio'],['largo','Largo']],
+pose:[['frontal','Frontal'],['inclinada','Inclinada'],['segura','Pose segura']],
+ropa:[['#0e8f83','Turquesa'],['#1e6091','Azul'],['#7c4dff','Violeta'],['#d6543f','Coral'],['#e0a526','Dorado'],['#34495e','Gris'],['#e6e6e6','Blanco'],['#222222','Negro']],
+accesorio:[['ninguno','Sin accesorio'],['gafas','Gafas'],['gorra','Gorra'],['diadema','Diadema'],['audifonos','Audífonos']]
+};
 function avatarConfigValido(c){const v={...AVATAR_DEFAULT,...(c||{})};Object.keys(AVATAR_OPTS).forEach(k=>{if(!AVATAR_OPTS[k].some(o=>o[0]===v[k]))v[k]=AVATAR_DEFAULT[k];});return v;}
-function avatarSvg(config,size=44){const c=avatarConfigValido(config);let hair=c.peinado==='afro'?'<path d="M19 42 Q10 5 50 6 Q90 5 81 42Z"/>':c.peinado==='rizado'?'<path d="M20 42 Q10 12 29 16 Q34 3 44 16 Q54 2 62 16 Q78 7 80 42Z"/>':c.peinado==='rapado'?'<path d="M23 38 Q24 12 50 13 Q76 12 77 38Z"/>':'<path d="M22 42 Q20 11 50 12 Q80 11 78 42Z"/>';let back=(c.peinado==='largo'||c.peinado==='coleta')?'<path d="M20 42 Q13 10 50 10 Q87 10 80 42 L78 88 L22 88Z"/>':'';let acc='';if(c.accesorio==='gafas')acc='<g fill="none" stroke="#263746" stroke-width="3"><rect x="27" y="39" width="18" height="13" rx="5"/><rect x="55" y="39" width="18" height="13" rx="5"/><path d="M45 44H55"/></g>';if(c.accesorio==='gorra')acc='<path d="M18 32 Q20 8 50 10 Q79 8 82 32Z" fill="#d6543f"/><path d="M13 32 Q50 27 87 34 Q55 45 13 32Z" fill="#a83b2d"/>';if(c.accesorio==='diadema')acc='<path d="M22 37 Q22 4 50 5 Q78 4 78 37" fill="none" stroke="#e0a526" stroke-width="6"/>';if(c.accesorio==='aretes')acc='<g fill="#e0a526"><circle cx="20" cy="57" r="4"/><circle cx="80" cy="57" r="4"/></g>';if(c.accesorio==='audifonos')acc='<path d="M16 49 Q12 12 50 10 Q88 12 84 49" fill="none" stroke="#34495e" stroke-width="6"/><rect x="11" y="43" width="12" height="23" rx="5" fill="#34495e"/><rect x="77" y="43" width="12" height="23" rx="5" fill="#34495e"/>';return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 112" width="'+size+'" height="'+Math.round(size*1.12)+'"><circle cx="50" cy="50" r="49" fill="#eef2f6"/><path d="M13 112 Q16 82 38 78 L62 78 Q84 82 87 112Z" fill="'+c.ropa+'"/><path d="M42 69 L42 84 Q50 94 58 84 L58 69" fill="'+c.piel+'"/><g fill="'+c.cabello+'">'+back+'</g><ellipse cx="50" cy="47" rx="29" ry="35" fill="'+c.piel+'"/><g fill="'+c.cabello+'">'+hair+'</g><g fill="'+c.ojos+'"><ellipse cx="39" cy="49" rx="2.7" ry="3.5"/><ellipse cx="61" cy="49" rx="2.7" ry="3.5"/></g><path d="M43 65 Q50 70 57 65" fill="none" stroke="#8f4f48" stroke-width="2.5"/>'+acc+'</svg>';}
-function leerAvatarEditor(){const c={};Object.keys(AVATAR_OPTS).forEach(k=>{const el=document.getElementById('avatar-'+k);c[k]=el?el.value:AVATAR_DEFAULT[k];});return avatarConfigValido(c);}
-function actualizarVistaAvatar(){const el=document.getElementById('avatar-preview');if(el){el.innerHTML=avatarSvg(leerAvatarEditor(),112);el.setAttribute('aria-label','Previsualización actualizada del avatar');}const estado=document.getElementById('avatar-preview-status');if(estado)estado.textContent='Vista previa en vivo · Los cambios aún no están guardados';}
-function avatarSelectHtml(k,label,value){return '<label style="display:block;font-size:.84rem;font-weight:700">'+label+'<select id="avatar-'+k+'" oninput="actualizarVistaAvatar()" onchange="actualizarVistaAvatar()" style="margin:3px 0 8px">'+AVATAR_OPTS[k].map(o=>'<option value="'+o[0]+'" '+(o[0]===value?'selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>';}
-async function guardarAvatarPerfil(){const avatar=leerAvatarEditor();try{await rpc('actualizar_avatar_perfil',{p_ced:S.ced,p_clave:S.clave,p_avatar:avatar});D.avatar_config=avatar;D.avatar_icono='🧑';(D.ranking||[]).forEach(x=>{if(String(x.cedula)===String(S.ced)){x.avatar_config=avatar;x.avatar_icono='🧑';}});notify('✨ Avatar guardado','Tu personaje ya está visible para todos los usuarios.','success');draw();}catch(e){alert(e.message);}}
+function avatarSvg(config,size=44){
+const c=avatarConfigValido(config);
+const face={ovalado:'<ellipse cx="50" cy="48" rx="27" ry="35"/>',redondo:'<ellipse cx="50" cy="48" rx="32" ry="32"/>',cuadrado:'<path d="M22 28 Q25 12 50 13 Q75 12 78 28 L76 62 Q73 82 50 84 Q27 82 24 62Z"/>',alargado:'<ellipse cx="50" cy="48" rx="25" ry="39"/>',corazon:'<path d="M50 15 Q72 10 78 32 Q81 57 50 83 Q19 57 22 32 Q28 10 50 15Z"/>'}[c.rostro];
+const ear=c.orejas==='pequenas'?4:c.orejas==='grandes'?8:6,ey=c.formaOjos==='caidos'?51:48,er=c.formaOjos==='redondos'?5:6,eyr=c.formaOjos==='redondos'?5:3.5,bw=c.cejas==='finas'?2:c.cejas==='gruesas'?5:3;
+const nose={pequena:'<path d="M50 47 L47 59 Q50 62 53 59"/>',clasica:'<path d="M50 45 L46 61 Q50 64 54 61"/>',ancha:'<path d="M50 45 L44 60 Q50 66 56 60"/>',respingada:'<path d="M50 46 L47 58 Q51 60 55 57"/>'}[c.nariz];
+const mouth=c.boca==='neutra'?'<path d="M42 68H58"/>':c.boca==='seria'?'<path d="M42 70Q50 66 58 70"/>':c.boca==='labios'?'<path d="M40 67Q50 61 60 67Q50 77 40 67Z"/>':'<path d="M40 66Q50 77 60 66"/>';
+const teeth=(c.dientes==='sin'||c.boca==='neutra'||c.boca==='seria')?'':'<path d="M43 67Q50 72 57 67L54 72H46Z" fill="#fff"/>';
+const beard=c.barba==='ninguna'?'':c.barba==='bigote'?'<path d="M39 61Q45 56 50 61Q55 56 61 61Q56 68 50 64Q44 68 39 61Z"/>':c.barba==='candado'?'<path d="M40 66Q50 72 60 66L57 78Q50 85 43 78Z"/>':c.barba==='sombra'?'<path d="M31 59Q34 82 50 84Q66 82 69 59Q64 76 50 77Q36 76 31 59Z" opacity=".35"/>':'<path d="M28 56Q27 82 50 87Q73 82 72 56L66 77Q50 90 34 77Z"/>';
+const hair=c.peinado==='afro'?'<path d="M19 43Q10 5 27 13Q33 0 43 12Q53 -1 62 12Q78 4 82 43Q72 25 50 27Q28 25 19 43Z"/>':c.peinado==='rizado'?'<path d="M21 43Q12 17 29 17Q34 5 44 17Q54 4 63 17Q78 9 80 43Q68 28 50 29Q32 28 21 43Z"/>':c.peinado==='rapado'?'<path d="M24 36Q27 13 50 13Q73 13 76 36Q63 25 50 26Q37 25 24 36Z"/>':c.peinado==='flequillo'?'<path d="M21 43Q18 10 50 12Q82 10 79 43L69 35L62 45L53 34L43 46L34 35Z"/>':'<path d="M21 43Q18 11 50 12Q82 11 79 43Q67 28 50 29Q33 28 21 43Z"/>';
+const back=['largo','coleta'].includes(c.peinado)?'<path d="M20 38Q13 10 50 10Q87 10 80 38L79 96H21Z"/>':'';
+const earrings=c.aretes==='ninguno'?'':c.aretes==='puntos'?'<g fill="#e0a526"><circle cx="20" cy="58" r="3"/><circle cx="80" cy="58" r="3"/></g>':c.aretes==='aros'?'<g fill="none" stroke="#e0a526" stroke-width="3"><circle cx="20" cy="62" r="6"/><circle cx="80" cy="62" r="6"/></g>':'<g fill="none" stroke="#e0a526" stroke-width="2.5"><path d="M20 58L17 73L20 77L23 73Z"/><path d="M80 58L77 73L80 77L83 73Z"/></g>';
+const acc=c.accesorio==='gafas'?'<g fill="none" stroke="#263746" stroke-width="3"><rect x="27" y="42" width="18" height="12" rx="5"/><rect x="55" y="42" width="18" height="12" rx="5"/><path d="M45 47H55"/></g>':c.accesorio==='gorra'?'<path d="M18 33Q20 8 50 10Q79 8 82 33Z" fill="#d6543f"/><path d="M13 33Q50 28 87 35Q55 45 13 33Z" fill="#a83b2d"/>':c.accesorio==='diadema'?'<path d="M22 37Q22 4 50 5Q78 4 78 37" fill="none" stroke="#e0a526" stroke-width="6"/>':c.accesorio==='audifonos'?'<g fill="none" stroke="#34495e" stroke-width="6"><path d="M16 51Q12 12 50 10Q88 12 84 51"/><rect x="10" y="44" width="12" height="23" rx="5" fill="#34495e"/><rect x="78" y="44" width="12" height="23" rx="5" fill="#34495e"/></g>':'';
+const ny=c.cuello==='corto'?76:c.cuello==='largo'?69:72,nh=c.cuello==='corto'?13:c.cuello==='largo'?23:18,rot=c.pose==='inclinada'?'rotate(-5 50 58)':c.pose==='segura'?'rotate(3 50 58)':'';
+return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 112" width="'+size+'" height="'+Math.round(size*1.12)+'"><circle cx="50" cy="50" r="49" fill="#eef2f6"/><g transform="'+rot+'"><path d="M13 112Q16 84 38 80L62 80Q84 84 87 112Z" fill="'+c.ropa+'"/><path d="M42 '+ny+'L42 '+(ny+nh)+'Q50 '+(ny+nh+8)+' 58 '+(ny+nh)+'L58 '+ny+'Z" fill="'+c.piel+'"/><g fill="'+c.cabello+'">'+back+'</g><g fill="'+c.piel+'"><ellipse cx="21" cy="51" rx="'+ear+'" ry="10"/><ellipse cx="79" cy="51" rx="'+ear+'" ry="10"/></g><g fill="'+c.piel+'">'+face+'</g><g fill="none" stroke="'+c.cabello+'" stroke-width="'+bw+'" stroke-linecap="round"><path d="M32 39Q39 36 45 39M55 39Q62 36 68 39"/></g><g fill="'+c.ojos+'"><ellipse cx="39" cy="'+ey+'" rx="'+er+'" ry="'+eyr+'"/><ellipse cx="61" cy="'+ey+'" rx="'+er+'" ry="'+eyr+'"/></g><g fill="none" stroke="#8f604c" stroke-width="2">'+nose+'</g><path d="'+mouth+'" fill="none" stroke="#8f4f48" stroke-width="2.5"/>'+teeth+'<g fill="'+c.cabello+'">'+beard+'</g>'+earrings+acc+'<g fill="'+c.cabello+'">'+hair+'</g></g></svg>';
+}
+function leerAvatarEditor(){const c={};Object.keys(AVATAR_OPTS).forEach(k=>{const el=document.getElementById('avatar-'+k);c[k]=el?el.value:((D&&D.avatar_config&&D.avatar_config[k])||AVATAR_DEFAULT[k]);});return avatarConfigValido(c);}
+function actualizarVistaAvatar(){const el=document.getElementById('avatar-preview');if(el){el.innerHTML=avatarSvg(leerAvatarEditor(),116);el.setAttribute('aria-label','Previsualización actualizada del avatar');}const st=document.getElementById('avatar-preview-status');if(st)st.textContent='Vista previa en vivo · Los cambios aún no están guardados';}
+function avatarSelectHtml(k,label,value){return '<label class="avatar-field">'+label+'<select id="avatar-'+k+'" oninput="actualizarVistaAvatar()" onchange="actualizarVistaAvatar()">'+AVATAR_OPTS[k].map(o=>'<option value="'+o[0]+'" '+(o[0]===value?'selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>';}
+function avatarEditorHtml(config){
+const c=avatarConfigValido(config),groups=[['Rostro y piel',['rostro','piel','orejas','cuello','pose']],['Ojos y expresión',['formaOjos','ojos','cejas','nariz','boca','dientes']],['Cabello y barba',['peinado','cabello','barba']],['Accesorios y estilo',['aretes','accesorio','ropa']]],labels={rostro:'Tipo de rostro',piel:'Tono de piel',orejas:'Tipo de orejas',cuello:'Cuello',pose:'Pose',formaOjos:'Forma de ojos',ojos:'Color de ojos',cejas:'Cejas',nariz:'Nariz',boca:'Boca',dientes:'Dientes y sonrisa',peinado:'Peinado',cabello:'Color de cabello',barba:'Barba y bigote',aretes:'Aretes',accesorio:'Accesorios',ropa:'Color de ropa'};
+return '<div class="avatar-editor-layout"><div class="avatar-preview-panel"><div id="avatar-preview" role="img" aria-label="Previsualización de tu avatar">'+avatarSvg(c,116)+'</div><div id="avatar-preview-status" class="mute">Vista previa en vivo · Cambia las opciones para personalizarlo</div><p class="mute">Cada cambio se refleja aquí antes de guardar.</p></div><div class="avatar-options">'+groups.map(g=>'<section class="avatar-group"><h3>'+g[0]+'</h3><div class="avatar-fields">'+g[1].map(k=>avatarSelectHtml(k,labels[k],c[k])).join('')+'</div></section>').join('')+'<div class="avatar-actions"><button type="button" onclick="guardarAvatarPerfil()">Guardar avatar</button><button type="button" class="sec" onclick="cancelarEdicionAvatar()">Cancelar</button></div></div></div>';
+}
+function seccionAvatarUsuarioHtml(){const saved=!!(D&&D.avatar_config),c=avatarConfigValido(saved?D.avatar_config:AVATAR_DEFAULT);if(saved&&!avatarEditando)return '<div class="card avatar-saved"><div><h2 style="margin-top:0">🎨 Mi avatar</h2><p class="mute">Este es el personaje que aparece en tu ranking y perfil.</p><div class="avatar-saved-preview">'+avatarSvg(c,156)+'</div><button type="button" onclick="editarAvatarPerfil()">✏️ Editar mi avatar</button></div></div>';return '<div class="card"><h2 style="margin-top:0">'+(saved?'✏️ Edita tu avatar':'🎨 Crea tu avatar')+'</h2><p class="mute">Personaliza cada detalle y revisa la previsualización antes de guardar. Tu avatar solo cambiará cuando pulses «Guardar avatar».</p>'+avatarEditorHtml(c)+'</div>';}
+function editarAvatarPerfil(){avatarEditando=true;userTab='avatar';drawUser();}
+function cancelarEdicionAvatar(){avatarEditando=false;drawUser();}
+async function guardarAvatarPerfil(){const avatar=leerAvatarEditor();try{await rpc('actualizar_avatar_perfil',{p_ced:S.ced,p_clave:S.clave,p_avatar:avatar});D.avatar_config=avatar;D.avatar_icono='🧑';(D.ranking||[]).forEach(x=>{if(String(x.cedula)===String(S.ced)){x.avatar_config=avatar;x.avatar_icono='🧑';}});avatarEditando=false;notify('✨ Avatar guardado','Tu personaje ya está visible para todos los usuarios.','success');draw();}catch(e){alert(e.message);}}
 function historialIncentivosHtml(){
   const hist=(D&&Array.isArray(D.incentivos_historicos))?D.incentivos_historicos:[];
   if(!hist.length)return '<p class="mute">Aún no hay incentivos anteriores con ganadores validados.</p>';
@@ -2405,12 +2462,15 @@ function drawUser(){
     <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
+    <button type="button" data-user-tab="avatar" class="${userTab==='avatar'?'on':''}">🎨 Mi avatar</button>
   </div>`;
 
   const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
 
   let cuerpoUser = '';
-  if(userTab === 'dashboard'){
+  if(userTab === 'avatar'){
+    cuerpoUser = seccionAvatarUsuarioHtml();
+  }else if(userTab === 'dashboard'){
     cuerpoUser = dashboardUsuarioView(pts);
   }else if(userTab === 'dias'){
     cuerpoUser = `<div class="card">
@@ -2495,22 +2555,6 @@ function drawUser(){
     </div>
   </div>
   ${updTxt()}
-  <div class="card" style="border-left:5px solid var(--teal)">
-    <div class="row" style="align-items:flex-start">
-      <div style="flex:1;min-width:180px"><b style="font-size:1.08rem">🎨 Crea tu avatar</b><div class="mute">Personaliza tu personaje y compártelo con todos en el ranking.</div>
-       <div id="avatar-preview" role="img" aria-label="Previsualización de tu avatar" style="margin:14px auto 8px;width:132px;height:132px;border-radius:18px;background:var(--bg);display:grid;place-items:center;transition:all .15s ease">${avatarSvg(D.avatar_config||AVATAR_DEFAULT,112)}</div><div id="avatar-preview-status" class="mute" style="text-align:center;font-size:.78rem">Vista previa en vivo · Cambia las opciones para personalizarlo</div>
-      </div>
-      <div style="flex:2;min-width:240px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px">
-       ${avatarSelectHtml('piel','Tono de piel',(D.avatar_config||AVATAR_DEFAULT).piel||AVATAR_DEFAULT.piel)}
-       ${avatarSelectHtml('cabello','Color de cabello',(D.avatar_config||AVATAR_DEFAULT).cabello||AVATAR_DEFAULT.cabello)}
-       ${avatarSelectHtml('peinado','Peinado',(D.avatar_config||AVATAR_DEFAULT).peinado||AVATAR_DEFAULT.peinado)}
-       ${avatarSelectHtml('ropa','Color de ropa',(D.avatar_config||AVATAR_DEFAULT).ropa||AVATAR_DEFAULT.ropa)}
-       ${avatarSelectHtml('ojos','Color de ojos',(D.avatar_config||AVATAR_DEFAULT).ojos||AVATAR_DEFAULT.ojos)}
-       ${avatarSelectHtml('accesorio','Accesorios',(D.avatar_config||AVATAR_DEFAULT).accesorio||AVATAR_DEFAULT.accesorio)}
-       <div style="grid-column:1/-1"><button type="button" onclick="guardarAvatarPerfil()">Guardar mi avatar</button></div>
-      </div>
-    </div>
-  </div>
   <div class="hero fr">
     <div>
       <span>Tu puesto (${vistaRk==='global'?'Global Operación':esc(nomEquipo)})</span><br>
