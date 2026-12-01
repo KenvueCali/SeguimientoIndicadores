@@ -2486,12 +2486,15 @@ function drawUser(){
     <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
+    ${!S.creador?'<button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
   </div>`;
 
   const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
 
   let cuerpoUser = '';
-  if(userTab === 'dashboard'){
+  if(userTab === 'avatar'){
+    cuerpoUser = `<div class="card"><h2 style="margin-top:0">🎭 Personaliza tu identidad</h2><p class="mute">Escoge el personaje que quieres usar. Tu elección aparecerá en tu perfil, comentarios y ranking.</p></div>` + avatarSelectorHtml();
+  }else if(userTab === 'dashboard'){
     cuerpoUser = dashboardUsuarioView(pts);
   }else if(userTab === 'dias'){
     cuerpoUser = `<div class="card">
@@ -2576,7 +2579,6 @@ function drawUser(){
     </div>
   </div>
   ${updTxt()}
-  ${!S.a&&!S.creador?avatarSelectorHtml():''}
   <div class="hero fr">
     <div>
       <span>Tu puesto (${vistaRk==='global'?'Global Operación':esc(nomEquipo)})</span><br>
