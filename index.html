@@ -2489,9 +2489,15 @@ function actualizarVistaAvatar(){
  const next=fresh.querySelector('svg'),current=el.querySelector('svg');
  if(current&&next){
   const key=(document.activeElement&&document.activeElement.id||'').replace('avatar-','');
-  const map={skin:'head',hairColor:'hairBack',hairBack:'hairBack',hairFront:'hairFront',eyes:'eyes',eyeColor:'eyes',eyebrows:'eyebrows',nose:'nose',mouth:'mouth',facialHair:'facialHair',hat:'hat',top:'body',topStyle:'body',bottom:'bottom',bottomStyle:'bottom',boots:'boots',accessories:'accessories',background:'background'};
-  const layer=map[key],oldG=layer&&current.querySelector('#av-layer-'+layer),newG=layer&&next.querySelector('#av-layer-'+layer);
-  if(oldG&&newG)oldG.innerHTML=newG.innerHTML;else current.innerHTML=next.innerHTML;
+  const map={skin:['ears','neck','head','arms'],hairColor:['hairBack','hairFront'],hairBack:['hairBack'],hairFront:['hairFront'],eyes:['eyes'],eyeColor:['eyes'],eyebrows:['eyebrows'],nose:['nose'],mouth:['mouth'],facialHair:['facialHair'],hat:['hat'],top:['body','arms'],topStyle:['body'],bottom:['bottom'],bottomStyle:['bottom'],boots:['boots'],accessories:['accessories'],background:['background']};
+  const layers=map[key]||Object.keys(map).flatMap(k=>map[k]).filter((v,i,a)=>a.indexOf(v)===i);
+  layers.forEach(layer=>{const oldG=current.querySelector('#av-layer-'+layer),newG=next.querySelector('#av-layer-'+layer);if(oldG&&newG)oldG.innerHTML=newG.innerHTML;});
+  const mouthSelect=document.getElementById('avatar-mouth');
+  if(mouthSelect){
+   const blocked=['moustache','moustache-goatee'].includes(config.facialHair);
+   Array.from(mouthSelect.options).forEach(o=>{if(o.value==='open-smile')o.disabled=blocked;});
+   if(blocked&&mouthSelect.value==='open-smile')mouthSelect.value='closed-smile';
+  }
  }else el.innerHTML=avatarSvg(config,190);
  const st=document.getElementById('avatar-preview-status');if(st)st.textContent='Vista previa en vivo · Los cambios aún no están guardados';
 }
