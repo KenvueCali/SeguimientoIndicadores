@@ -728,7 +728,7 @@ function enrichMisiones(rawList){
       asignados_cedulas,
       insignia_nombre,
       insignia_icono,
-      dificultad: normalizarDificultadMision(metaLoc.dificultad || m.dificultad),
+      dificultad: normalizarDificultadMision(m.dificultad || metaLoc.dificultad),
       fecha_inicio,
       fecha_limite,
       pendientes_validacion: Array.from(mapPend.values())
