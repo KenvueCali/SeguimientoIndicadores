@@ -666,13 +666,16 @@ function setEstadoLocalMision(misionId, estado){
   MISIONES_LOCAL[k][String(misionId)] = estado;
   localStorage.setItem('misiones_estado_local', JSON.stringify(MISIONES_LOCAL));
 }
-function saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, fechaInicio=null, fechaFin=null){
+function normalizarDificultadMision(v){v=String(v||'facil').toLowerCase().trim();return ['facil','medio','dificil','extremo'].includes(v)?v:'facil';}
+function etiquetaDificultadMision(v){return ({facil:'🟢 Fácil',medio:'🟤 Medio',dificil:'🏆 Difícil',extremo:'💎 Extremo'})[normalizarDificultadMision(v)];}
+function saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, fechaInicio=null, fechaFin=null, dificultad='facil'){
   MISIONES_META_LOCAL[norm(titulo)] = {
     obligatoria: !!obligatoria,
     asignacion_tipo: asignacionTipo || 'todos',
     asignados_cedulas: asignadosCedulas || [],
     insignia_nombre: insigniaNombre || ('Insignia: ' + titulo),
     insignia_icono: insigniaIcono || '🏅',
+    dificultad: normalizarDificultadMision(dificultad),
     fecha_inicio: fechaInicio || null,
     fecha_limite: fechaFin || null
   };
@@ -725,6 +728,7 @@ function enrichMisiones(rawList){
       asignados_cedulas,
       insignia_nombre,
       insignia_icono,
+      dificultad: normalizarDificultadMision(m.dificultad || metaLoc.dificultad),
       fecha_inicio,
       fecha_limite,
       pendientes_validacion: Array.from(mapPend.values())
@@ -2606,13 +2610,19 @@ function tiempoRestante(fechaLimite, fechaInicio=''){
   return `Quedan ${hrs}h ${mins}m`;
 }
 
+window.filtroMisionesEstado = window.filtroMisionesEstado || 'todas';
+window.filtroMisionesDificultad = window.filtroMisionesDificultad || 'todas';
+function actualizarFiltrosMisiones(el){if(el.id==='filtro-misiones-estado')window.filtroMisionesEstado=el.value;if(el.id==='filtro-misiones-dificultad')window.filtroMisionesDificultad=el.value;drawUser();}
 function seccionRetosUsuario(){
   const BIGM = 8.64e15;
-  const lista = getMisionesVisiblesUsuario().sort((a,b) => prioridadMision(a) - prioridadMision(b)
-    || (a.fecha_limite ? new Date(a.fecha_limite).getTime() : BIGM) - (b.fecha_limite ? new Date(b.fecha_limite).getTime() : BIGM));
-  if(!lista.length) return '<div class="card"><p class="mute" style="margin:0">No hay misiones activas o pendientes por mostrar en este momento.</p></div>';
+  const todas = getMisionesVisiblesUsuario();
+  const ef = window.filtroMisionesEstado, df = window.filtroMisionesDificultad;
+  const lista = todas.filter(m => {const ok=!!m._yaValidada||m._est==='aprobada'||!!m.completada;return (ef==='todas'||(ef==='completadas'?ok:!ok))&&(df==='todas'||normalizarDificultadMision(m.dificultad)===df);}).sort((a,b) => prioridadMision(a)-prioridadMision(b)||(a.fecha_limite?new Date(a.fecha_limite).getTime():BIGM)-(b.fecha_limite?new Date(b.fecha_limite).getTime():BIGM));
+  const filtros = '<div class="card" style="margin-bottom:12px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="filtro-misiones-estado">Estado</label><select id="filtro-misiones-estado" onchange="actualizarFiltrosMisiones(this)"><option value="todas" '+(ef==='todas'?'selected':'')+'>Todas</option><option value="completadas" '+(ef==='completadas'?'selected':'')+'>Completadas</option><option value="no_completadas" '+(ef==='no_completadas'?'selected':'')+'>No completadas</option></select></div><div><label for="filtro-misiones-dificultad">Dificultad</label><select id="filtro-misiones-dificultad" onchange="actualizarFiltrosMisiones(this)"><option value="todas" '+(df==='todas'?'selected':'')+'>Todos los niveles</option><option value="facil" '+(df==='facil'?'selected':'')+'>🟢 Fácil</option><option value="medio" '+(df==='medio'?'selected':'')+'>🟤 Medio</option><option value="dificil" '+(df==='dificil'?'selected':'')+'>🏆 Difícil</option><option value="extremo" '+(df==='extremo'?'selected':'')+'>💎 Extremo</option></select></div></div><div class="mute" style="font-size:.8rem;margin-top:5px">Mostrando '+lista.length+' de '+todas.length+' misiones</div></div>';
+  if(!todas.length)return filtros+'<div class="card"><p class="mute">No hay misiones para mostrar.</p></div>';
+  if(!lista.length)return filtros+'<div class="card"><p class="mute">No hay misiones que coincidan con esos filtros.</p></div>';
 
-  return lista.map(m => {
+  return filtros + lista.map(m => {
     const now = new Date();
     const noIniciada = !!(m.fecha_inicio && new Date(m.fecha_inicio) > now);
     const completada = !!m._yaValidada || m._est === 'aprobada' || !!m.completada;
@@ -2640,6 +2650,7 @@ function seccionRetosUsuario(){
             ${completada ? 'Validada · +' + m.puntos + ' pts' : rechazada ? 'Rechazada' : vencidaSinCompletar ? 'Fuera de tiempo' : noIniciada ? 'Próxima · +' + m.puntos + ' pts' : '+' + m.puntos + ' pts'}
           </span>
           <span class="tag badge-pill" style="margin-left:4px">${esc(m.insignia_icono)} ${esc(m.insignia_nombre)}</span>
+          <span class="tag" style="margin-left:4px">${esc(etiquetaDificultadMision(m.dificultad))}</span>
           ${m.obligatoria
             ? '<span class="tag oblig" style="margin-left:4px">🔒 Misión obligatoria</span>'
             : '<span class="tag" style="margin-left:4px">Opcional</span>'}
@@ -2800,6 +2811,9 @@ async function copiarImagenLogro(tituloMision, puntos, iconoInsignia='🏅', nom
     const detalle = String(subtituloExtra || 'Misión completada y validada');
     const nombre = String((D && D.nombre) || 'Integrante');
     const fecha = new Date().toLocaleDateString('es-CO', {day:'numeric', month:'long', year:'numeric'});
+    const misionImagen = (MISIONES || []).find(m => norm(m.titulo || m.nombre) === norm(titulo));
+    const dificultad = normalizarDificultadMision(misionImagen && misionImagen.dificultad);
+    const nivelVisual = {facil:{a:'#172554',b:'#075985',acento:'#FFD166',texto:'NIVEL FÁCIL'},medio:{a:'#38251B',b:'#9A5B2E',acento:'#D9A066',texto:'NIVEL MEDIO · BRONCE'},dificil:{a:'#4A3207',b:'#C18A16',acento:'#FFE08A',texto:'NIVEL DIFÍCIL · TROFEO DE ORO'},extremo:{a:'#102C48',b:'#367FA8',acento:'#B9F2FF',texto:'NIVEL EXTREMO · DIAMANTE'}}[dificultad];
 
     // La paleta cambia según el tipo de logro para que cada reconocimiento tenga identidad.
     const tema = [
@@ -2811,7 +2825,8 @@ async function copiarImagenLogro(tituloMision, puntos, iconoInsignia='🏅', nom
       {keys:['ambiente','sosten','verde'], a:'#123D32', b:'#25845A', acento:'#9BE7A5', luz:'#E7FFEB'}
     ];
     const textoTema = (titulo + ' ' + detalle + ' ' + nombreInsignia).toLowerCase();
-    const paleta = tema.find(t => t.keys.some(k => textoTema.includes(k))) || {a:'#172554', b:'#075985', acento:'#FFD166', luz:'#FFF4D6'};
+    const paletaBase = tema.find(t => t.keys.some(k => textoTema.includes(k))) || {a:'#172554', b:'#075985', acento:'#FFD166', luz:'#FFF4D6'};
+    const paleta = dificultad === 'facil' ? paletaBase : nivelVisual;
 
     const grad = ctx.createLinearGradient(0, 0, 1080, 1350);
     grad.addColorStop(0, paleta.a);
@@ -2833,7 +2848,7 @@ async function copiarImagenLogro(tituloMision, puntos, iconoInsignia='🏅', nom
     ctx.fillStyle = paleta.acento;
     ctx.font = '800 27px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('RECONOCIMIENTO · LOGRO VALIDADO', 540, 112);
+    ctx.fillText('RECONOCIMIENTO · ' + nivelVisual.texto, 540, 112);
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '900 76px system-ui, sans-serif';
@@ -2853,7 +2868,8 @@ async function copiarImagenLogro(tituloMision, puntos, iconoInsignia='🏅', nom
     ctx.fillStyle = paleta.a; ctx.fill();
     ctx.textAlign = 'center';
     ctx.font = '100px system-ui, sans-serif';
-    ctx.fillText(iconoInsignia || '🏅', 540, 473);
+    ctx.fillText(dificultad === 'extremo' ? '💎' : (dificultad === 'dificil' ? '🏆' : (dificultad === 'medio' ? '🥉' : (iconoInsignia || '🏅'))), 540, 473);
+    if(dificultad === 'extremo'){ctx.strokeStyle='rgba(220,250,255,.9)';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(540,300);ctx.lineTo(675,438);ctx.lineTo(540,576);ctx.lineTo(405,438);ctx.closePath();ctx.stroke();}
 
     // Tarjeta del logro.
     ctx.fillStyle = 'rgba(255,255,255,.12)';
@@ -3724,6 +3740,9 @@ function adminMisionesView(){
       <div><label for="m-ini" style="font-size:.85rem">Disponible desde (fecha y hora inicio)</label><input id="m-ini" type="datetime-local"></div>
       <div><label for="m-lim" style="font-size:.85rem">Disponible hasta (fecha y hora fin)</label><input id="m-lim" type="datetime-local"></div>
     </div>
+    <label for="m-dificultad" style="font-size:.85rem">Nivel de dificultad</label>
+    <select id="m-dificultad"><option value="facil">🟢 Fácil · Imagen actual</option><option value="medio">🟤 Medio · Bronce</option><option value="dificil">🏆 Difícil · Trofeo dorado</option><option value="extremo">💎 Extremo · Diamante</option></select>
+    <p class="mute" style="font-size:.8rem;margin-top:4px">El nivel determina el estilo visual de la imagen que se comparte al completar la misión.</p>
     <div style="display:grid;grid-template-columns:110px 1fr;gap:8px">
       <div><label for="m-ins-ico" style="font-size:.85rem">Ícono insignia</label><input id="m-ins-ico" value="🏅" maxlength="8"></div>
       <div><label for="m-ins-nom" style="font-size:.85rem">Nombre de la insignia que gana el usuario</label><input id="m-ins-nom" placeholder="Ej: Maestro de Cero Recontactos (vacío = automático)"></div>
@@ -3764,6 +3783,7 @@ function adminMisionesView(){
         <div>
           <b>${esc(m.titulo)}</b>
           <span class="tag aprobada" style="margin-left:6px">+${m.puntos} pts</span>
+          <span class="tag" style="margin-left:4px">${esc(etiquetaDificultadMision(m.dificultad))}</span>
           <span class="tag badge-pill" style="margin-left:4px">${esc(m.insignia_icono)} ${esc(m.insignia_nombre)}</span>
           ${m.obligatoria ? '<span class="tag oblig" style="margin-left:4px">🔒 Obligatoria</span>' : '<span class="tag" style="margin-left:4px">Opcional</span>'}
         </div>
@@ -3795,6 +3815,7 @@ async function crearMision(){
   const titulo = $('#m-tit').value.trim();
   const descripcion = $('#m-desc').value.trim();
   const puntos = +$('#m-pts').value;
+  const dificultad = normalizarDificultadMision($('#m-dificultad').value);
   const inicio = $('#m-ini').value ? new Date($('#m-ini').value).toISOString() : null;
   const limite = $('#m-lim').value ? new Date($('#m-lim').value).toISOString() : null;
   const obligatoria = $('#m-oblig').checked;
@@ -3812,14 +3833,15 @@ async function crearMision(){
     return;
   }
 
-  saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, inicio, limite);
+  saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, inicio, limite, dificultad);
 
   try{
     await g('admin_crear_mision', {
       p_titulo: titulo, p_descripcion: descripcion, p_puntos: puntos,
       p_fecha_inicio: inicio, p_fecha_limite: limite,
       p_obligatoria: obligatoria, p_asignacion_tipo: asignacionTipo,
-      p_asignados_cedulas: asignadosCedulas, p_insignia_nombre: insigniaNombre, p_insignia_icono: insigniaIcono
+      p_asignados_cedulas: asignadosCedulas, p_insignia_nombre: insigniaNombre, p_insignia_icono: insigniaIcono,
+      p_dificultad: dificultad
     });
   }catch(e){
     await g('admin_crear_mision', {
@@ -3831,7 +3853,7 @@ async function crearMision(){
   broadcastEvent('mision_publicada', {
     titulo, puntos, obligatoria, asignacion_tipo: asignacionTipo,
     asignados_cedulas: asignadosCedulas, insignia_nombre: insigniaNombre, insignia_icono: insigniaIcono,
-    fecha_inicio: inicio, fecha_limite: limite
+    dificultad, fecha_inicio: inicio, fecha_limite: limite
   });
   notify('🚀 Misión publicada en tiempo real', `Se alertó a los usuarios sobre "${titulo}".`, 'success', '', `pub-mis-${norm(titulo)}`);
 }
