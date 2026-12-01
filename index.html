@@ -2612,13 +2612,26 @@ function tiempoRestante(fechaLimite, fechaInicio=''){
 
 window.filtroMisionesEstado = window.filtroMisionesEstado || 'todas';
 window.filtroMisionesDificultad = window.filtroMisionesDificultad || 'todas';
-function actualizarFiltrosMisiones(el){if(el.id==='filtro-misiones-estado')window.filtroMisionesEstado=el.value;if(el.id==='filtro-misiones-dificultad')window.filtroMisionesDificultad=el.value;drawUser();}
+
+// El proyecto usa <script type="module">: los onchange inline no pueden acceder
+// a funciones del módulo. Delegamos el evento para que ambos filtros funcionen.
+document.addEventListener('change', e => {
+  const el = e.target;
+  if(!el || !S || S.a) return;
+  if(el.id === 'filtro-misiones-estado'){
+    window.filtroMisionesEstado = ['todas','completadas','no_completadas'].includes(el.value) ? el.value : 'todas';
+    drawUser();
+  }else if(el.id === 'filtro-misiones-dificultad'){
+    window.filtroMisionesDificultad = ['todas','facil','medio','dificil','extremo'].includes(el.value) ? el.value : 'todas';
+    drawUser();
+  }
+});
 function seccionRetosUsuario(){
   const BIGM = 8.64e15;
   const todas = getMisionesVisiblesUsuario();
   const ef = window.filtroMisionesEstado, df = window.filtroMisionesDificultad;
   const lista = todas.filter(m => {const ok=!!m._yaValidada||m._est==='aprobada'||!!m.completada;return (ef==='todas'||(ef==='completadas'?ok:!ok))&&(df==='todas'||normalizarDificultadMision(m.dificultad)===df);}).sort((a,b) => prioridadMision(a)-prioridadMision(b)||(a.fecha_limite?new Date(a.fecha_limite).getTime():BIGM)-(b.fecha_limite?new Date(b.fecha_limite).getTime():BIGM));
-  const filtros = '<div class="card" style="margin-bottom:12px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="filtro-misiones-estado">Estado</label><select id="filtro-misiones-estado" onchange="actualizarFiltrosMisiones(this)"><option value="todas" '+(ef==='todas'?'selected':'')+'>Todas</option><option value="completadas" '+(ef==='completadas'?'selected':'')+'>Completadas</option><option value="no_completadas" '+(ef==='no_completadas'?'selected':'')+'>No completadas</option></select></div><div><label for="filtro-misiones-dificultad">Dificultad</label><select id="filtro-misiones-dificultad" onchange="actualizarFiltrosMisiones(this)"><option value="todas" '+(df==='todas'?'selected':'')+'>Todos los niveles</option><option value="facil" '+(df==='facil'?'selected':'')+'>🟢 Fácil</option><option value="medio" '+(df==='medio'?'selected':'')+'>🟤 Medio</option><option value="dificil" '+(df==='dificil'?'selected':'')+'>🏆 Difícil</option><option value="extremo" '+(df==='extremo'?'selected':'')+'>💎 Extremo</option></select></div></div><div class="mute" style="font-size:.8rem;margin-top:5px">Mostrando '+lista.length+' de '+todas.length+' misiones</div></div>';
+  const filtros = '<div class="card" style="margin-bottom:12px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="filtro-misiones-estado">Estado</label><select id="filtro-misiones-estado" ><option value="todas" '+(ef==='todas'?'selected':'')+'>Todas</option><option value="completadas" '+(ef==='completadas'?'selected':'')+'>Completadas</option><option value="no_completadas" '+(ef==='no_completadas'?'selected':'')+'>No completadas</option></select></div><div><label for="filtro-misiones-dificultad">Dificultad</label><select id="filtro-misiones-dificultad" onchange="actualizarFiltrosMisiones(this)"><option value="todas" '+(df==='todas'?'selected':'')+'>Todos los niveles</option><option value="facil" '+(df==='facil'?'selected':'')+'>🟢 Fácil</option><option value="medio" '+(df==='medio'?'selected':'')+'>🟤 Medio</option><option value="dificil" '+(df==='dificil'?'selected':'')+'>🏆 Difícil</option><option value="extremo" '+(df==='extremo'?'selected':'')+'>💎 Extremo</option></select></div></div><div class="mute" style="font-size:.8rem;margin-top:5px">Mostrando '+lista.length+' de '+todas.length+' misiones</div></div>';
   if(!todas.length)return filtros+'<div class="card"><p class="mute">No hay misiones para mostrar.</p></div>';
   if(!lista.length)return filtros+'<div class="card"><p class="mute">No hay misiones que coincidan con esos filtros.</p></div>';
 
