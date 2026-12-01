@@ -2345,7 +2345,7 @@ function vitrinaInsignias(ganadas, visibles){
     </div>
     ${(n || bloqueadas.length)
       ? `<div class="badges-grid">${ganadas.map(m => `
-          <button type="button" class="badge-chip" onclick='copiarImagenLogro(${jsArg(m.titulo)}, ${Number(m.puntos)||0}, ${jsArg(m.insignia_icono)}, ${jsArg(m.insignia_nombre)})'>
+          <button type="button" class="badge-chip" onclick='copiarImagenLogro(${jsArg(m.titulo)}, ${Number(m.puntos)||0}, ${jsArg(m.insignia_icono)}, ${jsArg(m.insignia_nombre)}, "", ${jsArg(m.dificultad)})'>
             <span>${esc(m.insignia_icono)}</span><span>${esc(m.insignia_nombre)}</span><span class="mute" style="font-size:.78rem">· Compartir</span>
           </button>`).join('')}${bloqueadas.map(m => `
           <button type="button" class="badge-chip lock" data-user-tab="misiones" title="${esc('Completa «' + m.titulo + '» para desbloquearla')}">
@@ -2802,7 +2802,7 @@ async function marcarMisionCompletada(misionId, tituloMision='Misión'){
   await syncState({ silent: false, allowNotif: false });
 }
 
-async function copiarImagenLogro(tituloMision, puntos, iconoInsignia='🏅', nombreInsignia='Insignia de Misión', subtituloExtra=''){
+async function copiarImagenLogro(tituloMision, puntos, iconoInsignia='🏅', nombreInsignia='Insignia de Misión', subtituloExtra='', dificultadForzada=''){
   try{
     const canvas = document.createElement('canvas');
     canvas.width = 1080; canvas.height = 1350;
@@ -2812,7 +2812,7 @@ async function copiarImagenLogro(tituloMision, puntos, iconoInsignia='🏅', nom
     const nombre = String((D && D.nombre) || 'Integrante');
     const fecha = new Date().toLocaleDateString('es-CO', {day:'numeric', month:'long', year:'numeric'});
     const misionImagen = (MISIONES || []).find(m => norm(m.titulo || m.nombre) === norm(titulo));
-    const dificultad = normalizarDificultadMision(misionImagen && misionImagen.dificultad);
+    const dificultad = normalizarDificultadMision(dificultadForzada || (misionImagen && misionImagen.dificultad));
     const nivelVisual = {facil:{a:'#172554',b:'#075985',acento:'#FFD166',texto:'NIVEL FÁCIL'},medio:{a:'#38251B',b:'#9A5B2E',acento:'#D9A066',texto:'NIVEL MEDIO · BRONCE'},dificil:{a:'#4A3207',b:'#C18A16',acento:'#FFE08A',texto:'NIVEL DIFÍCIL · TROFEO DE ORO'},extremo:{a:'#102C48',b:'#367FA8',acento:'#B9F2FF',texto:'NIVEL EXTREMO · DIAMANTE'}}[dificultad];
 
     // La paleta cambia según el tipo de logro para que cada reconocimiento tenga identidad.
