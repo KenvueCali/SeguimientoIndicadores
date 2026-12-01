@@ -2396,7 +2396,7 @@ function avatarConfigValido(c){const v={...AVATAR_DEFAULT,...(c||{})};if(c&&c.ac
 function avatarSvg(config,size=44){
 const c=avatarConfigValido(config);
 const face={ovalado:'<ellipse cx="50" cy="48" rx="27" ry="35"/>',redondo:'<ellipse cx="50" cy="48" rx="32" ry="32"/>',cuadrado:'<path d="M22 28 Q25 12 50 13 Q75 12 78 28 L76 62 Q73 82 50 84 Q27 82 24 62Z"/>',alargado:'<ellipse cx="50" cy="48" rx="25" ry="39"/>',corazon:'<path d="M50 15 Q72 10 78 32 Q81 57 50 83 Q19 57 22 32 Q28 10 50 15Z"/>'}[c.rostro];
-const ear=c.orejas==='pequenas'?4:c.orejas==='grandes'?8:6,ey=c.formaOjos==='caidos'?51:48,er=c.formaOjos==='redondos'?5:6,eyr=c.formaOjos==='redondos'?5:3.5,bw=c.cejas==='finas'?2:c.cejas==='gruesas'?5:3;
+const ear=c.orejas==='pequenas'?4:c.orejas==='grandes'?8:6,ey=c.formaOjos==='caidos'?51:48,er=c.formaOjos==='redondos'?5:c.formaOjos==='rasgados'?7:6,eyr=c.formaOjos==='redondos'?5:c.formaOjos==='rasgados'?2.5:3.5,bw=c.cejas==='finas'?2:c.cejas==='gruesas'?5:3;
 const nose={pequena:'<path d="M50 47 L47 59 Q50 62 53 59"/>',clasica:'<path d="M50 45 L46 61 Q50 64 54 61"/>',ancha:'<path d="M50 45 L44 60 Q50 66 56 60"/>',respingada:'<path d="M50 46 L47 58 Q51 60 55 57"/>'}[c.nariz];
 const mouth=c.boca==='neutra'?'<path d="M42 68H58"/>':c.boca==='seria'?'<path d="M42 70Q50 66 58 70"/>':c.boca==='labios'?'<path d="M40 67Q50 61 60 67Q50 77 40 67Z"/>':'<path d="M40 66Q50 77 60 66"/>';
 const teeth=(c.dientes==='sin'||c.boca==='neutra'||c.boca==='seria')?'':c.dientes==='sutiles'?'<path d="M46 67Q50 70 54 67L53 69H47Z" fill="#fff"/>':'<path d="M43 67Q50 72 57 67L54 72H46Z" fill="#fff"/>';
