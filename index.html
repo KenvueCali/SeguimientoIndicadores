@@ -1656,7 +1656,9 @@ function calcularPuntajeTotalIntegrado(entry, ptsPostExtra=0){
     return dg.ptsIndicadores + dg.ptsMisiones + Math.max(dg.ptsAtenciones, ptsPost);
   }
 
-  return Math.max(basePts, basePts + ptsMis + ptsPostExtra);
+  // El servidor ya entrega el ranking mensual con indicadores, misiones aprobadas y atenciones.
+  // No volver a sumar misiones ni postulaciones aquí: causaría duplicados y diferencias entre usuarios.
+  return basePts;
 }
 
 function getRankingConsolidado(rawRanking){
