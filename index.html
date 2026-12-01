@@ -1899,6 +1899,12 @@ async function enviarPropuestaMision(){
   const titulo = $('#cm-tit').value.trim();
   const descripcion = $('#cm-desc').value.trim();
   const puntos = +$('#cm-pts').value;
+  const dificultad = $('#cm-dificultad').value;
+  if(!['facil','medio','dificil','extremo'].includes(dificultad)){
+    alert('Selecciona el nivel de dificultad de la misión antes de enviarla.');
+    $('#cm-dificultad').focus();
+    return;
+  }
   const inicio = $('#cm-ini').value ? new Date($('#cm-ini').value).toISOString() : null;
   const limite = $('#cm-lim').value ? new Date($('#cm-lim').value).toISOString() : null;
   const obligatoria = $('#cm-oblig').checked;
@@ -1922,6 +1928,7 @@ async function enviarPropuestaMision(){
     titulo,
     descripcion,
     puntos,
+    dificultad,
     fecha_inicio: inicio,
     fecha_limite: limite,
     obligatoria,
@@ -1937,7 +1944,7 @@ async function enviarPropuestaMision(){
 
   try{
     await rpc('creador_proponer_mision', {p_ced: S.ced, p_clave: S.clave, p: {
-      prop_id: propuesta.prop_id, titulo, descripcion, puntos, fecha_inicio: inicio, fecha_limite: limite, obligatoria,
+      prop_id: propuesta.prop_id, titulo, descripcion, puntos, dificultad, fecha_inicio: inicio, fecha_limite: limite, obligatoria,
       asignacion_tipo: asignacionTipo, asignados_cedulas: asignadosCedulas, insignia_nombre: insigniaNombre, insignia_icono: insigniaIcono
     }});
   }catch(e){
@@ -2050,6 +2057,15 @@ function panelCreadorMisionesHtml(){
       <div><label for="cm-ini" style="font-size:.85rem">Disponible desde (inicio)</label><input id="cm-ini" type="datetime-local"></div>
       <div><label for="cm-lim" style="font-size:.85rem">Disponible hasta (fin)</label><input id="cm-lim" type="datetime-local"></div>
     </div>
+    <label for="cm-dificultad" style="font-size:.85rem">Nivel de dificultad de la misión</label>
+    <select id="cm-dificultad" required>
+      <option value="" selected disabled>Selecciona el nivel de dificultad</option>
+      <option value="facil">🟢 Fácil · Reconocimiento básico</option>
+      <option value="medio">🟤 Medio · Insignia bronce</option>
+      <option value="dificil">🏆 Difícil · Trofeo dorado</option>
+      <option value="extremo">💎 Extremo · Diamante</option>
+    </select>
+    <p class="mute" style="font-size:.8rem;margin-top:4px">La dificultad se enviará al administrador y se conservará al aprobar la misión. También define el diseño de la imagen de logro.</p>
     <div style="display:grid;grid-template-columns:110px 1fr;gap:8px">
       <div><label for="cm-ins-ico" style="font-size:.85rem">Ícono insignia</label><input id="cm-ins-ico" value="🏅" maxlength="8"></div>
       <div><label for="cm-ins-nom" style="font-size:.85rem">Nombre de la insignia</label><input id="cm-ins-nom" placeholder="Nombre de la insignia (vacío = automático)"></div>
@@ -2087,7 +2103,7 @@ function panelCreadorMisionesHtml(){
       ${misPropuestas.map(pr => `
         <div class="sol-row">
           <div>
-            <b>${esc(pr.titulo)}</b> <span class="tag aprobada">+${pr.puntos} pts</span> <span class="tag badge-pill">${esc(pr.insignia_icono)} ${esc(pr.insignia_nombre)}</span>
+            <b>${esc(pr.titulo)}</b> <span class="tag aprobada">+${pr.puntos} pts</span> <span class="tag">${esc(etiquetaDificultadMision(pr.dificultad))}</span> <span class="tag badge-pill>${esc(pr.insignia_icono)} ${esc(pr.insignia_nombre)}</span>
             <div class="mute" style="font-size:.82rem">${esc(pr.descripcion || '')}</div>
             <div class="mute" style="font-size:.78rem">${esc(resumenVigencia(pr.fecha_inicio, pr.fecha_limite))}</div>
           </div>
@@ -2679,7 +2695,7 @@ function seccionRetosUsuario(){
         ${completada
           ? `<div class="row">
                <span class="ok">✔ ¡Misión completada y validada! Ya no está disponible para repetirse. Insignia: <b>${esc(m.insignia_icono)} ${esc(m.insignia_nombre)}</b></span>
-               <button type="button" class="gold" onclick='copiarImagenLogro(${jsArg(m.titulo)}, ${Number(m.puntos)||0}, ${jsArg(m.insignia_icono)}, ${jsArg(m.insignia_nombre)})'>📤 Compartir imagen de logro</button>
+               <button type="button" class="gold" onclick='copiarImagenLogro(${jsArg(m.titulo)}, ${Number(m.puntos)||0}, ${jsArg(m.insignia_icono)}, ${jsArg(m.insignia_nombre)}, "", ${jsArg(m.dificultad)})'>📤 Compartir imagen de logro</button>
              </div>`
           : rechazada
             ? `<div class="row">
@@ -3684,7 +3700,8 @@ async function resolverPropuestaMision(propId, aprobar){
     broadcastEvent('mision_publicada', {
       titulo: prop.titulo, puntos: prop.puntos, obligatoria: prop.obligatoria,
       asignacion_tipo: prop.asignacion_tipo, asignados_cedulas: prop.asignados_cedulas,
-      insignia_nombre: prop.insignia_nombre, insignia_icono: prop.insignia_icono
+      insignia_nombre: prop.insignia_nombre, insignia_icono: prop.insignia_icono,
+      dificultad: prop.dificultad
     });
     notify('✅ Misión aprobada y publicada', `"${prop.titulo}" ya está activa para los usuarios.`, 'success');
   }else{
@@ -3708,7 +3725,7 @@ function adminMisionesView(){
       <div class="sol-row">
         <div>
           <div class="sol-who">📝 Propuesta por ${esc(pr.creador_nombre || 'Creador')} <span class="mute">(CC ${esc(pr.creador_ced || 'N/A')})</span></div>
-          <div style="margin-top:3px"><b>${esc(pr.titulo)}</b> <span class="tag aprobada">+${pr.puntos} pts</span> <span class="tag badge-pill">${esc(pr.insignia_icono)} ${esc(pr.insignia_nombre)}</span> ${pr.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>'}</div>
+          <div style="margin-top:3px"><b>${esc(pr.titulo)}</b> <span class="tag aprobada">+${pr.puntos} pts</span> <span class="tag">${esc(etiquetaDificultadMision(pr.dificultad))}</span> <span class="tag badge-pill>${esc(pr.insignia_icono)} ${esc(pr.insignia_nombre)}</span> ${pr.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>'}</div>
           ${pr.descripcion ? `<div class="mute" style="margin-top:3px">${esc(pr.descripcion)}</div>` : ''}
           <div class="mute" style="font-size:.82rem;margin-top:2px">${esc(resumenAsignacion(pr))} · ${esc(resumenVigencia(pr.fecha_inicio, pr.fecha_limite))} · <span data-start="${esc(pr.fecha_inicio||'')}" data-deadline="${esc(pr.fecha_limite||'')}">⏳ ${esc(tiempoRestante(pr.fecha_limite, pr.fecha_inicio))}</span></div>
         </div>
