@@ -323,7 +323,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  
 
 
-</style>
+.avatar-editor{display:grid;grid-template-columns:minmax(280px,420px) minmax(300px,1fr);gap:16px;align-items:start}.avatar-preview-card,.avatar-controls{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}.avatar-preview{width:100%;max-width:420px;margin:0 auto}.avatar-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.av-field{display:block;min-width:0;font-size:.88rem;font-weight:600}.av-field span{display:block;margin-bottom:3px}.av-field select,.av-field input{margin:0;width:100%;min-width:0}@media(max-width:760px){.avatar-editor{grid-template-columns:1fr}}</style>
 </head>
 <body>
 <div id="toast-box" aria-live="polite"></div>
@@ -2369,7 +2369,17 @@ function avatarConfigValido(c){
  if(['moustache','moustache-goatee'].includes(v.facialHair)&&v.mouth==='open-smile')v.mouth='closed-smile';
  return v;
 }
+const AV2_DEFAULT={version:2,skinTone:'#F2C89B',headShape:'oval-1',hairBack:'none',hairFront:'side-part',hairColor:'#4A2C1A',eyebrows:'arched',eyes:'brown-neutral',nose:'wedge',mouth:'closed-smile',ears:'normal',facialHair:'none',clothing:'tee',clothingColor:'#2A9D8F',glasses:'none',headAccessory:'none',background:'#DCEEF5'};
+const AV2_FIELDS={skinTone:['#FFE3C2','#FFD1A8','#F2C89B','#E8B48A','#D99A6B','#C68A5A','#A9713F','#8A5A2E','#6B4226','#5A3520','#4A2C1A','#3A2212'],headShape:['oval-1','oval-2','narrow','round'],hairBack:['none','afro-short','afro-medium','afro-long','curly-short','curly-medium','short-part','short-messy','long-straight','long-wavy','ponytail-high','ponytail-low','bun-high','bun-low','calvo'],hairFront:['none','side-part','fringe','side-fringe','curly-fringe'],eyebrows:['thin-arched','thick-straight','thick-arched','short-straight','high-arched','bushy'],eyes:['blue-neutral','brown-neutral','green-neutral','happy','closed-happy','surprised','angry','soft'],nose:['wedge','straight','wide','upturned','nostril','small'],mouth:['closed-smile','teeth-smile','open-smile','neutral','o-surprise','side-smile','small-smile'],ears:['normal','side','small','lobe'],facialHair:['none','full-beard','short-beard','moustache','goatee','anchor','thin-moustache','thick-moustache'],clothing:['tee','shirt','sweatshirt','jacket','dress','blazer','hoodie','sport'],glasses:['none','round','sun-blue'],headAccessory:['none','cap','headband'],background:['#DCEEF5','#EAF1E8','#F6E9DD','#EEE8F7','#FFFFFF']};
+const AV2_HAIR=['#1E1E1E','#4A2C1A','#7A4A22','#A86A3B','#D9A441','#E8C47A','#9A9A9A','#C94F2A','#F2F0E9','#D96BAA','#397CB8'];
+let av2Draft={...AV2_DEFAULT};
+function av2Load(){av2Draft={...AV2_DEFAULT,...(D&&D.avatar_config&&D.avatar_config.version===2?D.avatar_config:{})};}
+function av2Svg(c){c=c||av2Draft;const sk=c.skinTone,ha=c.hairColor,ln='#5A4A3A';const head='M220 340 Q220 160 500 160 Q780 160 780 340 L760 590 Q720 735 500 780 Q280 735 240 590Z';const back=c.hairBack==='none'||c.hairBack==='calvo'?'':'<path d="M230 360 Q205 165 365 115 Q500 65 635 115 Q795 165 770 360Z" fill="'+ha+'" stroke="'+ln+'" stroke-width="5"/>';const front=c.hairFront==='none'||c.hairBack==='calvo'?'':'<path d="M225 350 Q225 140 500 125 Q775 140 775 350 L700 315 L650 355 L590 310 L525 355 L465 310 L400 355 L335 310Z" fill="'+ha+'" stroke="'+ln+'" stroke-width="5"/>';const eyes='<g><path d="M340 440 Q380 405 420 440 Q380 475 340 440Z M580 440 Q620 405 660 440 Q620 475 580 440Z" fill="white" stroke="'+ln+'" stroke-width="4"/><circle cx="380" cy="440" r="24" fill="'+(c.eyes.indexOf('blue')===0?'#3A86FF':c.eyes.indexOf('green')===0?'#2A9D5A':'#6B4226')+'"/><circle cx="620" cy="440" r="24" fill="#6B4226"/><circle cx="380" cy="440" r="13"/><circle cx="620" cy="440" r="13"/><circle cx="371" cy="430" r="6" fill="white"/><circle cx="611" cy="430" r="6" fill="white"/></g>';const mouth=c.mouth==='o-surprise'?'<ellipse cx="500" cy="650" rx="25" ry="40" fill="#8A2A2A"/>':'<path d="M430 650 Q500 700 570 650" fill="none" stroke="#C94F4F" stroke-width="8"/>';return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img" aria-label="Avatar"><circle cx="500" cy="500" r="460" fill="'+c.background+'"/><g id="hair-back">'+back+'</g><path d="M240 1000 L330 860 Q390 830 435 830 L565 830 Q610 830 670 860 L760 1000Z" fill="'+c.clothingColor+'"/><path d="M435 765 Q500 785 565 765 L565 875 Q500 905 435 875Z" fill="'+sk+'"/><g id="ears" fill="'+sk+'" stroke="'+ln+'" stroke-width="5"><path d="M225 430 Q165 405 170 500 Q178 570 235 565Z"/><path d="M775 430 Q835 405 830 500 Q822 570 765 565Z"/></g><g id="head"><path d="'+head+'" fill="'+sk+'"/><path d="M220 470 Q245 680 500 780 Q755 680 780 470 Q730 720 500 755 Q270 720 220 470Z" fill="#8A5A3B" opacity=".18"/></g><g id="eyebrows" fill="none" stroke="'+ha+'" stroke-width="8"><path d="M315 370 Q380 320 445 365 M555 365 Q620 320 685 370"/></g><g id="eyes">'+eyes+'</g><path d="M500 500 Q485 540 478 550 Q500 562 522 550 Q515 540 500 500Z" fill="'+sk+'" stroke="'+ln+'" stroke-width="4"/><g id="mouth">'+mouth+'</g><g id="hair-front">'+front+'</g></svg>';}
+function av2Editor(){av2Load();const h=document.getElementById('avatar-editor-host');if(!h)return;const labels={skinTone:'Tono de piel',headShape:'Forma de cabeza',hairBack:'Cabello posterior',hairFront:'Cabello frontal',eyebrows:'Cejas',eyes:'Ojos',nose:'Nariz',mouth:'Boca',ears:'Orejas',facialHair:'Vello facial',clothing:'Ropa',glasses:'Gafas',headAccessory:'Accesorio',background:'Fondo'};const keys=Object.keys(labels);const fields=keys.map(k=>'<label class="av-field"><span>'+labels[k]+'</span><select data-av2="'+k+'">'+AV2_FIELDS[k].map(v=>'<option value="'+v+'" '+(av2Draft[k]===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'<label class="av-field"><span>Color de cabello</span><select data-av2="hairColor">'+AV2_HAIR.map(v=>'<option '+(av2Draft.hairColor===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="av-field"><span>Color de ropa</span><input type="color" data-av2="clothingColor" value="'+av2Draft.clothingColor+'"></label>';h.innerHTML='<div class="avatar-editor"><div class="avatar-preview-card"><div class="avatar-preview" id="av2-preview">'+av2Svg()+'</div><p class="mute">Vista previa en tiempo real · Canvas 1000 × 1000</p><button type="button" onclick="av2Save()">Guardar avatar</button><button type="button" class="sec" onclick="av2Editor()">Restablecer</button><p id="av2-msg" class="ok"></p></div><div class="avatar-controls"><h3>Personaliza tu personaje</h3><div class="avatar-fields">'+fields+'</div></div></div>';}
+async function av2Save(){const m=document.getElementById('av2-msg');try{m.textContent='Guardando…';const saved=await rpc('guardar_avatar',{p_ced:S.ced,p_clave:S.clave,p_config:av2Draft});av2Draft={...AV2_DEFAULT,...saved};if(D)D.avatar_config=av2Draft;if(D&&D.ranking){const me=D.ranking.find(x=>String(x.cedula)===String(S.ced));if(me)me.avatar_config=av2Draft;}m.textContent='Avatar guardado en la base de datos.';}catch(e){m.textContent='Error al guardar: '+e.message;}}
+document.addEventListener('change',function(e){const f=e.target.closest('[data-av2]');if(!f)return;av2Draft[f.getAttribute('data-av2')]=f.value;if(f.getAttribute('data-av2')==='hairBack'&&f.value==='calvo')av2Draft.hairFront='none';if(av2Draft.headShape==='redonda-child')av2Draft.facialHair='none';const p=document.getElementById('av2-preview');if(p)p.innerHTML=av2Svg();});
 function avatarSvg(config,size=44){
+ if(config&&config.version===2)return av2Svg(config).replace('<svg ','<svg width="'+size+'" height="'+Math.round(size*1.3)+'" ');
  const c=avatarConfigValido(config),skin=c.skin,shadow=({'#FFE0D0':'#E8BFAE','#FFD1B8':'#F2A894','#F2B98A':'#D99D73','#D99A6B':'#B77A53','#A86A44':'#895337','#6E4426':'#58351F'})[skin]||'#D99D73',h=c.hairColor;
  const p={};
  p.background='<g id="av-layer-background"><circle cx="100" cy="130" r="94" fill="'+c.background+'"/></g>';
@@ -2436,6 +2446,7 @@ function drawUser(){
     <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
+    <button type="button" data-user-tab="avatar" class="${userTab==='avatar'?'on':''}">🎨 Mi avatar</button>
   </div>`;
 
   const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
@@ -2458,6 +2469,8 @@ function drawUser(){
       + bloqueInsignias
       + `<div class="card"><h2 style="margin-top:0">🚀 Apartado de Misiones y Retos</h2><p class="mute">Recibes alertas al instante cuando se publica una nueva misión. Las misiones <b>obligatorias</b> no pueden omitirse y las ya <b>validadas</b> no pueden repetirse.</p></div>`
       + seccionRetosUsuario();
+  }else if(userTab === 'avatar'){
+    cuerpoUser = `<div class="card"><h2>🎨 Mi avatar</h2><p class="mute">Personaliza tu personaje y guarda el resultado en tu perfil.</p></div><div id="avatar-editor-host"></div>`;
   }else if(userTab === 'negativos'){
     cuerpoUser = `<div class="card">
       <h2 style="margin-top:0">⚠️ Tablero General de Mal Comportamiento</h2>
@@ -2536,6 +2549,7 @@ function drawUser(){
   </div>
   ${navUser}
   ${cuerpoUser}`;
+  if(userTab==='avatar')av2Editor();
 }
 
 function tiempoRestante(fechaLimite, fechaInicio=''){
