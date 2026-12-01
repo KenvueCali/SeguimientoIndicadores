@@ -861,7 +861,7 @@ function buildSignature(d, h, mis, vals, props){
   const mSig = (mis||[]).map(m=>`${m.id}:${m.fecha_inicio||''}:${m.fecha_limite||''}:${m.estado_usuario||''}:${(m.pendientes_validacion||[]).map(x=>x.cedula).join(',')}:${(m.completados||[]).length}:${m.completada?1:0}`).join('|');
   const vSig = (vals||[]).map(v=>`${v.incentivo_id}:${v.cedula}:${v.estado}`).join('|');
   const pSig = (props||[]).map(x=>`${x.prop_id}:${x.estado}`).join('|');
-  return `${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}::${NIVELES.map(n=>n.min+n.nombre+n.icono).join(',')}`;
+  return `${mesActualClave()}::${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}::${NIVELES.map(n=>n.min+n.nombre+n.icono).join(',')}`;
 }
 
 function detectarYNotificarCambios(prevState, nextState){
@@ -1027,6 +1027,7 @@ async function syncState({ silent=false, allowNotif=true } = {}){
   if(nextH !== null) H = nextH;
   if(nextF !== null) F = nextF;
   if(nextG !== null) G = nextG;
+  aplicarCorteMensual();
 
   await loadExtras();
 
@@ -1395,6 +1396,7 @@ async function load(){
       delete S.quiereCreador;
       try{H=await rpc('mi_historial',{p_ced:S.ced,p_clave:S.clave})}catch(e){H=null}
     }
+    aplicarCorteMensual();
     await loadExtras();
     lastSignature = buildSignature(D, H, MISIONES, VALIDACIONES_INC, MISIONES_PROPUESTAS);
     sessionStorage.setItem('s',JSON.stringify(S));
@@ -1439,11 +1441,63 @@ function rtBadgeHtml(){
 
 function ini(n){return String(n||'').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}
 
+// ===== Reinicio mensual de puntos: indicadores, misiones y atenciones increíbles arrancan de cero cada mes =====
+function mesClaveDe(v){
+  if(!v) return null;
+  const d = (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? new Date(v + 'T12:00:00') : new Date(v);
+  if(isNaN(d.getTime())) return null;
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+function mesActualClave(){ return mesClaveDe(new Date()); }
+function esMesActual(v){ return mesClaveDe(v) === mesActualClave(); }
+
+// Mes al que pertenece una misión: fecha límite > fecha de inicio > fecha de creación.
+// Si no trae ninguna fecha, se toma el mes en que este navegador la vio por primera vez.
+let MISION_MES_VISTO = {};
+try{ MISION_MES_VISTO = JSON.parse(localStorage.getItem('mision_mes_visto') || '{}') || {}; }catch(e){ MISION_MES_VISTO = {}; }
+function mesDeMision(m){
+  const k = mesClaveDe(m && m.fecha_limite) || mesClaveDe(m && m.fecha_inicio)
+    || mesClaveDe(m && (m.creada || m.creada_en || m.created_at));
+  if(k) return k;
+  const id = String(m && m.id);
+  if(!MISION_MES_VISTO[id]){
+    MISION_MES_VISTO[id] = mesActualClave();
+    try{ localStorage.setItem('mision_mes_visto', JSON.stringify(MISION_MES_VISTO)); }catch(e){}
+  }
+  return MISION_MES_VISTO[id];
+}
+function misionEsDelMes(m){ return mesDeMision(m) === mesActualClave(); }
+
+// Una atención aprobada o con feedback cuenta en el mes en que se resolvió (o se creó si no hay fecha de resolución).
+// Las que siguen en revisión se conservan siempre para poder recibir su respuesta.
+function postulacionEsDelMes(p){
+  if(!p) return false;
+  if(p.estado === 'pendiente') return true;
+  const f = p.resuelta_en || p.resuelta || p.aprobada_en || p.respondida_en || p.creada;
+  return esMesActual(f);
+}
+
+// Deja en D y H solo lo del mes en curso (el servidor puede devolver acumulados de meses anteriores).
+function aplicarCorteMensual(){
+  if(!S) return;
+  if(H && Array.isArray(H.dias)){
+    H = { ...H, dias: H.dias.filter(x => esMesActual(x.fecha)) };
+    if(D && Array.isArray(D.indicadores)){
+      const ok = {};
+      H.dias.forEach(x => (x.indicadores || []).forEach(i => { if(i.cumplido) ok[i.nombre] = (ok[i.nombre] || 0) + 1; }));
+      D = { ...D, indicadores: D.indicadores.map(i => ({ ...i, dias: ok[i.nombre] || 0 })) };
+    }
+  }
+  if(!S.a && D && Array.isArray(D.postulaciones)){
+    D = { ...D, postulaciones: D.postulaciones.filter(postulacionEsDelMes) };
+  }
+}
+
 function getMisionesUsuarioPorNombre(nombre, cedula=''){
   const nNorm = norm(nombre);
   const cedStr = String(cedula || '').trim();
   const ganadas = [];
-  (MISIONES || []).forEach(m => {
+  (MISIONES || []).filter(misionEsDelMes).forEach(m => {
     const compList = Array.isArray(m.completados) ? m.completados : [];
     const enCompletados = compList.some(c => norm(c) === nNorm);
     const locAprobada = cedStr && MISIONES_LOCAL[cedStr] && MISIONES_LOCAL[cedStr][String(m.id)] === 'aprobada';
@@ -1466,20 +1520,20 @@ function getMisionesUsuarioPorNombre(nombre, cedula=''){
 function calcularPuntajeTotalIntegrado(entry, ptsPostExtra=0){
   const basePts = Number(entry?.puntos) || 0;
   const misInfo = getMisionesUsuarioPorNombre(entry?.nombre, entry?.cedula);
-  const ptsMisBackend = entry?.pts_misiones != null ? Number(entry.pts_misiones) : 0;
-  const ptsMis = Math.max(ptsMisBackend, misInfo.puntos);
+  // Misiones: solo las del mes en curso (se ignora el acumulado histórico del servidor)
+  const ptsMis = misInfo.puntos;
 
   const ptsPostBackend = entry?.pts_post != null ? Number(entry.pts_post) : 0;
   const ptsPost = Math.max(ptsPostBackend, Number(ptsPostExtra) || 0);
 
   if(Array.isArray(entry?.por_indicador)){
     const ptsInd = entry.por_indicador.reduce((acc, x) => acc + ((Number(x.dias_ok) || 0) * (Number(x.puntos) || 0)), 0);
-    return Math.max(basePts, ptsInd + ptsMis + ptsPost);
+    return ptsInd + ptsMis + ptsPost;
   }
 
   if(entry?.yo && H && Array.isArray(H.dias)){
-    const dg = getDesglosePuntosUsuario(basePts);
-    return Math.max(basePts, dg.totalReal, dg.ptsIndicadores + Math.max(dg.ptsMisiones, ptsMis) + Math.max(dg.ptsAtenciones, ptsPost));
+    const dg = getDesglosePuntosUsuario(0);
+    return dg.ptsIndicadores + dg.ptsMisiones + Math.max(dg.ptsAtenciones, ptsPost);
   }
 
   return Math.max(basePts, basePts + ptsMis + ptsPostExtra);
@@ -1487,7 +1541,7 @@ function calcularPuntajeTotalIntegrado(entry, ptsPostExtra=0){
 
 function getRankingConsolidado(rawRanking){
   const postExtraYo = (!S?.a && D && Array.isArray(D.postulaciones))
-    ? D.postulaciones.filter(p => p.estado === 'aprobada').reduce((acc, p) => acc + (Number(p.puntos) || PTS_INCREIBLE), 0)
+    ? D.postulaciones.filter(p => p.estado === 'aprobada' && postulacionEsDelMes(p)).reduce((acc, p) => acc + (Number(p.puntos) || PTS_INCREIBLE), 0)
     : 0;
 
   return (rawRanking || [])
@@ -1561,7 +1615,7 @@ function getDesglosePuntosUsuario(ptsRankingTotal=0){
   });
   const ptsIndicadores = detalleIndicadores.reduce((acc, x) => acc + x.puntos, 0);
 
-  const misionesAprobadas = getInsigniasGanadasUsuario();
+  const misionesAprobadas = getInsigniasGanadasUsuario().filter(misionEsDelMes);
   const detalleMisiones = misionesAprobadas.map(m => ({
     titulo: m.titulo,
     icono: m.insignia_icono || '🏅',
@@ -1570,7 +1624,7 @@ function getDesglosePuntosUsuario(ptsRankingTotal=0){
   }));
   const ptsMisiones = detalleMisiones.reduce((acc, x) => acc + x.puntos, 0);
 
-  const atencionesAprobadas = ((D && Array.isArray(D.postulaciones)) ? D.postulaciones : []).filter(p => p.estado === 'aprobada');
+  const atencionesAprobadas = ((D && Array.isArray(D.postulaciones)) ? D.postulaciones : []).filter(p => p.estado === 'aprobada' && postulacionEsDelMes(p));
   const ptsAtenciones = atencionesAprobadas.reduce((acc, p) => acc + (Number(p.puntos) || PTS_INCREIBLE), 0);
 
   const sumaCalculada = ptsIndicadores + ptsMisiones + ptsAtenciones;
@@ -2133,6 +2187,7 @@ function heroHoyHtml(rk, i, pts, rkGlobal, misionesVisibles, nombreUsr, insignia
         <li><b>Misiones:</b> complétalas, envía la evidencia y al validarse ganas puntos e insignia.</li>
         <li><b>Atenciones increíbles:</b> postula un caso; si se aprueba ganas <b>${PTS_INCREIBLE} pts</b>.</li>
         <li><b>Mal comportamiento:</b> es informativo, <b>no resta</b> puntos.</li>
+        <li><b>🗓️ Reinicio mensual:</b> los puntos de indicadores, misiones y atenciones increíbles se reinician en cero el día 1 de cada mes.</li>
       </ul>
     </details>
   </div>`;
@@ -3638,14 +3693,14 @@ function posView(){
     .map(per => {
       const pInd = ord.reduce((acc, k) => acc + ip(per, k), 0);
       const misInfo = getMisionesUsuarioPorNombre(per.nombre, per.cedula);
-      const pMis = Math.max(per.pts_misiones != null ? Number(per.pts_misiones) : 0, misInfo.puntos);
+      const pMis = misInfo.puntos;
       const pInc = Number(per.pts_post) || 0;
       const totalIntegrado = calcularPuntajeTotalIntegrado({ ...per, pts_misiones: pMis, pts_post: pInc });
       return {
         ...per,
         _pInd: pInd,
         _pMis: pMis,
-        _cantMis: Math.max(per.misiones_ok != null ? Number(per.misiones_ok) : 0, misInfo.cantidad),
+        _cantMis: misInfo.cantidad,
         _pInc: pInc,
         puntos: totalIntegrado
       };
