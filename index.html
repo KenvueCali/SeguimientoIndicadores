@@ -1650,7 +1650,7 @@ function getRankingConsolidado(rawRanking){
 function rankList(rk, showTeamBadge=false){
   const list = rk || [];
   const mx=list[0]?list[0].puntos:0,med=['🥇','🥈','🥉'];
-  return `<div class="card" style="padding:8px">${list.map((x,j)=>`<div class="rl ${x.yo?'yo':''}"><span class="pos">${med[j]||j+1}</span><span class="av">${esc(x.avatar_icono || ini(x.nombre))}</span><span><div class="nm2">${esc(String(x.nombre||'').split(' ').slice(0,2).join(' '))}${x.yo?' (tú)':''} ${showTeamBadge?equipoLabel(getEquipo(x.nombre, x.cedula)):''}</div><div class="bar"><i style="width:${mx?Math.round(x.puntos/mx*100):0}%"></i></div></span><span class="pt">${x.puntos} pts</span></div>`).join('')}</div>`;
+  return `<div class="card" style="padding:8px">${list.map((x,j)=>`<div class="rl ${x.yo?'yo':''}"><span class="pos">${med[j]||j+1}</span><span class="av" style="width:40px;height:44px;background:transparent;overflow:hidden">${x.avatar_config?avatarSvg(x.avatar_config,40):esc(x.avatar_icono || ini(x.nombre))}</span><span><div class="nm2">${esc(String(x.nombre||'').split(' ').slice(0,2).join(' '))}${x.yo?' (tú)':''} ${showTeamBadge?equipoLabel(getEquipo(x.nombre, x.cedula)):''}</div><div class="bar"><i style="width:${mx?Math.round(x.puntos/mx*100):0}%"></i></div></span><span class="pt">${x.puntos} pts</span></div>`).join('')}</div>`;
 }
 function updTxt(){
   if(!H)return '';
@@ -2367,7 +2367,7 @@ function historialIncentivosHtml(){
   return hist.map(i=>{
     const winners=Array.isArray(i.ganadores)?i.ganadores:[];
     const mes=i.mes?new Date(i.mes+'-01T12:00:00').toLocaleDateString('es',{month:'long',year:'numeric'}):'Periodo anterior';
-    return `<div class="card"><div class="row"><div><b>🏅 ${esc(i.premio||i.nombre)}</b><div class="mute">${esc(i.nombre)} · ${esc(mes)}</div></div><span class="tag aprobada">${winners.length} ganador${winners.length===1?'':'es'}</span></div><div class="ind-meta" style="margin-top:10px">${winners.map(w=>`<span class="pill-ind"> ${esc(w.avatar_icono||'🏅')} <b>${esc(w.nombre)}</b></span>`).join('')}</div></div>`;
+    return `<div class="card"><div class="row"><div><b>🏅 ${esc(i.premio||i.nombre)}</b><div class="mute">${esc(i.nombre)} · ${esc(mes)}</div></div><span class="tag aprobada">${winners.length} ganador${winners.length===1?'':'es'}</span></div><div class="ind-meta" style="margin-top:10px">${winners.map(w=>`<span class="pill-ind" style="display:inline-flex;align-items:center;gap:5px">${w.avatar_config?avatarSvg(w.avatar_config,28):esc(w.avatar_icono||'🏅')} <b>${esc(w.nombre)}</b></span>`).join('')}</div></div>`;
   }).join('');
 }
 function drawUser(){
@@ -2496,7 +2496,20 @@ function drawUser(){
   </div>
   ${updTxt()}
   <div class="card" style="border-left:5px solid var(--teal)">
-    <div class="row"><div><b style="font-size:1.05rem">${esc(D.avatar_icono||'🙂')} Tu icono de perfil</b><div class="mute">Elige un emoji o crea uno con el teclado; todos lo verán en el ranking.</div></div><div style="display:flex;gap:8px;align-items:center;min-width:min(100%,250px)"><input id="avatar-icon-input" maxlength="12" value="${esc(D.avatar_icono||'🙂')}" aria-label="Icono de perfil" style="width:92px;text-align:center;font-size:1.5rem;margin:0"><button type="button" onclick="guardarAvatarPerfil()">Guardar</button></div></div>
+    <div class="row" style="align-items:flex-start">
+      <div style="flex:1;min-width:180px"><b style="font-size:1.08rem">🎨 Crea tu avatar</b><div class="mute">Personaliza tu personaje y compártelo con todos en el ranking.</div>
+       <div id="avatar-preview" style="margin:14px auto 8px;width:132px;height:132px;border-radius:18px;background:var(--bg);display:grid;place-items:center">${avatarSvg(D.avatar_config||AVATAR_DEFAULT,112)}</div>
+      </div>
+      <div style="flex:2;min-width:240px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px">
+       ${avatarSelectHtml('piel','Tono de piel',(D.avatar_config||AVATAR_DEFAULT).piel||AVATAR_DEFAULT.piel)}
+       ${avatarSelectHtml('cabello','Color de cabello',(D.avatar_config||AVATAR_DEFAULT).cabello||AVATAR_DEFAULT.cabello)}
+       ${avatarSelectHtml('peinado','Peinado',(D.avatar_config||AVATAR_DEFAULT).peinado||AVATAR_DEFAULT.peinado)}
+       ${avatarSelectHtml('ropa','Color de ropa',(D.avatar_config||AVATAR_DEFAULT).ropa||AVATAR_DEFAULT.ropa)}
+       ${avatarSelectHtml('ojos','Color de ojos',(D.avatar_config||AVATAR_DEFAULT).ojos||AVATAR_DEFAULT.ojos)}
+       ${avatarSelectHtml('accesorio','Accesorios',(D.avatar_config||AVATAR_DEFAULT).accesorio||AVATAR_DEFAULT.accesorio)}
+       <div style="grid-column:1/-1"><button type="button" onclick="guardarAvatarPerfil()">Guardar mi avatar</button></div>
+      </div>
+    </div>
   </div>
   <div class="hero fr">
     <div>
