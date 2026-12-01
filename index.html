@@ -2299,6 +2299,16 @@ function vitrinaInsignias(ganadas, visibles){
     </div>
     <div class="hh-mini" style="height:8px;margin-top:10px"><i style="width:${pct}%"></i></div>
     <div class="mute" style="font-size:.84rem;margin-top:3px">${nv.sig ? `Te ${nv.faltan===1?'falta':'faltan'} <b>${nv.faltan}</b> insignia${nv.faltan===1?'':'s'} para ${nv.sig.icono} <b>${nv.sig.nombre}</b>` : '👑 ¡Alcanzaste el nivel máximo!'}</div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+      <h4 style="margin:0 0 8px">🏆 Niveles disponibles</h4>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
+        ${NIVELES.map((nivel, idx) => `<div style="display:flex;align-items:center;gap:8px;padding:9px;border:1px solid var(--line);border-radius:10px;background:${idx <= NIVELES.findIndex(x => x.nombre === nv.nombre) ? 'var(--soft)' : 'transparent'}">
+          <span style="font-size:1.35rem">${esc(nivel.icono)}</span>
+          <span><b>${esc(nivel.nombre)}</b><small class="mute" style="display:block">Desde ${nivel.min} insignia${nivel.min===1?'':'s'}</small></span>
+        </div>`).join('')}
+      </div>
+      <div class="mute" style="font-size:.78rem;margin-top:6px">Los niveles se alcanzan acumulando insignias de misiones validadas.</div>
+    </div>
     ${(n || bloqueadas.length)
       ? `<div class="badges-grid">${ganadas.map(m => `
           <button type="button" class="badge-chip" onclick='copiarImagenLogro(${jsArg(m.titulo)}, ${Number(m.puntos)||0}, ${jsArg(m.insignia_icono)}, ${jsArg(m.insignia_nombre)})'>
