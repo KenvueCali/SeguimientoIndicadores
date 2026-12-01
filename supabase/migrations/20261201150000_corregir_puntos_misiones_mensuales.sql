@@ -137,3 +137,66 @@ SELECT json_build_object(
   )
 );
 $function$;
+
+
+-- Mantener la misma zona horaria del negocio para el corte mensual de los RPC.
+CREATE OR REPLACE FUNCTION public.admin_detalle(p_admin text)
+RETURNS json
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'extensions'
+AS $function$
+BEGIN
+  PERFORM public._admin(p_admin);
+  RETURN public._detalle(to_char(now() AT TIME ZONE 'America/Bogota', 'YYYY-MM'));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.mi_historial(p_ced text, p_clave text)
+RETURNS json
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE
+  m text := to_char(now() AT TIME ZONE 'America/Bogota', 'YYYY-MM');
+  res json;
+BEGIN
+  PERFORM public._user(p_ced, p_clave);
+  SELECT COALESCE(json_agg(d ORDER BY d.fecha DESC), '[]'::json) INTO res
+  FROM (
+    SELECT f.fecha,
+      (
+        SELECT COALESCE(SUM(i.puntos), 0)::int
+        FROM public.registros r
+        JOIN public.indicadores i ON i.id = r.indicador_id
+        WHERE r.cedula = p_ced AND r.fecha = f.fecha AND r.cumplido
+      ) AS puntos,
+      (
+        SELECT json_agg(json_build_object('nombre', i.nombre, 'puntos', i.puntos, 'cumplido', r.cumplido) ORDER BY i.id)
+        FROM public.registros r
+        JOIN public.indicadores i ON i.id = r.indicador_id
+        WHERE r.cedula = p_ced AND r.fecha = f.fecha
+      ) AS indicadores,
+      (SELECT COUNT(*) FILTER (WHERE r.cumplido)::int FROM public.registros r WHERE r.fecha = f.fecha) AS eq_ok,
+      (SELECT COUNT(*)::int FROM public.registros r WHERE r.fecha = f.fecha) AS eq_total,
+      (
+        SELECT COALESCE(json_agg(u.nombre ORDER BY u.nombre), '[]'::json)
+        FROM public.usuarios u
+        WHERE EXISTS (SELECT 1 FROM public.registros r WHERE r.cedula = u.cedula AND r.fecha = f.fecha)
+          AND NOT EXISTS (SELECT 1 FROM public.registros r WHERE r.cedula = u.cedula AND r.fecha = f.fecha AND NOT r.cumplido)
+      ) AS estrellas
+    FROM (
+      SELECT DISTINCT fecha
+      FROM public.registros
+      WHERE cedula = p_ced AND to_char(fecha, 'YYYY-MM') = m
+    ) f
+  ) d;
+  RETURN json_build_object(
+    'mes', m,
+    'dias', res,
+    'actualizado', (SELECT ultima_carga FROM public.config LIMIT 1),
+    'hasta', (SELECT MAX(fecha) FROM public.registros)
+  );
+END;
+$function$;
