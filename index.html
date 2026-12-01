@@ -1641,7 +1641,7 @@ function calcularPuntajeTotalIntegrado(entry, ptsPostExtra=0){
   const basePts = Number(entry?.puntos) || 0;
   const misInfo = getMisionesUsuarioPorNombre(entry?.nombre, entry?.cedula);
   // Misiones: solo las del mes en curso (se ignora el acumulado histórico del servidor)
-  const ptsMis = misInfo.puntos;
+  const ptsMis = entry?.pts_misiones != null ? (Number(entry.pts_misiones) || 0) : misInfo.puntos;
 
   const ptsPostBackend = entry?.pts_post != null ? Number(entry.pts_post) : 0;
   const ptsPost = Math.max(ptsPostBackend, Number(ptsPostExtra) || 0);
@@ -3899,14 +3899,14 @@ function posView(){
     .map(per => {
       const pInd = ord.reduce((acc, k) => acc + ip(per, k), 0);
       const misInfo = getMisionesUsuarioPorNombre(per.nombre, per.cedula);
-      const pMis = misInfo.puntos;
+      const pMis = per.pts_misiones != null ? (Number(per.pts_misiones) || 0) : misInfo.puntos;
       const pInc = Number(per.pts_post) || 0;
       const totalIntegrado = calcularPuntajeTotalIntegrado({ ...per, pts_misiones: pMis, pts_post: pInc });
       return {
         ...per,
         _pInd: pInd,
         _pMis: pMis,
-        _cantMis: misInfo.cantidad,
+        _cantMis: per.misiones_ok != null ? (Number(per.misiones_ok) || 0) : misInfo.cantidad,
         _pInc: pInc,
         puntos: totalIntegrado
       };
