@@ -1650,7 +1650,7 @@ function getRankingConsolidado(rawRanking){
 function rankList(rk, showTeamBadge=false){
   const list = rk || [];
   const mx=list[0]?list[0].puntos:0,med=['🥇','🥈','🥉'];
-  return `<div class="card" style="padding:8px">${list.map((x,j)=>`<div class="rl ${x.yo?'yo':''}"><span class="pos">${med[j]||j+1}</span><span class="av">${esc(ini(x.nombre))}</span><span><div class="nm2">${esc(String(x.nombre||'').split(' ').slice(0,2).join(' '))}${x.yo?' (tú)':''} ${showTeamBadge?equipoLabel(getEquipo(x.nombre, x.cedula)):''}</div><div class="bar"><i style="width:${mx?Math.round(x.puntos/mx*100):0}%"></i></div></span><span class="pt">${x.puntos} pts</span></div>`).join('')}</div>`;
+  return `<div class="card" style="padding:8px">${list.map((x,j)=>`<div class="rl ${x.yo?'yo':''}"><span class="pos">${med[j]||j+1}</span><span class="av">${esc(x.avatar_icono || ini(x.nombre))}</span><span><div class="nm2">${esc(String(x.nombre||'').split(' ').slice(0,2).join(' '))}${x.yo?' (tú)':''} ${showTeamBadge?equipoLabel(getEquipo(x.nombre, x.cedula)):''}</div><div class="bar"><i style="width:${mx?Math.round(x.puntos/mx*100):0}%"></i></div></span><span class="pt">${x.puntos} pts</span></div>`).join('')}</div>`;
 }
 function updTxt(){
   if(!H)return '';
@@ -2353,6 +2353,27 @@ function prioridadMision(m){
   return 0;
 }
 
+async function guardarAvatarPerfil(){
+  const el=document.getElementById('avatar-icon-input');
+  const icono=String(el?.value||'').trim();
+  if(!icono){alert('Escribe un emoji o icono para tu perfil.');return;}
+  try{
+    await rpc('actualizar_avatar_perfil',{p_ced:S.ced,p_clave:S.clave,p_icono:icono});
+    D.avatar_icono=icono;
+    (D.ranking||[]).forEach(x=>{if(String(x.cedula)===String(S.ced))x.avatar_icono=icono;});
+    notify('✨ Perfil actualizado','Tu icono ya está visible para los demás usuarios.','success');
+    draw();
+  }catch(e){alert(e.message);}
+}
+function historialIncentivosHtml(){
+  const hist=(D&&Array.isArray(D.incentivos_historicos))?D.incentivos_historicos:[];
+  if(!hist.length)return '<p class="mute">Aún no hay incentivos anteriores con ganadores validados.</p>';
+  return hist.map(i=>{
+    const winners=Array.isArray(i.ganadores)?i.ganadores:[];
+    const mes=i.mes?new Date(i.mes+'-01T12:00:00').toLocaleDateString('es',{month:'long',year:'numeric'}):'Periodo anterior';
+    return `<div class="card"><div class="row"><div><b>🏅 ${esc(i.premio||i.nombre)}</b><div class="mute">${esc(i.nombre)} · ${esc(mes)}</div></div><span class="tag aprobada">${winners.length} ganador${winners.length===1?'':'es'}</span></div><div class="ind-meta" style="margin-top:10px">${winners.map(w=>`<span class="pill-ind"> ${esc(w.avatar_icono||'🏅')} <b>${esc(w.nombre)}</b></span>`).join('')}</div></div>`;
+  }).join('');
+}
 function drawUser(){
   if(S && S.creador){ drawCreador(); return; }
   const nombreUsr = (D && D.nombre) ? D.nombre : 'Usuario';
@@ -2443,8 +2464,11 @@ function drawUser(){
     ${S.creador ? panelCreadorMisionesHtml() : ''}
     ${mision()}
     ${bloqueInsignias}
-    <h2 class="shd">✨ Premios a conseguir <span class="tag">${incentivosList.length}</span></h2>
+    <h2 class="shd">✨ Incentivos activos <span class="tag">${incentivosList.length}</span></h2>
     ${incCards(pts)}
+    <h2 class="shd">🏅 Incentivos anteriores y ganadores</h2>
+    <p class="mute">Aquí aparecen los incentivos que ya finalizaron o pertenecen a meses anteriores, junto con las personas que los ganaron tras la validación.</p>
+    ${historialIncentivosHtml()}
     <h2 class="shd">📊 Mis indicadores</h2>${misInd()}
     <div class="card row" style="margin-top:14px">
       <div>
@@ -2475,6 +2499,9 @@ function drawUser(){
     </div>
   </div>
   ${updTxt()}
+  <div class="card" style="border-left:5px solid var(--teal)">
+    <div class="row"><div><b style="font-size:1.05rem">${esc(D.avatar_icono||'🙂')} Tu icono de perfil</b><div class="mute">Elige un emoji o crea uno con el teclado; todos lo verán en el ranking.</div></div><div style="display:flex;gap:8px;align-items:center;min-width:min(100%,250px)"><input id="avatar-icon-input" maxlength="12" value="${esc(D.avatar_icono||'🙂')}" aria-label="Icono de perfil" style="width:92px;text-align:center;font-size:1.5rem;margin:0"><button type="button" onclick="guardarAvatarPerfil()">Guardar</button></div></div>
+  </div>
   <div class="hero fr">
     <div>
       <span>Tu puesto (${vistaRk==='global'?'Global Operación':esc(nomEquipo)})</span><br>
@@ -4062,7 +4089,7 @@ async function lote(){
 }
 
 Object.assign(window, {
-  out, drawUser, drawAdmin, syncState, playTone, notify,
+  out, drawUser, drawAdmin, syncState, playTone, notify, guardarAvatarPerfil,
   nivelEdit, nivelAgregar, nivelQuitar, nivelesRestaurar, guardarNiveles,
   alternarRolCreador, guardarClaveCreador, yaTieneMisionValidada,
   setUserTab, setVistaRk, setVistaNeg,
