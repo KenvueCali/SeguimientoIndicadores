@@ -3833,8 +3833,6 @@ async function crearMision(){
     return;
   }
 
-  saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, inicio, limite, dificultad);
-
   try{
     await g('admin_crear_mision', {
       p_titulo: titulo, p_descripcion: descripcion, p_puntos: puntos,
@@ -3844,11 +3842,12 @@ async function crearMision(){
       p_dificultad: dificultad
     });
   }catch(e){
-    await g('admin_crear_mision', {
-      p_titulo: titulo, p_descripcion: descripcion, p_puntos: puntos,
-      p_fecha_inicio: inicio, p_fecha_limite: limite
-    });
+    console.error('No se pudo crear la misión con su dificultad:', e);
+    alert('No se pudo guardar la misión. Verifica los datos e inténtalo nuevamente. No se publicó ningún cambio.');
+    return;
   }
+
+  saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedulas, insigniaNombre, insigniaIcono, inicio, limite, dificultad);
 
   broadcastEvent('mision_publicada', {
     titulo, puntos, obligatoria, asignacion_tipo: asignacionTipo,
