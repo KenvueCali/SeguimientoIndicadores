@@ -1859,6 +1859,7 @@ function dashboardUsuarioView(pts){
 }
 
 function setUserTab(nextTab){
+  if(nextTab !== 'avatar') avatarEditando = false;
   userTab = nextTab;
   drawUser();
 }
@@ -2391,7 +2392,7 @@ pose:[['frontal','Frontal'],['inclinada','Inclinada'],['segura','Pose segura']],
 ropa:[['#0e8f83','Turquesa'],['#1e6091','Azul'],['#7c4dff','Violeta'],['#d6543f','Coral'],['#e0a526','Dorado'],['#34495e','Gris'],['#e6e6e6','Blanco'],['#222222','Negro']],
 accesorio:[['ninguno','Sin accesorio'],['gafas','Gafas'],['gorra','Gorra'],['diadema','Diadema'],['audifonos','Audífonos']]
 };
-function avatarConfigValido(c){const v={...AVATAR_DEFAULT,...(c||{})};Object.keys(AVATAR_OPTS).forEach(k=>{if(!AVATAR_OPTS[k].some(o=>o[0]===v[k]))v[k]=AVATAR_DEFAULT[k];});return v;}
+function avatarConfigValido(c){const v={...AVATAR_DEFAULT,...(c||{})};if(c&&c.accesorio==='aretes'&&!c.aretes)v.aretes='puntos';if(c&&c.accesorio==='aretes')v.accesorio='ninguno';Object.keys(AVATAR_OPTS).forEach(k=>{if(!AVATAR_OPTS[k].some(o=>o[0]===v[k]))v[k]=AVATAR_DEFAULT[k];});return v;}
 function avatarSvg(config,size=44){
 const c=avatarConfigValido(config);
 const face={ovalado:'<ellipse cx="50" cy="48" rx="27" ry="35"/>',redondo:'<ellipse cx="50" cy="48" rx="32" ry="32"/>',cuadrado:'<path d="M22 28 Q25 12 50 13 Q75 12 78 28 L76 62 Q73 82 50 84 Q27 82 24 62Z"/>',alargado:'<ellipse cx="50" cy="48" rx="25" ry="39"/>',corazon:'<path d="M50 15 Q72 10 78 32 Q81 57 50 83 Q19 57 22 32 Q28 10 50 15Z"/>'}[c.rostro];
@@ -2416,7 +2417,7 @@ return '<div class="avatar-editor-layout"><div class="avatar-preview-panel"><div
 }
 function seccionAvatarUsuarioHtml(){const saved=!!(D&&D.avatar_config),c=avatarConfigValido(saved?D.avatar_config:AVATAR_DEFAULT);if(saved&&!avatarEditando)return '<div class="card avatar-saved"><div><h2 style="margin-top:0">🎨 Mi avatar</h2><p class="mute">Este es el personaje que aparece en tu ranking y perfil.</p><div class="avatar-saved-preview">'+avatarSvg(c,156)+'</div><button type="button" onclick="editarAvatarPerfil()">✏️ Editar mi avatar</button></div></div>';return '<div class="card"><h2 style="margin-top:0">'+(saved?'✏️ Edita tu avatar':'🎨 Crea tu avatar')+'</h2><p class="mute">Personaliza cada detalle y revisa la previsualización antes de guardar. Tu avatar solo cambiará cuando pulses «Guardar avatar».</p>'+avatarEditorHtml(c)+'</div>';}
 function editarAvatarPerfil(){avatarEditando=true;userTab='avatar';drawUser();}
-function cancelarEdicionAvatar(){avatarEditando=false;drawUser();}
+function cancelarEdicionAvatar(){avatarEditando=false;if(!(D&&D.avatar_config))userTab='resultados';drawUser();}
 async function guardarAvatarPerfil(){const avatar=leerAvatarEditor();try{await rpc('actualizar_avatar_perfil',{p_ced:S.ced,p_clave:S.clave,p_avatar:avatar});D.avatar_config=avatar;D.avatar_icono='🧑';(D.ranking||[]).forEach(x=>{if(String(x.cedula)===String(S.ced)){x.avatar_config=avatar;x.avatar_icono='🧑';}});avatarEditando=false;notify('✨ Avatar guardado','Tu personaje ya está visible para todos los usuarios.','success');draw();}catch(e){alert(e.message);}}
 function historialIncentivosHtml(){
   const hist=(D&&Array.isArray(D.incentivos_historicos))?D.incentivos_historicos:[];
