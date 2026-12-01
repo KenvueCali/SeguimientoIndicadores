@@ -2489,7 +2489,7 @@ function actualizarVistaAvatar(){
  const next=fresh.querySelector('svg'),current=el.querySelector('svg');
  if(current&&next){
   const key=(document.activeElement&&document.activeElement.id||'').replace('avatar-','');
-  const map={skin:['ears','neck','head','arms'],hairColor:['hairBack','hairFront'],hairBack:['hairBack'],hairFront:['hairFront'],eyes:['eyes'],eyeColor:['eyes'],eyebrows:['eyebrows'],nose:['nose'],mouth:['mouth'],facialHair:['facialHair'],hat:['hat'],top:['body','arms'],topStyle:['body'],bottom:['bottom'],bottomStyle:['bottom'],boots:['boots'],accessories:['accessories'],background:['background']};
+  const map={skin:['ears','neck','head','arms','faceShadow'],hairColor:['hairBack','hairFront'],hairBack:['hairBack'],hairFront:['hairFront'],eyes:['eyes'],eyeColor:['eyes'],eyebrows:['eyebrows'],nose:['nose'],mouth:['mouth'],facialHair:['facialHair'],hat:['hat'],top:['body','arms'],topStyle:['body'],bottom:['bottom'],bottomStyle:['bottom'],boots:['boots'],accessories:['accessories'],background:['background']};
   const layers=map[key]||Object.keys(map).flatMap(k=>map[k]).filter((v,i,a)=>a.indexOf(v)===i);
   layers.forEach(layer=>{const oldG=current.querySelector('#av-layer-'+layer),newG=next.querySelector('#av-layer-'+layer);if(oldG&&newG)oldG.innerHTML=newG.innerHTML;});
   const mouthSelect=document.getElementById('avatar-mouth');
