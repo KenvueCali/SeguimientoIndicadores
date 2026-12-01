@@ -306,6 +306,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @keyframes urgGlow{0%,100%{box-shadow:0 2px 8px rgba(15,42,67,.04)}50%{box-shadow:0 0 0 4px rgba(214,84,63,.25)}}
 @keyframes confFall{to{transform:translateY(110vh) rotate(540deg);opacity:.9}}
 @media(prefers-reduced-motion:reduce){.cta-mision,.reto-card.urgente{animation:none}}
+.vig{margin:8px 0;padding:6px 10px;border-radius:8px;font-size:.88rem}
+.vig-ok{background:rgba(14,143,131,.12)}.vig-pronto{background:rgba(224,165,38,.2)}.vig-fin{background:rgba(214,84,63,.14)}
+.card.inc-off{filter:grayscale(.55);opacity:.82}
 .badge-chip.lock{background:var(--bg);border:1px dashed var(--line);filter:grayscale(1);opacity:.6}
 .badge-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;background:linear-gradient(135deg,rgba(244,196,78,.24),rgba(224,165,38,.14));border:1px solid var(--gold);font-size:.88rem;font-weight:700}
 
@@ -375,46 +378,28 @@ async function refrescarConfigCreadoresDesdeRemoto(){
   }catch(e){}
 }
 
-async function alternarRolCreador(ced, nombre, claveNueva=null){
+async function alternarRolCreador(ced, nombre){
   const c = String(ced || '').trim();
   if(!c) return;
-  await refrescarConfigCreadoresDesdeRemoto();
-
-  const yaEsCreador = esCreadorDesignado(c);
-  const nuevoEstado = !yaEsCreador;
-  const actualizada = nuevoEstado
-    ? [...CREADORES_CEDULAS, c]
-    : CREADORES_CEDULAS.filter(x => x !== c);
-
-  if(typeof claveNueva === 'string' && claveNueva.trim()){
-    guardarClaveCreadorLocal(claveNueva);
-  }
-
-  guardarCreadoresLocal(actualizada);
+  const u = ((D && D.usuarios) || []).find(x => String(x.cedula) === c);
+  const yaEs = u && u.rol ? u.rol === 'creador' : esCreadorDesignado(c);
+  const nuevo = !yaEs;
+  if(nuevo && !confirm(`${nombre} pasará a ser SOLO creador de misiones: no participará en misiones ni incentivos, no tendrá puntos y saldrá del ranking. Seguirá entrando con su cédula y su clave. ¿Continuar?`)) return;
   try{
-    await rpc('admin_set_creador_misiones', {
-      p_admin: S.clave,
-      p_ced: c,
-      p_es_creador: nuevoEstado,
-      p_clave: CLAVE_CREADOR
-    });
-  }catch(e){}
-
-  broadcastEvent('rol_creador_actualizado', {
-    cedula: c,
-    es_creador: nuevoEstado,
-    creadores: CREADORES_CEDULAS,
-    clave: CLAVE_CREADOR
-  });
-
+    await rpc('admin_set_creador_misiones', {p_admin: S.clave, p_ced: c, p_es_creador: nuevo});
+  }catch(e){
+    alert(e.message);
+    return;
+  }
+  broadcastEvent('rol_creador_actualizado', { cedula: c, es_creador: nuevo });
   notify(
-    nuevoEstado ? '📝 Rol asignado' : '👤 Rol actualizado',
-    nuevoEstado
-      ? `${nombre} (CC ${c}) ahora es Creador de misiones (clave vigente: ${CLAVE_CREADOR}).`
-      : `${nombre} (CC ${c}) quedó solo como Usuario normal.`,
-    nuevoEstado ? 'success' : 'info'
+    nuevo ? '📝 Rol asignado' : '👤 Rol actualizado',
+    nuevo
+      ? `${nombre} (CC ${c}) ahora es Creador de misiones. Entra con su cédula y su clave.`
+      : `${nombre} (CC ${c}) volvió a ser participante.`,
+    nuevo ? 'success' : 'info'
   );
-  drawAdmin();
+  await load();
 }
 
 async function guardarClaveCreador(inputId='clave-creador-input'){
@@ -666,7 +651,7 @@ function saveMetaLocalMision(titulo, obligatoria, asignacionTipo, asignadosCedul
 function enrichMisiones(rawList){
   return (rawList || []).map(m => {
     const titulo = m.titulo || m.nombre || 'Misión';
-    const metaLoc = MISIONES_META_LOCAL[norm(titulo)] || {};
+    const metaLoc = (m.asignacion_tipo ? {} : (MISIONES_META_LOCAL[norm(titulo)] || {}));
     const obligatoria = typeof m.obligatoria === 'boolean' ? m.obligatoria : !!metaLoc.obligatoria;
     const asignacion_tipo = m.asignacion_tipo || metaLoc.asignacion_tipo || 'todos';
     const asignados_cedulas = Array.isArray(m.asignados_cedulas) && m.asignados_cedulas.length
@@ -819,6 +804,7 @@ function esMisionParaUsuario(m){
 
 async function loadExtras(){
   await refrescarConfigCreadoresDesdeRemoto();
+  if(S && S.a) await cargarPropuestasAdmin(); else if(S && S.creador) await cargarPropuestasCreador();
   if(D && Array.isArray(D.incentivos)){
     D.incentivos = D.incentivos.map(enrichIncentivo);
   }
@@ -1385,54 +1371,29 @@ function startClockTick(){
 
 async function loginCreador(){
   const ced = $('#c').value.trim();
-  const clave = $('#k').value.trim();
-  if(!ced){
-    login('Ingresa tu cédula para entrar como creador de misiones.');
+  const clave = $('#k').value;
+  if(!ced || !clave){
+    login('Ingresa tu cédula y tu clave de creador de misiones.');
     return;
   }
-
-  await refrescarConfigCreadoresDesdeRemoto();
-
-  if(!esCreadorDesignado(ced)){
-    login('Esta cédula está configurada solo como usuario normal. El administrador debe asignarla como creadora de misiones.');
-    return;
-  }
-  if(!clave || clave !== CLAVE_CREADOR){
-    login('Clave incorrecta para creador de misiones.');
-    return;
-  }
-  S = { ced, clave, creador: 1 };
+  S = { ced, clave, quiereCreador: 1 };
   load();
 }
 
 async function load(){
   try{
-    if(S.creador){
-      try{
-        D = await rpc('mi_panel', {p_ced: S.ced, p_clave: S.clave});
-      }catch(e){
-        const admTmp = await rpc('admin_panel', {p_admin: 'admin'});
-        const uMatch = (admTmp.usuarios || []).find(u => String(u.cedula) === String(S.ced));
-        D = {
-          nombre: uMatch ? uMatch.nombre : `Creador ${S.ced}`,
-          mes: admTmp.mes || '',
-          ranking: admTmp.ranking || [],
-          incentivos: admTmp.incentivos || [],
-          indicadores: admTmp.indicadores || [],
-          usuarios: admTmp.usuarios || [],
-          postulaciones: []
-        };
-      }
-      try{ H = await rpc('mi_historial', {p_ced: S.ced, p_clave: S.clave}); }catch(e){ H = null; }
+    if(S.a){
+      D = await rpc('admin_panel',{p_admin:S.clave});
+      try{F=await rpc('admin_fechas',{p_admin:S.clave})}catch(e){F=null}
+      try{G=await rpc('admin_detalle',{p_admin:S.clave})}catch(e){G=null}
     }else{
-      D = S.a ? await rpc('admin_panel',{p_admin:S.clave}) : await rpc('mi_panel',{p_ced:S.ced,p_clave:S.clave});
-      if(S.a){
-        try{F=await rpc('admin_fechas',{p_admin:S.clave})}catch(e){F=null}
-        try{G=await rpc('admin_detalle',{p_admin:S.clave})}catch(e){G=null}
+      D = await rpc('mi_panel',{p_ced:S.ced,p_clave:S.clave});
+      S.creador = (D && D.rol === 'creador') ? 1 : 0;
+      if(S.quiereCreador && !S.creador){
+        throw new Error('Esta cuenta no tiene perfil de creador de misiones. Pídele al administrador que te lo asigne.');
       }
-      if(!S.a){
-        try{H=await rpc('mi_historial',{p_ced:S.ced,p_clave:S.clave})}catch(e){H=null}
-      }
+      delete S.quiereCreador;
+      try{H=await rpc('mi_historial',{p_ced:S.ced,p_clave:S.clave})}catch(e){H=null}
     }
     await loadExtras();
     lastSignature = buildSignature(D, H, MISIONES, VALIDACIONES_INC, MISIONES_PROPUESTAS);
@@ -1465,7 +1426,7 @@ function draw(){
   try{
     app.className=S.a?'':'wide';
     S.a?drawAdmin():drawUser();
-    S.a?popHide():popShow();
+    (S.a||S.creador)?popHide():popShow();
   }catch(err){
     console.error('Error al dibujar la vista:', err);
     app.innerHTML=`<div class="card"><h3>Error al mostrar la vista</h3><p class="mute">${esc(err.message)}</p><button type="button" onclick="syncState({allowNotif:false})">Reintentar</button></div>`;
@@ -1796,12 +1757,100 @@ async function enviarPropuestaMision(){
     creada_en: new Date().toISOString()
   };
 
-  MISIONES_PROPUESTAS = [propuesta, ...MISIONES_PROPUESTAS];
+  try{
+    await rpc('creador_proponer_mision', {p_ced: S.ced, p_clave: S.clave, p: {
+      prop_id: propuesta.prop_id, titulo, descripcion, puntos, fecha_inicio: inicio, fecha_limite: limite, obligatoria,
+      asignacion_tipo: asignacionTipo, asignados_cedulas: asignadosCedulas, insignia_nombre: insigniaNombre, insignia_icono: insigniaIcono
+    }});
+  }catch(e){
+    alert('No se pudo enviar la misión al administrador: ' + e.message);
+    return;
+  }
+  MISIONES_PROPUESTAS = [propuesta, ...MISIONES_PROPUESTAS.filter(x => String(x.prop_id) !== String(propuesta.prop_id))];
   guardarPropuestasLocal();
 
   broadcastEvent('mision_propuesta', propuesta);
   notify('📨 Enviada al administrador', `La misión "${titulo}" quedó pendiente de aprobación del admin.`, 'success', '', `prop-sent-${propuesta.prop_id}`);
   drawUser();
+}
+
+// ===== Perfil de creador de misiones (solo crea; no participa ni suma puntos) =====
+const normProp = p => ({ ...p, asignados_cedulas: (p.asignados_cedulas || []).map(String), creador_ced: String(p.creador_ced || '') });
+async function cargarPropuestasCreador(){
+  try{
+    const l = await rpc('creador_mis_propuestas', {p_ced: S.ced, p_clave: S.clave});
+    MISIONES_PROPUESTAS = (l || []).map(normProp);
+    guardarPropuestasLocal();
+  }catch(e){}
+}
+async function cargarPropuestasAdmin(){
+  try{
+    const l = await rpc('admin_listar_propuestas', {p_admin: S.clave});
+    MISIONES_PROPUESTAS = (l || []).map(normProp);
+    guardarPropuestasLocal();
+  }catch(e){}
+}
+function personasConducta(){
+  const base = getRankingConsolidado((D && D.ranking) ? D.ranking : []);
+  const ya = new Set(base.map(p => norm(p.nombre)));
+  const cre = ((D && D.creadores) || []).filter(c => !ya.has(norm(c.nombre)))
+    .map(c => ({ nombre: c.nombre, cedula: c.cedula, puntos: 0, yo: String(c.cedula) === String(S && S.ced), esCreador: true }));
+  return [...base, ...cre];
+}
+function drawCreador(){
+  app.className = '';
+  const nombre = (D && D.nombre) || 'Creador';
+  const misNeg = (NEGATIVOS || []).filter(n => norm(n.reportado_nombre) === norm(nombre));
+  app.innerHTML = `<div class="top">
+      <div><h1>¡Hola, ${esc(String(nombre).split(' ')[0])}! 👋 ${rtBadgeHtml()}</h1><span class="mute">Perfil de creador de misiones</span></div>
+      <button type="button" class="sec" onclick="out()">Salir</button>
+    </div>
+    <div class="card" style="border-left:5px solid var(--purple)">
+      <h3 style="margin-bottom:4px">📝 Tu rol</h3>
+      <p class="mute" style="margin:0">Tu perfil solo crea misiones. Cada misión que envíes llega al administrador para su aprobación y, cuando la apruebe, se publica a los participantes. No participas en misiones ni incentivos, no tienes puntos y no apareces en el ranking.</p>
+    </div>
+    ${panelCreadorMisionesHtml()}
+    <h2 class="shd">⚠️ Mi registro de conducta</h2>
+    <div class="card">
+      <p class="mute" style="margin-top:0">Los reportes de conducta aplican para todas las personas de la operación, también para el perfil de creador. No restan ranking: solo dejan registro.</p>
+      ${misNeg.length
+        ? `<b>${misNeg.length} ${misNeg.length === 1 ? 'reporte registrado' : 'reportes registrados'}</b>` + misNeg.map(n => `<div class="sol-row"><div><span class="tag">${esc(n.tipo || 'Conducta')}</span> <span class="mute">${esc(n.motivo || '')}</span></div></div>`).join('')
+        : '<span class="ok">Sin reportes de conducta ✔</span>'}
+    </div>`;
+}
+
+// ===== Vigencia de incentivos (cuándo se habilitan y cuándo dejan de estar vigentes) =====
+function vigRestante(ms){
+  const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return d ? `${d} d ${h} h` : h ? `${h} h ${mm} min` : `${mm} min`;
+}
+function vigenciaInc(n){
+  const ini = n.habilita_desde ? new Date(n.habilita_desde).getTime() : null;
+  const fin = n.vigente_hasta ? new Date(n.vigente_hasta).getTime() : null;
+  const now = Date.now();
+  if(ini && now < ini) return { fase: 'pronto', cls: 'inc-off', bloquea: true,
+    msg: `🔒 Este incentivo aún no está habilitado. Se habilita el ${fmtFechaCorta(n.habilita_desde)}.`,
+    html: `<div class="vig vig-pronto">🔒 <b>Se habilita:</b> ${fmtFechaCorta(n.habilita_desde)} · faltan ${vigRestante(ini - now)}${fin ? ` · vigente hasta ${fmtFechaCorta(n.vigente_hasta)}` : ''}</div>` };
+  if(fin && now > fin) return { fase: 'fin', cls: 'inc-off', bloquea: true,
+    msg: `⛔ Este incentivo ya no está vigente (finalizó el ${fmtFechaCorta(n.vigente_hasta)}).`,
+    html: `<div class="vig vig-fin">⛔ <b>Ya no está vigente:</b> finalizó el ${fmtFechaCorta(n.vigente_hasta)}</div>` };
+  if(fin) return { fase: 'vigente', cls: '', bloquea: false, msg: '',
+    html: `<div class="vig vig-ok">🟢 <b>Vigente hasta:</b> ${fmtFechaCorta(n.vigente_hasta)} · quedan ${vigRestante(fin - now)}</div>` };
+  return { fase: 'abierto', cls: '', bloquea: false, msg: '',
+    html: ini ? `<div class="vig vig-ok">🟢 Habilitado desde ${fmtFechaCorta(n.habilita_desde)}</div>` : '' };
+}
+function vigAdminTxt(i){
+  const v = vigenciaInc(i);
+  if(!i.habilita_desde && !i.vigente_hasta) return 'Sin fechas de vigencia (siempre habilitado)';
+  const est = v.fase === 'pronto' ? '🔒 Aún no habilitado' : v.fase === 'fin' ? '⛔ Finalizado' : '🟢 Vigente';
+  return `${est} · ${resumenVigencia(i.habilita_desde, i.vigente_hasta)}`;
+}
+function isoToLocalInput(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 function panelCreadorMisionesHtml(){
@@ -2150,6 +2199,7 @@ function prioridadMision(m){
 }
 
 function drawUser(){
+  if(S && S.creador){ drawCreador(); return; }
   const nombreUsr = (D && D.nombre) ? D.nombre : 'Usuario';
   const mesAct = (D && D.mes) ? D.mes : '';
   const incentivosList = (D && Array.isArray(D.incentivos)) ? D.incentivos : [];
@@ -2555,7 +2605,7 @@ async function copiarImagenLogro(tituloMision, puntos, iconoInsignia='🏅', nom
 }
 
 function construirTableroGeneralConducta(filtroEq='global'){
-  const personas = getRankingConsolidado((D && D.ranking) ? D.ranking : []);
+  const personas = personasConducta();
   const filtradas = filtroEq==='global'
     ? personas
     : personas.filter(p => getEquipo(p.nombre, p.cedula) === filtroEq);
@@ -2572,7 +2622,7 @@ function construirTableroGeneralConducta(filtroEq='global'){
     const cls = ptsNeg > 0 ? 'has-neg' : 'zero';
     return `<div class="board-tile ${cls}">
       <div class="row">
-        <b>${esc(corto(p.nombre))}${p.yo?' (tú)':''}</b>
+        <b>${esc(corto(p.nombre))}${p.yo?' (tú)':''}${p.esCreador?' <span class="tag">Creador</span>':''}</b>
         ${equipoLabel(getEquipo(p.nombre, p.cedula))}
       </div>
       <div class="pts-num">${ptsNeg} ${ptsNeg===1?'pt':'pts'}</div>
@@ -2589,7 +2639,7 @@ function opcionesConductaSelectHtml(idSelect='neg-tipo'){
 }
 
 function seccionNegativosUsuario(miEq){
-  const todos = (D && D.ranking) ? D.ranking : [];
+  const todos = personasConducta();
   const filtrados = vistaNeg === 'global'
     ? NEGATIVOS
     : NEGATIVOS.filter(n => getEquipo(n.reportado_nombre) === miEq);
@@ -2756,6 +2806,8 @@ function editarInc(id){
   }else{
     if($('#xm')) $('#xm').value = inc.meta || 0;
   }
+  if($('#x-hab')) $('#x-hab').value = isoToLocalInput(inc.habilita_desde);
+  if($('#x-vig')) $('#x-vig').value = isoToLocalInput(inc.vigente_hasta);
   $('#xn').focus();
 }
 function limpiarInc(){
@@ -2770,6 +2822,9 @@ async function guardarInc(){
   const indNombre = $('#x-ind-nom') ? $('#x-ind-nom').value.trim() : '';
   const metaInd = $('#x-ind-meta') ? $('#x-ind-meta').value.trim() : '';
   const corteInd = $('#x-ind-corte') ? ($('#x-ind-corte').value.trim() || 'Cierre de mes') : 'Cierre de mes';
+  const hab = ($('#x-hab') && $('#x-hab').value) ? new Date($('#x-hab').value).toISOString() : null;
+  const vig = ($('#x-vig') && $('#x-vig').value) ? new Date($('#x-vig').value).toISOString() : null;
+  if(hab && vig && new Date(vig) <= new Date(hab)){ alert('La fecha en que deja de estar vigente debe ser posterior a la de habilitación.'); return; }
 
   if(!nombre || !premio){ alert('Ingresa el nombre y el premio del incentivo'); return; }
   if(tipoMeta === 'indicador' && (!indNombre || !metaInd)){
@@ -2792,7 +2847,8 @@ async function guardarInc(){
     p_tipo_meta: tipoMeta,
     p_indicador_nombre: tipoMeta === 'indicador' ? indNombre : '',
     p_meta_indicador: tipoMeta === 'indicador' ? metaInd : '',
-    p_corte_indicador: tipoMeta === 'indicador' ? corteInd : ''
+    p_corte_indicador: tipoMeta === 'indicador' ? corteInd : '',
+    p_habilita_desde: hab, p_vigente_hasta: vig
   };
 
   try{
@@ -2873,13 +2929,20 @@ async function guardarPersona(){
   const nombre = $('#un').value.trim();
   const clave = $('#uk').value;
   if(!ced || !nombre){ alert('Ingresa cédula y nombre'); return; }
-  const eqActual = getEquipo(nombre, ced);
+  const existe = ((D && D.usuarios) || []).some(u => String(u.cedula) === ced);
+  if(!existe && !clave){ alert('Para una persona nueva escribe una clave: es la que usará para entrar.'); return; }
+  const marcarCreador = !editUsrCed && !!($('#u-creador') && $('#u-creador').checked);
+  const eqActual = marcarCreador ? 'general' : getEquipo(nombre, ced);
   editUsrCed = null;
   await g('admin_usuario', {p_ced: ced, p_nombre: nombre, p_clave: clave});
   ASIGNACIONES_EQ['ced:' + ced] = eqActual;
   ASIGNACIONES_EQ['nom:' + norm(nombre)] = eqActual;
   localStorage.setItem('eq_map', JSON.stringify(ASIGNACIONES_EQ));
   try{ await rpc('admin_usuario_equipo', {p_admin: S.clave, p_ced: ced, p_equipo: eqActual}); }catch(e){}
+  if(marcarCreador){
+    try{ await rpc('admin_set_creador_misiones', {p_admin: S.clave, p_ced: ced, p_es_creador: true}); await load(); }
+    catch(e){ alert('La persona se guardó, pero no se pudo asignar el perfil de creador: ' + e.message); }
+  }
   notify('✔ Persona actualizada', `Datos de ${nombre} guardados para toda la operación.`, 'success');
 }
 
@@ -2972,6 +3035,11 @@ function adminIncentivosView(){
         <input id="x-ind-corte" value="Cierre de mes" placeholder="Ej: Cierre de mes, Corte quincenal">
       </div>
     </div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div><label for="x-hab" style="font-size:.85rem">Se habilita desde (opcional)</label><input id="x-hab" type="datetime-local"></div>
+      <div><label for="x-vig" style="font-size:.85rem">Vigente hasta (opcional)</label><input id="x-vig" type="datetime-local"></div>
+    </div>
+    <p class="mute" style="margin:0 0 8px;font-size:.82rem">Antes de la fecha de habilitación el incentivo aparece bloqueado. Pasada la fecha de vigencia queda como finalizado y ya no se puede solicitar su validación. Sin fechas, queda siempre habilitado.</p>
     <button type="button" onclick="guardarInc()">${editIncId ? 'Actualizar incentivo' : 'Crear incentivo'}</button>
     ${editIncId ? `<button type="button" class="sec" style="margin-left:6px" onclick="limpiarInc()">Cancelar</button>` : ''}
   </div>
@@ -2985,6 +3053,7 @@ function adminIncentivosView(){
           ? `<span class="tag ind-goal" style="margin-left:4px">Meta indicador: ${esc(i.indicador_nombre)} (${esc(i.meta_indicador)}) · ${esc(i.corte_indicador)}</span>`
           : `<span class="tag" style="margin-left:4px">Meta: ${i.meta} pts</span>`}
         <span class="mute" style="margin-left:4px">${esc(i.mes)}</span>
+        <div class="mute" style="font-size:.84rem;margin-top:3px">${vigAdminTxt(i)}</div>
       </div>
       <div style="display:flex;gap:6px">
         <button type="button" class="sec" onclick="editarInc(${i.id})">Editar</button>
@@ -3138,25 +3207,23 @@ function drawAdmin(){
     <label for="lt">Registros</label><textarea id="lt" rows="8" placeholder="1012345678,NPS,1,4,0"></textarea><button type="button" onclick="lote()">Guardar</button> <span class="ok" id="lm"></span></div>`+fechas(),
   per:()=>`
     <div class="card" style="border-left:5px solid var(--purple)">
-      <h3 style="margin-bottom:6px">🔑 Clave vigente de Creadores de Misiones</h3>
-      <p class="mute" style="margin-top:0">Cualquier cédula asignada como creadora debe ingresar en su navegador con su <b>cédula</b>, esta <b>clave vigente</b> y el botón <b>"Soy creador de misiones"</b>.</p>
-      <div class="row" style="gap:8px">
-        <label for="clave-creador-input" class="mute" style="font-size:.85rem">Contraseña de creador</label>
-        <input id="clave-creador-input" type="text" value="${esc(CLAVE_CREADOR)}" style="max-width:260px;margin:0">
-        <button type="button" class="purp" onclick="guardarClaveCreador('clave-creador-input')">Guardar contraseña</button>
-      </div>
+      <h3 style="margin-bottom:6px">📝 Perfil de Creador de misiones</h3>
+      <p class="mute" style="margin-top:0">Para crear un creador, agrégalo abajo con su <b>cédula, nombre y clave propia</b> marcando "Perfil de creador", o usa el botón <b>"Hacer creador de misiones"</b> en su tarjeta. Entra con su cédula y su clave (botón <b>"Soy creador de misiones"</b>). Solo crea misiones que llegan a tu aprobación: no participa en misiones ni incentivos, no suma puntos ni aparece en el ranking, pero sí puede recibir reportes de conducta.</p>
+      ${(CREADORES_CEDULAS || []).filter(c => !usuariosList.some(u => String(u.cedula) === String(c))).map(c => `<p class="err" style="min-height:0">⚠️ La cédula ${esc(c)} está designada como creadora pero todavía no tiene cuenta. Créala abajo con su nombre y su clave.</p>`).join('')}
     </div>
+
     <div class="card">
       <h3 style="margin-bottom:8px">${editUsrCed ? 'Editar persona (Cédula ' + esc(editUsrCed) + ')' : 'Agregar o actualizar persona'}</h3>
       <label for="uc" style="font-size:.85rem">Cédula</label><input id="uc" placeholder="Cédula">
       <label for="un" style="font-size:.85rem">Nombre completo</label><input id="un" placeholder="Nombre completo">
       <label for="uk" style="font-size:.85rem">Clave</label><input id="uk" placeholder="Clave (vacía = mantener clave actual)">
+      ${editUsrCed ? '' : '<label for="u-creador" class="chk-item" style="margin:6px 0"><input id="u-creador" type="checkbox"><span><b>📝 Perfil de creador de misiones</b> <span class="mute">(solo crea misiones; no participa ni tiene puntos)</span></span></label>'}
       <button type="button" onclick="guardarPersona()">${editUsrCed ? 'Actualizar nombre / clave' : 'Guardar persona'}</button>
       ${editUsrCed ? `<button type="button" class="sec" style="margin-left:6px" onclick="cancelarEditarPersona()">Cancelar</button>` : ''}
     </div>`
     +usuariosList.map(u=>{
       const eqAct = getEquipo(u.nombre, u.cedula);
-      const esCreador = esCreadorDesignado(u.cedula);
+      const esCreador = (u.rol ? u.rol === 'creador' : esCreadorDesignado(u.cedula));
       return `<div class="card row">
         <div>
           <b>${esc(u.nombre)}</b> ${equipoLabel(eqAct)}
@@ -3244,45 +3311,31 @@ function resumenAsignacion(m){
 async function resolverPropuestaMision(propId, aprobar){
   const prop = MISIONES_PROPUESTAS.find(x => String(x.prop_id) === String(propId));
   if(!prop) return;
-
+  try{
+    await rpc('admin_resolver_propuesta', {p_admin: S.clave, p_prop_id: String(propId), p_aprobar: !!aprobar});
+  }catch(e){
+    alert(e.message);
+    await load();
+    return;
+  }
   MISIONES_PROPUESTAS = MISIONES_PROPUESTAS.map(x =>
     String(x.prop_id) === String(propId) ? { ...x, estado: aprobar ? 'aprobada' : 'rechazada' } : x
   );
   guardarPropuestasLocal();
-
   if(aprobar){
-    saveMetaLocalMision(prop.titulo, prop.obligatoria, prop.asignacion_tipo, prop.asignados_cedulas, prop.insignia_nombre, prop.insignia_icono, prop.fecha_inicio, prop.fecha_limite);
-    try{
-      await g('admin_crear_mision', {
-        p_titulo: prop.titulo, p_descripcion: prop.descripcion, p_puntos: prop.puntos,
-        p_fecha_inicio: prop.fecha_inicio, p_fecha_limite: prop.fecha_limite,
-        p_obligatoria: prop.obligatoria, p_asignacion_tipo: prop.asignacion_tipo,
-        p_asignados_cedulas: prop.asignados_cedulas, p_insignia_nombre: prop.insignia_nombre, p_insignia_icono: prop.insignia_icono
-      });
-    }catch(e){
-      await g('admin_crear_mision', {
-        p_titulo: prop.titulo, p_descripcion: prop.descripcion, p_puntos: prop.puntos,
-        p_fecha_inicio: prop.fecha_inicio, p_fecha_limite: prop.fecha_limite
-      });
-    }
     broadcastEvent('mision_publicada', {
       titulo: prop.titulo, puntos: prop.puntos, obligatoria: prop.obligatoria,
       asignacion_tipo: prop.asignacion_tipo, asignados_cedulas: prop.asignados_cedulas,
-      insignia_nombre: prop.insignia_nombre, insignia_icono: prop.insignia_icono,
-      fecha_inicio: prop.fecha_inicio, fecha_limite: prop.fecha_limite
+      insignia_nombre: prop.insignia_nombre, insignia_icono: prop.insignia_icono
     });
     notify('✅ Misión aprobada y publicada', `"${prop.titulo}" ya está activa para los usuarios.`, 'success');
   }else{
     notify('❌ Propuesta rechazada', `Se rechazó la misión propuesta "${prop.titulo}".`, 'warn');
-    drawAdmin();
   }
-
   broadcastEvent('propuesta_mision_resuelta', {
-    prop_id: prop.prop_id,
-    titulo: prop.titulo,
-    creador_ced: prop.creador_ced,
-    aprobada: aprobar
+    prop_id: prop.prop_id, titulo: prop.titulo, creador_ced: prop.creador_ced, aprobada: aprobar
   });
+  await load();
 }
 
 function adminMisionesView(){
@@ -3700,6 +3753,7 @@ function incCards(pts){
   if(!inc.length)return '<p class="mute">Aún no hay premios a conseguir definidos para este mes.</p>';
 
   return inc.map(n=>{
+    const vg = vigenciaInc(n);
     if(n.tipo_meta === 'indicador'){
       const val = getValidacionIncentivoUsuario(n.id, S.ced);
       const est = val ? val.estado : null;
@@ -3708,8 +3762,9 @@ function incCards(pts){
       const rechazada = est === 'rechazada';
       const rb = validado ? 'VALIDADO POR LÍDER 🏆' : pendienteLider ? 'EN VALIDACIÓN LÍDER ⏳' : 'META POR INDICADOR 🎯';
 
-      return `<div class="card inc ${validado?'lg':''}"><span class="rb">${rb}</span>
+      return `<div class="card inc ${validado?'lg':''} ${vg.cls}"><span class="rb">${vg.fase==='pronto'?'🔒 PRÓXIMAMENTE':vg.fase==='fin'&&!validado?'⛔ FINALIZADO':rb}</span>
       <div class="pr"><span class="gift">${validado?'🏆':'🎯'}</span><div><b>${esc(n.premio)}</b><span>${esc(n.nombre)} · Indicador: <b>${esc(n.indicador_nombre)}</b> · Meta: <b>${esc(n.meta_indicador)}</b></span></div></div>
+      ${vg.html}
       <div class="lider-box">
         <div><b>🕒 Cierre / Corte del indicador:</b> ${esc(n.corte_indicador || 'Cierre de mes')}</div>
         <div class="mute" style="margin-top:3px">Este incentivo se valida con tu líder al cierre o corte del indicador.</div>
@@ -3720,6 +3775,7 @@ function incCards(pts){
              </div>`
           : pendienteLider
             ? `<div style="margin-top:8px"><span class="tag pendiente">⏳ Solicitud enviada · Esperando validación del líder en ${esc(n.corte_indicador)}</span></div>`
+            : vg.bloquea ? `<div class="mute" style="margin-top:8px">${vg.msg}</div>`
             : `<div style="margin-top:8px">
                  ${rechazada ? `<div class="err" style="min-height:0;margin-bottom:6px">Observación del líder: ${esc((val && val.nota_lider) || 'Revisa el resultado del corte/cierre.')}</div>` : ''}
                  <label for="val-inc-nota-${n.id}" style="font-size:.85rem">Resultado o evidencia</label>
@@ -3739,7 +3795,8 @@ function incCards(pts){
       +(falta<=PTS_INCREIBLE?`<li>¡Una sola <b>atención increíble aprobada</b> (+${PTS_INCREIBLE} pts) te lleva a la meta!</li>`:`<li><b>${dp} día${pl(dp)} perfecto${pl(dp)}</b>, cumpliendo todos los indicadores (${pd} pts por día).</li><li>O <b>1 atención increíble aprobada</b> (+${PTS_INCREIBLE}) más <b>${dp2} día${pl(dp2)} perfecto${pl(dp2)}</b>.</li>`)
       +(r>0?`<li>A tu ritmo actual (${r.toFixed(1)} pts por día) alcanzarías la meta en unos <b>${fmtDias(Math.ceil(falta/r))} con registro</b>.</li>`:'')+`</ul></div>`;
     }
-    return `<div class="card inc ${ok?'lg':cerca?'cerca':''}"><span class="rb">${rb}</span>
+    return `<div class="card inc ${ok?'lg':cerca?'cerca':''} ${vg.cls}"><span class="rb">${vg.fase==='pronto'?'🔒 PRÓXIMAMENTE':vg.fase==='fin'&&!ok?'⛔ FINALIZADO':rb}</span>
+    ${vg.html}
     <div class="pr"><span class="gift">${ok?'🏆':'🎁'}</span><div><b>${esc(n.premio)}</b><span>${esc(n.nombre)} · meta ${n.meta} pts</span></div></div>
     <div class="nums"><div>${ok?'<span class="big">¡Meta alcanzada!</span>':`<span class="big">${falta}</span> <span class="mute">pts para alcanzarlo</span>`}</div><b>${pct}%</b></div>
     <div class="track ${ok?'ok':''}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
