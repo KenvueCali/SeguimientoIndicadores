@@ -861,7 +861,7 @@ function buildSignature(d, h, mis, vals, props){
   const posts = ((d && d.postulaciones) || []).map(p=>`${p.id}:${p.estado}`).join('|');
   const pend = ((d && d.pendientes) || []).map(p=>`${p.id}`).join(',');
   const upd = h && h.actualizado ? h.actualizado : '';
-  const rk = ((d && d.ranking) || []).map(r=>`${r.nombre}:${r.puntos}`).join('|');
+  const rk = ((d && d.ranking) || []).map(r=>`${r.nombre}:${r.puntos}:${r.avatar_icono||''}`).join('|') + `::avatar:${(d && d.avatar_icono)||''}`;
   const mSig = (mis||[]).map(m=>`${m.id}:${m.fecha_inicio||''}:${m.fecha_limite||''}:${m.estado_usuario||''}:${(m.pendientes_validacion||[]).map(x=>x.cedula).join(',')}:${(m.completados||[]).length}:${m.completada?1:0}`).join('|');
   const vSig = (vals||[]).map(v=>`${v.incentivo_id}:${v.cedula}:${v.estado}`).join('|');
   const pSig = (props||[]).map(x=>`${x.prop_id}:${x.estado}`).join('|');
