@@ -717,7 +717,11 @@ function yaTieneMisionValidada(misionId, cedula=(S && S.ced), nombreUsuario=(D &
       return true;
     }
     if(nomNorm && Array.isArray(mObj.completados)){
-      if(mObj.completados.some(c => norm(c) === nomNorm)){
+      if(mObj.completados.some(c => norm(
+        c && typeof c === 'object'
+          ? (c.nombre || c.usuario || c.nombre_usuario || '')
+          : c
+      ) === nomNorm)){
         return true;
       }
     }
@@ -1549,20 +1553,49 @@ function aplicarCorteMensual(){
   }
 }
 
-function getMisionesUsuarioPorNombre(nombre, cedula=''){
+// Devuelve la fecha en que ESTA persona recibió la validación de la misión.
+// La vigencia/creación de la misión no determina el mes en que se ganan los puntos.
+// listar_misiones debe exponer el detalle de validación por persona (no solo nombres).
+function fechaValidacionMisionUsuario(m, nombre, cedula=''){
   const nNorm = norm(nombre);
   const cedStr = String(cedula || '').trim();
+  const colecciones = [
+    m && m.completados,
+    m && m.validaciones,
+    m && m.validaciones_usuarios,
+    m && m.completados_detalle,
+    m && m.usuarios_completados
+  ].filter(Array.isArray);
+  for(const lista of colecciones){
+    for(const item of lista){
+      if(!item || typeof item !== 'object') continue;
+      const itemCed = String(item.cedula || item.usuario_cedula || item.p_ced || '').trim();
+      const itemNom = norm(item.nombre || item.usuario || item.nombre_usuario || '');
+      const coincide = (cedStr && itemCed && itemCed === cedStr) || (!itemCed && nNorm && itemNom === nNorm);
+      if(!coincide) continue;
+      const fecha = item.validada_en || item.fecha_validacion || item.fecha_validada
+        || item.aprobada_en || item.fecha_aprobacion || item.resuelta_en;
+      if(fecha && esMesActual(fecha)) return fecha;
+    }
+  }
+  // En la vista individual, la RPC puede devolver estos campos directamente en la misión.
+  const estadoIndividual = m && (m.estado_usuario === 'aprobada' || m.estado_usuario === 'validada' || m.validada === true);
+  const fechaIndividual = m && (m.validada_en || m.fecha_validacion || m.fecha_validada || m.aprobada_en || m.fecha_aprobacion);
+  if(estadoIndividual && fechaIndividual && esMesActual(fechaIndividual)) return fechaIndividual;
+  return null;
+}
+
+function getMisionesUsuarioPorNombre(nombre, cedula=''){
   const ganadas = [];
-  (MISIONES || []).filter(misionEsDelMes).forEach(m => {
-    const compList = Array.isArray(m.completados) ? m.completados : [];
-    const enCompletados = compList.some(c => norm(c) === nNorm);
-    const locAprobada = cedStr && MISIONES_LOCAL[cedStr] && MISIONES_LOCAL[cedStr][String(m.id)] === 'aprobada';
-    if(enCompletados || locAprobada){
+  (MISIONES || []).forEach(m => {
+    const fechaValidacion = fechaValidacionMisionUsuario(m, nombre, cedula);
+    if(fechaValidacion){
       ganadas.push({
         id: m.id,
         titulo: m.titulo,
         puntos: Number(m.puntos) || 0,
-        icono: m.insignia_icono || '🏅'
+        icono: m.insignia_icono || '🏅',
+        validada_en: fechaValidacion
       });
     }
   });
@@ -1671,13 +1704,16 @@ function getDesglosePuntosUsuario(ptsRankingTotal=0){
   });
   const ptsIndicadores = detalleIndicadores.reduce((acc, x) => acc + x.puntos, 0);
 
-  const misionesAprobadas = getInsigniasGanadasUsuario().filter(misionEsDelMes);
-  const detalleMisiones = misionesAprobadas.map(m => ({
-    titulo: m.titulo,
-    icono: m.insignia_icono || '🏅',
-    insignia: m.insignia_nombre || '',
-    puntos: Number(m.puntos) || 0
-  }));
+  const misionesAprobadas = getMisionesUsuarioPorNombre(D && D.nombre, S && S.ced).lista;
+  const detalleMisiones = misionesAprobadas.map(m => {
+    const original = (MISIONES || []).find(x => String(x.id) === String(m.id)) || {};
+    return {
+      titulo: m.titulo,
+      icono: m.icono || original.insignia_icono || '🏅',
+      insignia: original.insignia_nombre || '',
+      puntos: Number(m.puntos) || 0
+    };
+  });
   const ptsMisiones = detalleMisiones.reduce((acc, x) => acc + x.puntos, 0);
 
   const atencionesAprobadas = ((D && Array.isArray(D.postulaciones)) ? D.postulaciones : []).filter(p => p.estado === 'aprobada' && postulacionEsDelMes(p));
