@@ -323,6 +323,28 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  
 
 
+
+.avatar-img{display:block;object-fit:cover;border-radius:50%;flex:none}
+.avatar-settings{padding:14px 16px}
+.avatar-current{display:flex;align-items:center;gap:14px}
+.avatar-current>img{border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.avatar-current-copy{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.avatar-current-copy button{margin-top:5px}
+.avatar-picker{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.avatar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.avatar-option{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 6px;background:var(--bg);color:var(--ink);border:2px solid transparent;border-radius:12px;min-width:0}
+.avatar-option img{width:68px;height:68px}
+.avatar-option span{font-size:.8rem;line-height:1.2;text-align:center}
+.avatar-option small{font-size:.7rem;color:var(--mute)}
+.avatar-option.selected{border-color:var(--purple);background:rgba(124,77,255,.10)}
+.avatar-preview{display:flex;align-items:center;gap:16px;margin-top:14px;padding:14px;background:var(--bg);border-radius:12px}
+.avatar-preview img{width:132px;height:132px}
+.avatar-preview p{margin:5px 0 10px}
+.avatar-option:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.rl .av{display:block}
+.rl .av img{width:40px;height:40px}
+@media(max-width:520px){.avatar-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.avatar-option img{width:58px;height:58px}.avatar-preview{align-items:flex-start}.avatar-preview img{width:104px;height:104px}}
+
 </style>
 </head>
 <body>
@@ -865,7 +887,7 @@ function buildSignature(d, h, mis, vals, props){
   const posts = ((d && d.postulaciones) || []).map(p=>`${p.id}:${p.estado}`).join('|');
   const pend = ((d && d.pendientes) || []).map(p=>`${p.id}`).join(',');
   const upd = h && h.actualizado ? h.actualizado : '';
-  const rk = ((d && d.ranking) || []).map(r=>`${r.nombre}:${r.puntos}:${r.avatar_icono||''}:${JSON.stringify(r.avatar_config||{})}`).join('|') + `::avatar:${(d && d.avatar_icono)||''}:${JSON.stringify((d&&d.avatar_config)||{})}`;
+  const rk = ((d && d.ranking) || []).map(r=>`${r.nombre}:${r.puntos}:${r.avatar_id||''}`).join('|') + `::avatar:${(d && d.avatar_id)||''}`;
   const mSig = (mis||[]).map(m=>`${m.id}:${m.fecha_inicio||''}:${m.fecha_limite||''}:${m.estado_usuario||''}:${(m.pendientes_validacion||[]).map(x=>x.cedula).join(',')}:${(m.completados||[]).length}:${m.completada?1:0}`).join('|');
   const vSig = (vals||[]).map(v=>`${v.incentivo_id}:${v.cedula}:${v.estado}`).join('|');
   const pSig = (props||[]).map(x=>`${x.prop_id}:${x.estado}`).join('|');
@@ -1016,9 +1038,10 @@ async function syncState({ silent=false, allowNotif=true } = {}){
     props: JSON.parse(JSON.stringify(MISIONES_PROPUESTAS))
   } : null;
 
-  const nextD = S.a
+  let nextD = S.a
     ? await rpc('admin_panel', {p_admin: S.clave})
     : await rpc('mi_panel', {p_ced: S.ced, p_clave: S.clave});
+  nextD = await enriquecerAvatares(nextD);
 
   let nextH = null;
   if(!S.a){
@@ -1394,10 +1417,12 @@ async function load(){
   try{
     if(S.a){
       D = await rpc('admin_panel',{p_admin:S.clave});
+      D = await enriquecerAvatares(D);
       try{F=await rpc('admin_fechas',{p_admin:S.clave})}catch(e){F=null}
       try{G=await rpc('admin_detalle',{p_admin:S.clave})}catch(e){G=null}
     }else{
       D = await rpc('mi_panel',{p_ced:S.ced,p_clave:S.clave});
+      D = await enriquecerAvatares(D);
       S.creador = (D && D.rol === 'creador') ? 1 : 0;
       if(S.quiereCreador && !S.creador){
         throw new Error('Esta cuenta no tiene perfil de creador de misiones. Pídele al administrador que te lo asigne.');
@@ -1654,7 +1679,7 @@ function getRankingConsolidado(rawRanking){
 function rankList(rk, showTeamBadge=false){
   const list = rk || [];
   const mx=list[0]?list[0].puntos:0,med=['🥇','🥈','🥉'];
-  return `<div class="card" style="padding:8px">${list.map((x,j)=>`<div class="rl ${x.yo?'yo':''}"><span class="pos">${med[j]||j+1}</span><span class="av" style="width:40px;height:44px;background:transparent;overflow:hidden">${x.avatar_config?avatarSvg(x.avatar_config,40):esc(x.avatar_icono || ini(x.nombre))}</span><span><div class="nm2">${esc(String(x.nombre||'').split(' ').slice(0,2).join(' '))}${x.yo?' (tú)':''} ${showTeamBadge?equipoLabel(getEquipo(x.nombre, x.cedula)):''}</div><div class="bar"><i style="width:${mx?Math.round(x.puntos/mx*100):0}%"></i></div></span><span class="pt">${x.puntos} pts</span></div>`).join('')}</div>`;
+  return `<div class="card" style="padding:8px">${list.map((x,j)=>`<div class="rl ${x.yo?'yo':''}"><span class="pos">${med[j]||j+1}</span><span class="av" style="width:40px;height:40px;background:transparent;overflow:hidden">${avatarImg(x.avatar_id,40)}</span><span><div class="nm2">${esc(String(x.nombre||'').split(' ').slice(0,2).join(' '))}${x.yo?' (tú)':''} ${showTeamBadge?equipoLabel(getEquipo(x.nombre, x.cedula)):''}</div><div class="bar"><i style="width:${mx?Math.round(x.puntos/mx*100):0}%"></i></div></span><span class="pt">${x.puntos} pts</span></div>`).join('')}</div>`;
 }
 function updTxt(){
   if(!H)return '';
@@ -2341,6 +2366,16 @@ function lanzarConfeti(){
     setTimeout(() => box.remove(), 4500);
   }catch(e){}
 }
+
+document.addEventListener('click',e=>{
+ const open=e.target.closest('[data-avatar-open]');
+ if(open){avatarPickerAbierto=!avatarPickerAbierto;avatarSeleccionado=avatarIdValido(D&&D.avatar_id);drawUser();return;}
+ const choice=e.target.closest('[data-avatar-choice]');
+ if(choice){avatarSeleccionado=avatarIdValido(choice.getAttribute('data-avatar-choice'));drawUser();return;}
+ const save=e.target.closest('[data-avatar-save]');
+ if(save){guardarAvatarSeleccionado();return;}
+});
+
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.info-btn');
   document.querySelectorAll('.info-wrap.open').forEach(w => { if(!b || w !== b.parentElement) w.classList.remove('open'); });
@@ -2358,39 +2393,49 @@ function prioridadMision(m){
 }
 
 
-const AVATAR_DEFAULT={skin:'#FFD1B8',hairColor:'#B06A3B',hairBack:'short',hairFront:'fringe',eyes:'dot',eyeColor:'#1A1A1A',eyebrows:'soft',nose:'drop',mouth:'open-smile',facialHair:'moustache-goatee',hat:'green-feather',top:'#22B45A',topStyle:'tunic',bottom:'#0E7A3D',bottomStyle:'pants',boots:'#7A4A22',accessories:'none',background:'#A86BC0'};
-function avatarConfigValido(c){
- const old=c||{},v={...AVATAR_DEFAULT,...old};
- if(old.piel&&!old.skin)v.skin=old.piel;
- if(old.cabello&&!old.hairColor)v.hairColor=old.cabello;
- if(old.ropa&&!old.top)v.top=old.ropa;
- if(old.peinado&&!old.hairBack)v.hairBack=({corto:'short',largo:'long',rizado:'wavy',afro:'afro',coleta:'ponytail',moño:'bun'}[old.peinado]||'short');
- if(old.barba&&!old.facialHair)v.facialHair=({ninguna:'none',bigote:'moustache',candado:'goatee',completa:'full-beard'}[old.barba]||'none');
- if(['moustache','moustache-goatee'].includes(v.facialHair)&&v.mouth==='open-smile')v.mouth='closed-smile';
- return v;
+const AVATAR_CATALOG=[
+ ['avatar_01','Afro con gafas'],['avatar_02','Mago barbudo'],['avatar_03','Pirata del gorro rosa'],
+ ['avatar_04','Monstruo verde'],['avatar_05','Gato morado'],['avatar_06','Gorra amarilla'],
+ ['avatar_07','Piloto'],['avatar_08','Robot'],['avatar_09','Caballero'],
+ ['avatar_10','Chica de fuego'],['avatar_11','Rubia estrella'],['avatar_12','Duende turquesa'],
+ ['avatar_13','Vampiro'],['avatar_14','Niña oso'],['avatar_15','Elfa morada']
+];
+let avatarSeleccionado=null, avatarPickerAbierto=false;
+function avatarIdValido(id){return /^avatar_(0[1-9]|1[0-5])$/.test(String(id||''))?String(id):'avatar_01'}
+function avatarImg(id,size=40,extra=''){
+ const safe=avatarIdValido(id);
+ return '<img class="avatar-img '+extra+'" src="avatars/'+safe+'.svg" width="'+size+'" height="'+size+'" alt="Avatar '+safe.slice(-2)+'" loading="lazy">';
 }
-function avatarSvg(config,size=44){
-const c=avatarConfigValido(config),skin=c.skin,shadow=({'#FFE0D0':'#E8BFAE','#FFD1B8':'#F2A894','#F2B98A':'#D99D73','#D99A6B':'#B77A53','#A86A44':'#895337','#6E4426':'#58351F'})[skin]||'#D99D73',h=c.hairColor;
- const p={};
- p.background='<g id="av-layer-background"><circle cx="100" cy="130" r="94" fill="'+c.background+'"/></g>';
- p.hairBack='<g id="av-layer-hairBack" fill="'+h+'">'+(c.hairBack==='long'?'<path d="M45 68Q28 35 52 28Q100 5 148 31Q171 48 151 102L145 155H127L130 75Q100 50 70 76L72 155H54Z"/>':c.hairBack==='wavy'?'<path d="M43 70Q25 35 51 29Q100 4 149 31Q172 52 151 102L143 150H129L129 75Q100 50 70 75L70 151H55Z"/>':c.hairBack==='afro'?'<path d="M36 76Q21 25 57 25Q67 5 91 20Q111 1 130 20Q165 17 164 76L148 100H51Z"/>':c.hairBack==='ponytail'?'<path d="M139 53Q174 48 165 91Q161 119 145 132L134 119Q153 91 139 78Z"/>':c.hairBack==='bun'?'<circle cx="100" cy="28" r="22"/>':'')+'</g>';
- p.ears='<g id="av-layer-ears" fill="'+skin+'"><ellipse cx="48" cy="91" rx="15" ry="20"/><ellipse cx="152" cy="91" rx="15" ry="20"/></g>';
- p.neck='<g id="av-layer-neck"><path d="M82 137H118V166Q100 179 82 166Z" fill="'+skin+'"/><path d="M82 151H118V166Q100 175 82 166Z" fill="'+shadow+'"/></g>';
- p.head='<g id="av-layer-head"><path d="M51 62Q51 39 75 34H125Q149 39 149 62V111Q149 143 119 151H81Q51 143 51 111Z" fill="'+skin+'"/><path d="M51 105V111Q51 143 81 151H119Q149 143 149 111V105Q141 126 100 128Q59 126 51 105Z" fill="'+shadow+'"/></g>';
- p.body='<g id="av-layer-body"><path d="M58 164Q70 151 84 151H116Q130 151 142 164L157 218H43Z" fill="'+c.top+'"/><path d="M84 153L100 174L116 153L109 190H91Z" fill="'+(c.topStyle==='jacket'?'#FFFFFF':shadow)+'"/><path d="M58 164L43 218H57L73 174Z" fill="#0E7A3D"/><path d="M142 164L157 218H143L127 174Z" fill="#0E7A3D"/>'+(c.topStyle==='hoodie'?'<path d="M91 177Q100 188 109 177" fill="none" stroke="#0E7A3D" stroke-width="5"/>':'')+(c.topStyle==='tunic'||c.topStyle==='shirt-collar'?'<path d="M84 153L100 169L116 153" fill="none" stroke="#FFC93C" stroke-width="5"/>':'')+'<circle cx="100" cy="188" r="4" fill="#FFC93C"/><circle cx="100" cy="202" r="4" fill="#FFC93C"/></g>';
- p.arms='<g id="av-layer-arms"><path d="M58 166Q44 173 38 202L31 220Q30 230 40 231Q49 231 52 220L70 181Z" fill="'+c.top+'"/><path d="M142 166Q156 173 162 202L169 220Q170 230 160 231Q151 231 148 220L130 181Z" fill="'+c.top+'"/><ellipse cx="38" cy="229" rx="11" ry="9" fill="'+skin+'"/><ellipse cx="162" cy="229" rx="11" ry="9" fill="'+skin+'"/></g>';
- p.bottom='<g id="av-layer-bottom" fill="'+c.bottom+'">'+(c.bottomStyle==='skirt'?'<path d="M57 211H143L153 245H47Z"/>':'<path d="M57 211H143L137 246H108L100 224L92 246H63Z"/>')+'</g>';
- p.boots='<g id="av-layer-boots" fill="'+c.boots+'"><path d="M62 238H91L91 250H49Q48 241 62 238Z"/><path d="M109 238H138Q152 241 151 250H109Z"/></g>';
- p.faceShadow='<g id="av-layer-faceShadow"><path d="M91 99Q100 108 109 99L106 115Q100 120 94 115Z" fill="'+shadow+'"/></g>';
- p.eyes='<g id="av-layer-eyes" fill="'+c.eyeColor+'">'+(c.eyes==='closed'?'<path d="M69 88Q77 96 85 88M115 88Q123 96 131 88" fill="none" stroke="'+c.eyeColor+'" stroke-width="5" stroke-linecap="round"/>':c.eyes==='happy'?'<path d="M69 88Q77 78 85 88M115 88Q123 78 131 88" fill="none" stroke="'+c.eyeColor+'" stroke-width="5" stroke-linecap="round"/>':c.eyes==='oval'?'<ellipse cx="77" cy="88" rx="5" ry="8"/><ellipse cx="123" cy="88" rx="5" ry="8"/>':c.eyes==='sparkle'?'<ellipse cx="77" cy="88" rx="6" ry="8"/><ellipse cx="123" cy="88" rx="6" ry="8"/><circle cx="79" cy="85" r="2.5" fill="#FFFFFF"/><circle cx="125" cy="85" r="2.5" fill="#FFFFFF"/>':'<circle cx="77" cy="88" r="4.5"/><circle cx="123" cy="88" r="4.5"/>')+'</g>';
- p.eyebrows='<g id="av-layer-eyebrows" fill="none" stroke="#7A4A22" stroke-linecap="round" stroke-width="'+(c.eyebrows==='thick'?5:2.5)+'">'+(c.eyebrows==='none'?'':c.eyebrows==='arched'?'<path d="M67 76Q77 69 87 76M113 76Q123 69 133 76"/>':c.eyebrows==='thin'?'<path d="M69 77L85 76M115 76L131 77"/>':'<path d="M69 76L85 76M115 76L131 76"/>')+'</g>';
- p.nose='<g id="av-layer-nose" fill="#F08A7A">'+(c.nose==='none'?'':c.nose==='small'?'<path d="M100 91L94 105Q100 110 106 105Z"/>':c.nose==='round'?'<ellipse cx="100" cy="103" rx="9" ry="8"/>':'<path d="M100 91Q94 105 90 111Q100 121 110 111Q106 105 100 91Z"/>')+'</g>';
- p.mouth='<g id="av-layer-mouth">'+(c.mouth==='hidden'?'':c.mouth==='neutral'?'<path d="M88 124H112" stroke="#A8322A" stroke-width="4" stroke-linecap="round"/>':c.mouth==='closed-smile'?'<path d="M86 121Q100 133 114 121" fill="none" stroke="#A8322A" stroke-width="4" stroke-linecap="round"/>':c.mouth==='surprised'?'<ellipse cx="100" cy="126" rx="8" ry="11" fill="#A8322A"/>':'<path d="M84 119Q100 145 116 119Q111 141 100 140Q89 141 84 119Z" fill="#A8322A"/><path d="M88 122Q100 130 112 122L109 129H91Z" fill="#FFFFFF"/><path d="M94 135Q100 130 106 135L103 140H97Z" fill="#F08A7A"/>')+'</g>';
- p.facialHair='<g id="av-layer-facialHair" fill="#7A4A22">'+(c.facialHair==='moustache'||c.facialHair==='moustache-goatee'?'<path d="M72 119Q83 109 98 119Q100 121 102 119Q117 109 128 119Q121 136 105 129L100 126L95 129Q79 136 72 119Z"/>':'')+(c.facialHair==='thin-moustache'?'<path d="M78 121Q89 114 99 121Q101 121 102 121Q112 114 122 121Q113 130 101 125Q89 130 78 121Z"/>':'')+(c.facialHair==='goatee'||c.facialHair==='moustache-goatee'?'<path d="M91 137Q100 132 109 137L106 148Q100 153 94 148Z"/>':'')+(c.facialHair==='full-beard'?'<path d="M57 108Q60 147 100 158Q140 147 143 108L132 137Q119 153 100 153Q81 153 68 137Z"/>':'')+'</g>';
- p.hairFront='<g id="av-layer-hairFront" fill="'+h+'">'+(c.hairFront==='none'?'':c.hairFront==='side'?'<path d="M51 75Q48 35 88 32Q124 25 148 57Q128 48 112 57Q94 66 77 58Q65 61 51 75Z"/>':c.hairFront==='curly'?'<path d="M51 70Q42 42 61 39Q68 25 82 38Q95 24 107 38Q125 25 135 43Q151 43 149 71Q130 58 116 63Q98 55 84 64Q65 56 51 70Z"/>':'<path d="M51 72Q48 34 100 32Q152 34 149 72L135 63L123 77L111 63L99 78L86 63L73 77L63 64Z"/>')+'</g>';
- p.hat='<g id="av-layer-hat" fill="#1FA84F">'+(c.hat==='none'?'':c.hat==='cap'?'<path d="M55 58Q58 29 100 29Q142 29 145 58Z"/><path d="M48 58Q100 52 159 62Q123 76 48 58Z" fill="#0E7A3D"/>':c.hat==='headband'?'<path d="M52 61Q58 35 100 35Q142 35 148 61L138 64Q100 48 62 64Z"/>':c.hat==='crown'?'<path d="M57 59L64 31L84 47L100 24L116 47L136 31L143 59Z" fill="#FFC93C"/>':c.hat==='helmet'?'<path d="M48 64Q48 22 100 22Q152 22 152 64Z"/><rect x="43" y="60" width="114" height="9" rx="4" fill="#0E7A3D"/>':'<path d="M43 61Q48 18 100 18Q152 18 157 61Z"/><path d="M30 62Q100 53 170 62Q158 77 42 72Z" fill="#0E7A3D"/>')+(c.hat==='green-feather'?'<path d="M116 23Q139 -5 149 17Q145 38 119 48Z" fill="#FF6B35"/><circle cx="103" cy="34" r="5" fill="#FFC93C"/>':'')+'</g>';
- p.accessories='<g id="av-layer-accessories">'+(c.accessories==='round-glasses'?'<g fill="none" stroke="#7A4A22" stroke-width="4"><circle cx="78" cy="89" r="15"/><circle cx="122" cy="89" r="15"/><path d="M93 87Q100 82 107 87"/></g>':c.accessories==='sunglasses'?'<g fill="#263746"><rect x="61" y="77" width="34" height="23" rx="9"/><rect x="105" y="77" width="34" height="23" rx="9"/><path d="M95 84H105" stroke="#263746" stroke-width="5"/></g>':c.accessories==='stud-earrings'?'<g fill="#FFC93C"><circle cx="48" cy="107" r="4"/><circle cx="152" cy="107" r="4"/></g>':c.accessories==='earring'?'<path d="M48 106Q39 121 48 127Q57 121 48 106Z" fill="#FFC93C"/>':c.accessories==='necklace'?'<path d="M77 157Q100 183 123 157" fill="none" stroke="#FFC93C" stroke-width="5"/><circle cx="100" cy="177" r="5" fill="#FFC93C"/>':c.accessories==='bow'?'<path d="M100 166L82 153L82 179Z M100 166L118 153L118 179Z" fill="#FF6B35"/>':'')+'</g>';
- return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 260" width="'+size+'" height="'+Math.round(size*1.3)+'" role="img" aria-label="Avatar personalizado">'+Object.values(p).join('')+'</svg>';
+async function enriquecerAvatares(data){
+ if(!data||!S)return data;
+ try{
+  const rows=S.a
+   ? await rpc('admin_avatar_catalogo',{p_admin:S.clave})
+   : await rpc('mi_avatar_catalogo',{p_ced:S.ced,p_clave:S.clave});
+  const map=new Map((Array.isArray(rows)?rows:[]).map(x=>[String(x.cedula),avatarIdValido(x.avatar_id)]));
+  if(data.usuarios)data.usuarios=data.usuarios.map(u=>({...u,avatar_id:map.get(String(u.cedula))||'avatar_01'}));
+  if(data.ranking)data.ranking=data.ranking.map(u=>({...u,avatar_id:map.get(String(u.cedula))||'avatar_01'}));
+  if(data.incentivos_historicos)data.incentivos_historicos=data.incentivos_historicos.map(i=>({...i,ganadores:(i.ganadores||[]).map(w=>({...w,avatar_id:map.get(String(w.cedula))||'avatar_01'}))}));
+  if(!S.a)data.avatar_id=map.get(String(S.ced))||'avatar_01';
+ }catch(e){console.warn('No se pudo cargar el catálogo de avatares',e)}
+ return data;
+}
+function avatarSelectorHtml(){
+ const current=avatarIdValido(D&&D.avatar_id);
+ const selected=avatarIdValido(avatarSeleccionado||current);
+ const title=(AVATAR_CATALOG.find(x=>x[0]===selected)||AVATAR_CATALOG[0])[1];
+ return '<section class="card avatar-settings"><div class="avatar-current">'+avatarImg(current,88)+'<div class="avatar-current-copy"><b>Tu avatar</b><span class="mute">'+(AVATAR_CATALOG.find(x=>x[0]===current)||AVATAR_CATALOG[0])[1]+'</span><button type="button" class="sec" data-avatar-open="1">'+(avatarPickerAbierto?'Cerrar selección':'Cambiar avatar')+'</button></div></div>'
+ +(avatarPickerAbierto?'<div class="avatar-picker"><p class="mute">Elige uno de los 15 personajes prediseñados. Cada personaje conserva todos sus rasgos originales.</p><div class="avatar-grid">'+AVATAR_CATALOG.map(([id,name])=>'<button type="button" class="avatar-option '+(selected===id?'selected':'')+'" data-avatar-choice="'+id+'" aria-pressed="'+(selected===id)+'">'+avatarImg(id,68)+'<span>'+name+'</span><small>'+id.replace('avatar_','#')+'</small></button>').join('')+'</div><div class="avatar-preview"><div>'+avatarImg(selected,132)+'</div><div><b>Vista previa: '+title+'</b><p class="mute">Así se verá tu personaje en el perfil, comentarios y ranking.</p><button type="button" class="gold" data-avatar-save="1" '+(selected===current?'disabled':'')+'>Guardar avatar</button></div></div></div>':'')+'</section>';
+}
+async function guardarAvatarSeleccionado(){
+ const id=avatarIdValido(avatarSeleccionado||D&&D.avatar_id);
+ if(!S||S.a||S.creador)return;
+ try{
+  await rpc('guardar_avatar_usuario',{p_ced:S.ced,p_clave:S.clave,p_avatar_id:id});
+  D.avatar_id=id;avatarPickerAbierto=false;avatarSeleccionado=id;
+  notify('Avatar actualizado','Tu personaje se actualizó en el perfil y el ranking.','success');
+  await syncState({silent:false,allowNotif:false});
+ }catch(e){alert('No se pudo guardar el avatar: '+e.message)}
 }
 function historialIncentivosHtml(){
   const hist=(D&&Array.isArray(D.incentivos_historicos))?D.incentivos_historicos:[];
@@ -2398,7 +2443,7 @@ function historialIncentivosHtml(){
   return hist.map(i=>{
     const winners=Array.isArray(i.ganadores)?i.ganadores:[];
     const mes=i.mes?new Date(i.mes+'-01T12:00:00').toLocaleDateString('es',{month:'long',year:'numeric'}):'Periodo anterior';
-    return `<div class="card"><div class="row"><div><b>🏅 ${esc(i.premio||i.nombre)}</b><div class="mute">${esc(i.nombre)} · ${esc(mes)}</div></div><span class="tag aprobada">${winners.length} ganador${winners.length===1?'':'es'}</span></div><div class="ind-meta" style="margin-top:10px">${winners.map(w=>`<span class="pill-ind" style="display:inline-flex;align-items:center;gap:5px">${w.avatar_config?avatarSvg(w.avatar_config,28):esc(w.avatar_icono||'🏅')} <b>${esc(w.nombre)}</b></span>`).join('')}</div></div>`;
+    return `<div class="card"><div class="row"><div><b>🏅 ${esc(i.premio||i.nombre)}</b><div class="mute">${esc(i.nombre)} · ${esc(mes)}</div></div><span class="tag aprobada">${winners.length} ganador${winners.length===1?'':'es'}</span></div><div class="ind-meta" style="margin-top:10px">${winners.map(w=>`<span class="pill-ind" style="display:inline-flex;align-items:center;gap:5px">${avatarImg(w.avatar_id,28)} <b>${esc(w.nombre)}</b></span>`).join('')}</div></div>`;
   }).join('');
 }
 function drawUser(){
@@ -2526,6 +2571,7 @@ function drawUser(){
     </div>
   </div>
   ${updTxt()}
+  ${!S.a&&!S.creador?avatarSelectorHtml():''}
   <div class="hero fr">
     <div>
       <span>Tu puesto (${vistaRk==='global'?'Global Operación':esc(nomEquipo)})</span><br>
