@@ -1573,15 +1573,13 @@ function fechaValidacionMisionUsuario(m, nombre, cedula=''){
       const itemNom = norm(item.nombre || item.usuario || item.nombre_usuario || '');
       const coincide = (cedStr && itemCed && itemCed === cedStr) || (!itemCed && nNorm && itemNom === nNorm);
       if(!coincide) continue;
-      const fecha = item.validada_en || item.fecha_validacion || item.fecha_validada
-        || item.aprobada_en || item.fecha_aprobacion || item.resuelta_en;
-      if(fecha && esMesActual(fecha)) return fecha;
+      // La pertenencia al mes la decide Supabase usando la zona horaria del negocio.
+      if(item.validada_mes_actual === true) return item.validada_en || true;
     }
   }
   // En la vista individual, la RPC puede devolver estos campos directamente en la misión.
   const estadoIndividual = m && (m.estado_usuario === 'aprobada' || m.estado_usuario === 'validada' || m.validada === true);
-  const fechaIndividual = m && (m.validada_en || m.fecha_validacion || m.fecha_validada || m.aprobada_en || m.fecha_aprobacion);
-  if(estadoIndividual && fechaIndividual && esMesActual(fechaIndividual)) return fechaIndividual;
+  if(estadoIndividual && m.validada_mes_actual === true) return m.validada_en || true;
   return null;
 }
 
