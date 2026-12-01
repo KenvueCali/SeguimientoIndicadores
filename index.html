@@ -1043,6 +1043,7 @@ async function syncState({ silent=false, allowNotif=true } = {}){
         F = await rpc('admin_fechas', {p_admin: S.clave});
         G = await rpc('admin_detalle', {p_admin: S.clave});
       }catch(e){}
+      aplicarCorteMensual();
     }
     draw();
   }else if(!prevState){
@@ -1477,17 +1478,72 @@ function postulacionEsDelMes(p){
   return esMesActual(f);
 }
 
-// Deja en D y H solo lo del mes en curso (el servidor puede devolver acumulados de meses anteriores).
+// Convierte una etiqueta de mes del servidor ("noviembre 2026", "2026-11") en "YYYY-MM".
+function mesDeEtiqueta(t){
+  if(!t) return null;
+  const s = String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const m = s.match(/(\d{4})-(\d{2})/);
+  if(m) return m[1] + '-' + m[2];
+  const es = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const en = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+  let i = es.findIndex(n => s.includes(n));
+  if(i < 0) i = en.findIndex(n => s.includes(n));
+  if(i < 0 && s.includes('setiembre')) i = 8;
+  if(i < 0) return null;
+  const y = (s.match(/\b(20\d{2})\b/) || [])[1] || String(new Date().getFullYear());
+  return y + '-' + String(i + 1).padStart(2, '0');
+}
+
+// ¿Los datos que entrega el servidor son de un mes anterior? (p. ej. el 1 de mes aún no se han cargado resultados nuevos)
+function datosServidorObsoletos(){
+  if(G && G._obsoleto) return true;
+  const fechas = [];
+  if(G && Array.isArray(G.fechas)) G.fechas.forEach(f => f && fechas.push(f));
+  if(H){
+    if(H.hasta) fechas.push(H.hasta);
+    (H.dias || []).forEach(x => x && x.fecha && fechas.push(x.fecha));
+  }
+  if(fechas.length) return !fechas.some(esMesActual);
+  const k = mesDeEtiqueta((G && G.mes) || (D && D.mes));
+  return k ? k !== mesActualClave() : false;
+}
+
+// Deja en D, H y G solo lo del mes en curso (el servidor puede devolver acumulados de meses anteriores).
 function aplicarCorteMensual(){
   if(!S) return;
+  const obsoleto = datosServidorObsoletos();
+
   if(H && Array.isArray(H.dias)){
     H = { ...H, dias: H.dias.filter(x => esMesActual(x.fecha)) };
-    if(D && Array.isArray(D.indicadores)){
-      const ok = {};
-      H.dias.forEach(x => (x.indicadores || []).forEach(i => { if(i.cumplido) ok[i.nombre] = (ok[i.nombre] || 0) + 1; }));
-      D = { ...D, indicadores: D.indicadores.map(i => ({ ...i, dias: ok[i.nombre] || 0 })) };
+  }
+  if(D && Array.isArray(D.indicadores) && (obsoleto || (H && Array.isArray(H.dias)))){
+    const ok = {};
+    if(!obsoleto && H) (H.dias || []).forEach(x => (x.indicadores || []).forEach(i => { if(i.cumplido) ok[i.nombre] = (ok[i.nombre] || 0) + 1; }));
+    D = { ...D, indicadores: D.indicadores.map(i => ({ ...i, dias: ok[i.nombre] || 0 })) };
+  }
+
+  if(obsoleto){
+    // Todo lo acumulado que viene del servidor pertenece a un mes ya cerrado: se muestra en cero.
+    if(D && Array.isArray(D.ranking)){
+      D = { ...D, ranking: D.ranking.map(r => ({ ...r, puntos: 0, pts_misiones: 0, pts_post: 0 })) };
+    }
+    if(G && Array.isArray(G.personas) && !G._obsoleto){
+      G = {
+        ...G,
+        _obsoleto: true,
+        fechas: [],
+        personas: G.personas.map(per => ({
+          ...per,
+          puntos: 0, pts_misiones: 0, pts_post: 0, misiones_ok: 0, aprobadas: 0, pendientes: per.pendientes || 0,
+          dias: [],
+          por_indicador: Array.isArray(per.por_indicador)
+            ? per.por_indicador.map(x => ({ ...x, dias_ok: 0, dias_total: 0 }))
+            : per.por_indicador
+        }))
+      };
     }
   }
+
   if(!S.a && D && Array.isArray(D.postulaciones)){
     D = { ...D, postulaciones: D.postulaciones.filter(postulacionEsDelMes) };
   }
