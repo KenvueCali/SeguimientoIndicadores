@@ -1811,6 +1811,7 @@ function dashboardUsuarioView(pts){
       <div class="k-val" style="color:#269b59">${dg.ptsJuegos} <small style="font-size:1rem">pts</small></div>
       <div class="k-sub">${dg.totalReal ? pctGames : 0}% del total · Nuevos récords de partida</div>
     </div>
+    <div class="kpi-card"><div class="k-lbl">🎮 Sala de juegos</div><div class="k-val" style="color:#269b59">${totGamesEquipo} <small style="font-size:1rem">pts</small></div><div class="k-sub">${totPtsEquipo?Math.round(totGamesEquipo/totPtsEquipo*100):0}% del total en recompensas del juego</div></div>
     <div class="kpi-card k-tot">
       <div class="k-lbl">🏆 Total Acumulado</div>
       <div class="k-val">${dg.totalReal} <small style="font-size:1rem">pts</small></div>
@@ -4054,12 +4055,14 @@ function posView(){
       const pMis = per.pts_misiones != null ? (Number(per.pts_misiones) || 0) : misInfo.puntos;
       const pInc = Number(per.pts_post) || 0;
       const totalIntegrado = calcularPuntajeTotalIntegrado({ ...per, pts_misiones: pMis, pts_post: pInc });
+      const pGames = Math.max(0,totalIntegrado-pInd-pMis-pInc);
       return {
         ...per,
         _pInd: pInd,
         _pMis: pMis,
         _cantMis: per.misiones_ok != null ? (Number(per.misiones_ok) || 0) : misInfo.cantidad,
         _pInc: pInc,
+        _pGames: pGames,
         puntos: totalIntegrado
       };
     })
@@ -4072,11 +4075,12 @@ function posView(){
   if(!selP||!P.find(p=>p.cedula===selP))selP=P[0].cedula;
   const perfect=ind.reduce((a,x)=>a+x.puntos,0);
 
-  let totIndEquipo=0, totMisEquipo=0, totIncEquipo=0, totPtsEquipo=0;
+  let totIndEquipo=0, totMisEquipo=0, totIncEquipo=0, totGamesEquipo=0, totPtsEquipo=0;
   P.forEach(per => {
     totIndEquipo += per._pInd;
     totMisEquipo += per._pMis;
     totIncEquipo += per._pInc;
+    totGamesEquipo += per._pGames;
     totPtsEquipo += per.puntos;
   });
 
