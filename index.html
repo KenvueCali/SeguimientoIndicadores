@@ -89,7 +89,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .stats span{font-size:.8rem;color:var(--mute)}
 @media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}}
 
-.dash-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+ .dash-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
 .kpi-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 2px 8px rgba(15,42,67,.04)}
 .kpi-card.k-ind{border-top:4px solid var(--teal)}
 .kpi-card.k-mis{border-top:4px solid var(--purple)}
@@ -98,7 +98,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .kpi-card .k-lbl{font-size:.82rem;color:var(--mute);font-weight:600}
 .kpi-card .k-val{font-size:2rem;font-weight:800;line-height:1.1;margin:4px 0}
 .kpi-card .k-sub{font-size:.8rem;color:var(--mute)}
-@media(max-width:700px){.dash-kpis{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.dash-kpis{grid-template-columns:repeat(2,1fr)}}
 .split-bar{display:flex;height:24px;background:var(--line);border-radius:12px;overflow:hidden;margin:10px 0 8px}
 .split-bar i{display:block;height:100%;transition:width .6s ease}
 .dash-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
@@ -1755,12 +1755,14 @@ function getDesglosePuntosUsuario(ptsRankingTotal=0){
   const ptsAtenciones = atencionesAprobadas.reduce((acc, p) => acc + (Number(p.puntos) || PTS_INCREIBLE), 0);
 
   const sumaCalculada = ptsIndicadores + ptsMisiones + ptsAtenciones;
+  const ptsJuegos = Math.max(0, (Number(ptsRankingTotal) || 0) - sumaCalculada);
   const totalReal = Math.max(Number(ptsRankingTotal) || 0, sumaCalculada);
 
   return {
     ptsIndicadores,
     ptsMisiones,
     ptsAtenciones,
+    ptsJuegos,
     totalReal,
     detalleIndicadores,
     detalleMisiones,
@@ -1773,14 +1775,15 @@ function dashboardUsuarioView(pts){
   const basePct = Math.max(1, dg.totalReal);
   const pctInd = Math.round((dg.ptsIndicadores / basePct) * 100);
   const pctMis = Math.round((dg.ptsMisiones / basePct) * 100);
-  const pctInc = Math.max(0, 100 - pctInd - pctMis);
+  const pctInc = Math.round((dg.ptsAtenciones / basePct) * 100);
+  const pctGames = Math.round((dg.ptsJuegos / basePct) * 100);
 
   return `
   <div class="card">
     <div class="row">
       <div>
         <h2 style="margin:0">📈 Dashboard de Origen de Puntos</h2>
-        <p class="mute" style="margin:4px 0 0">Visualiza exactamente cuántos puntos has ganado por <b>indicadores</b>, cuántos por <b>misiones</b> y cuántos por <b>atenciones increíbles</b>.</p>
+        <p class="mute" style="margin:4px 0 0">Visualiza cuántos puntos has ganado por indicadores, misiones, atenciones increíbles y Sala de juegos.</p>
       </div>
       <button type="button" class="sec" data-user-tab="resultados">← Volver al resumen</button>
     </div>
@@ -1802,6 +1805,11 @@ function dashboardUsuarioView(pts){
       <div class="k-val" style="color:#c98a0b">${dg.ptsAtenciones} <small style="font-size:1rem">pts</small></div>
       <div class="k-sub">${dg.totalReal ? pctInc : 0}% del total · ${dg.atencionesAprobadas.length} aprobadas</div>
     </div>
+    <div class="kpi-card" style="border-top:4px solid #269b59">
+      <div class="k-lbl">🎮 Sala de juegos</div>
+      <div class="k-val" style="color:#269b59">${dg.ptsJuegos} <small style="font-size:1rem">pts</small></div>
+      <div class="k-sub">${dg.totalReal ? pctGames : 0}% del total · Nuevos récords de partida</div>
+    </div>
     <div class="kpi-card k-tot">
       <div class="k-lbl">🏆 Total Acumulado</div>
       <div class="k-val">${dg.totalReal} <small style="font-size:1rem">pts</small></div>
@@ -1811,15 +1819,17 @@ function dashboardUsuarioView(pts){
 
   <div class="card">
     <b>Distribución proporcional de tu puntaje</b>
-    <div class="split-bar" role="img" aria-label="Indicadores ${dg.ptsIndicadores} puntos, Misiones ${dg.ptsMisiones} puntos, Atenciones ${dg.ptsAtenciones} puntos">
+    <div class="split-bar" role="img" aria-label="Indicadores ${dg.ptsIndicadores} puntos, Misiones ${dg.ptsMisiones} puntos, Atenciones ${dg.ptsAtenciones} puntos, Sala de juegos ${dg.ptsJuegos} puntos">
       <i style="width:${dg.totalReal ? (dg.ptsIndicadores / basePct * 100) : 0}%;background:var(--teal)" title="Indicadores: ${dg.ptsIndicadores} pts"></i>
       <i style="width:${dg.totalReal ? (dg.ptsMisiones / basePct * 100) : 0}%;background:var(--purple)" title="Misiones: ${dg.ptsMisiones} pts"></i>
       <i style="width:${dg.totalReal ? (dg.ptsAtenciones / basePct * 100) : 0}%;background:var(--gold)" title="Atenciones increíbles: ${dg.ptsAtenciones} pts"></i>
+      <i style="width:${dg.totalReal ? (dg.ptsJuegos / basePct * 100) : 0}%;background:#269b59" title="Sala de juegos: ${dg.ptsJuegos} pts"></i>
     </div>
     <div class="leg" style="margin-bottom:0">
       <span><i style="background:var(--teal)"></i>Indicadores: <b>${dg.ptsIndicadores} pts</b> (${dg.totalReal ? pctInd : 0}%)</span>
       <span><i style="background:var(--purple)"></i>Misiones: <b>${dg.ptsMisiones} pts</b> (${dg.totalReal ? pctMis : 0}%)</span>
       <span><i style="background:var(--gold)"></i>Atenciones increíbles: <b>${dg.ptsAtenciones} pts</b> (${dg.totalReal ? pctInc : 0}%)</span>
+      <span><i style="background:#269b59"></i>Sala de juegos: <b>${dg.ptsJuegos} pts</b> (${dg.totalReal ? pctGames : 0}%)</span>
     </div>
   </div>
 
@@ -2552,7 +2562,7 @@ function drawUser(){
           <button type="button" data-rk="global" class="${vistaRk==='global'?'on':''}">Global</button>
         </div>
       </div>
-      <p class="mute" style="margin:0 0 10px">Puntaje total = Indicadores + Misiones + Atenciones increíbles (${vistaRk==='global'?'Toda la operación':'Tu equipo'}).</p>
+      <p class="mute" style="margin:0 0 10px">Puntaje total = Indicadores + Misiones + Atenciones increíbles + Sala de juegos (${vistaRk==='global'?'Toda la operación':'Tu equipo'}).</p>
       ${podio(rkActivo)}${rankList(rkActivo, vistaRk==='global')}
     </aside>
     <section>
@@ -2561,7 +2571,7 @@ function drawUser(){
       <div class="row">
         <div>
           <b>📈 Resumen rápido de tus puntos</b>
-          <div class="mute" style="margin-top:3px">📊 Indicadores: <b>${dgUser.ptsIndicadores} pts</b> · 🚀 Misiones: <b>${dgUser.ptsMisiones} pts</b> · 🌟 Atenciones: <b>${dgUser.ptsAtenciones} pts</b></div>
+          <div class="mute" style="margin-top:3px">📊 Indicadores: <b>${dgUser.ptsIndicadores} pts</b> · 🚀 Misiones: <b>${dgUser.ptsMisiones} pts</b> · 🌟 Atenciones: <b>${dgUser.ptsAtenciones} pts</b> · 🎮 Sala de juegos: <b>${dgUser.ptsJuegos} pts</b></div>
         </div>
         <button type="button" class="sec" data-user-tab="dashboard">Abrir Dashboard</button>
       </div>
@@ -3661,7 +3671,7 @@ function drawAdmin(){
   }).join('')}</div>
   ${v}
   <div class="row" style="margin:28px 0 10px">
-    <h2 style="margin:0">Ranking actual (Indicadores + Misiones + Atenciones increíbles)</h2>
+    <h2 style="margin:0">Ranking actual (Indicadores + Misiones + Atenciones increíbles + Sala de juegos)</h2>
     <div class="seg-switch" style="margin:0">
       <button type="button" class="${adminFiltroEq==='global'?'on':''}" onclick="adminFiltroEq='global';drawAdmin()">Global</button>
       <button type="button" class="${adminFiltroEq==='tradicional'?'on':''}" onclick="adminFiltroEq='tradicional';drawAdmin()">Tradicional</button>
