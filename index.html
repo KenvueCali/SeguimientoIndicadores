@@ -1456,9 +1456,6 @@ async function load(){
     }else{
       D = await rpc('mi_panel',{p_ced:S.ced,p_clave:S.clave});
       D = await enriquecerAvatares(D);
-      try{S.exploradoresTest=await rpc('explorador_test_acceso',{p_ced:S.ced,p_clave:S.clave});}catch(e){S.exploradoresTest=false;}
-      EXP_TEST_ACCESS=!!S.exploradoresTest;
-      if(!EXP_TEST_ACCESS&&userTab==='exploradores')userTab='resultados';
       S.creador = (D && D.rol === 'creador') ? 1 : 0;
       if(S.quiereCreador && !S.creador){
         throw new Error('Esta cuenta no tiene perfil de creador de misiones. Pídele al administrador que te lo asigne.');
@@ -2416,6 +2413,44 @@ function lanzarConfeti(){
   }catch(e){}
 }
 
+
+function expTesterSalirLocal(){
+  sessionStorage.removeItem('explorador_test_token');EXP_TEST_TOKEN=null;EXP_DATA=null;EXP_TESTER_MODE=false;EXP_LOADING=false;
+}
+function expTesterLogin(err=''){
+  EXP_TESTER_MODE=true;S=null;D=null;app.className='';app.innerHTML=`<div class="card" style="max-width:440px;margin:9vh auto">
+    <h1>🧭 Exploradores LATAM</h1><p class="mute">Acceso independiente para el usuario de pruebas. No uses la clave del sistema principal.</p>
+    <label for="exp-tester-ced">Identificador</label><input id="exp-tester-ced" inputmode="numeric" autocomplete="username">
+    <label for="exp-tester-key">Clave de acceso</label><input id="exp-tester-key" type="password" autocomplete="current-password">
+    <p class="err">${esc(err)}</p><button type="button" id="exp-tester-go">Entrar al mundo</button>
+  </div>`;
+  document.getElementById('exp-tester-go').onclick=expTesterEntrar;
+  document.getElementById('exp-tester-key').addEventListener('keydown',e=>{if(e.key==='Enter')expTesterEntrar();});
+}
+async function expTesterEntrar(){
+  const ced=document.getElementById('exp-tester-ced')?.value.trim(),clave=document.getElementById('exp-tester-key')?.value;
+  if(!ced||!clave){expTesterLogin('Ingresa tu identificador y tu clave.');return;}
+  const btn=document.getElementById('exp-tester-go');if(btn)btn.disabled=true;
+  try{
+    const r=await rpc('explorador_tester_login',{p_cedula:ced,p_clave:clave});
+    EXP_TEST_TOKEN=r.token;sessionStorage.setItem('explorador_test_token',EXP_TEST_TOKEN);
+    EXP_TESTER_MODE=true;EXP_DATA=null;EXP_SELECTED_COUNTRY='CO';await cargarExploradores(true);
+  }catch(e){expTesterLogin(e.message||'No fue posible iniciar sesión.');}
+}
+function drawExpTester(){
+  if(!EXP_TESTER_MODE)return;
+  app.className='wide';
+  app.innerHTML='<div class="top"><div><b>🧭 Exploradores LATAM</b><div class="mute">Entorno independiente de pruebas</div></div><button type="button" class="sec" id="exp-tester-out">Cerrar sesión</button></div>'+renderExploradores();
+  document.getElementById('exp-tester-out')?.addEventListener('click',async()=>{
+    try{await rpc('explorador_tester_logout',{p_token:EXP_TEST_TOKEN});}catch(e){}
+    expTesterSalirLocal();expTesterLogin();
+  });
+}
+async function expTesterBoot(){
+  EXP_TESTER_MODE=true;S=null;D=null;
+  if(EXP_TEST_TOKEN){await cargarExploradores(true);}else{expTesterLogin();}
+}
+
 document.addEventListener('click',e=>{
  const choice=e.target.closest('[data-avatar-choice]');
  if(choice){avatarSeleccionado=avatarIdValido(choice.getAttribute('data-avatar-choice'));drawUser();return;}
@@ -2530,7 +2565,6 @@ function drawUser(){
     <button type="button" data-user-tab="dashboard" class="${userTab==='dashboard'?'on':''}">📈 Mi Dashboard</button>
     <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
-    ${S.exploradoresTest?'<button type="button" data-user-tab="exploradores" class="'+(userTab==='exploradores'?'on':'')+'">🧭 Exploradores LATAM</button>':''}
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
     ${!S.creador?'<button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
   </div>`;
@@ -4238,7 +4272,7 @@ function misInd(){
 
 
 /* ==================== EXPLORADORES LATAM ==================== */
-let EXP_DATA=null, EXP_ADMIN_DATA=null, EXP_LOADING=false, EXP_ADMIN_LOADING=false, EXP_SELECTED_COUNTRY='CO', EXP_USER_CEDULA=null, EXP_TEST_ACCESS=false, EXP_TEST_CONFIG=null;
+let EXP_DATA=null, EXP_ADMIN_DATA=null, EXP_LOADING=false, EXP_ADMIN_LOADING=false, EXP_SELECTED_COUNTRY='CO', EXP_USER_CEDULA=null, EXP_TEST_TOKEN=sessionStorage.getItem('explorador_test_token')||null, EXP_TESTER_MODE=false;
 const EXP_FLAGS={CO:'🇨🇴',MX:'🇲🇽',BR:'🇧🇷',AR:'🇦🇷',CL:'🇨🇱',PE:'🇵🇪',EC:'🇪🇨',VE:'🇻🇪',BO:'🇧🇴',PY:'🇵🇾',UY:'🇺🇾',PA:'🇵🇦',CR:'🇨🇷',NI:'🇳🇮',HN:'🇭🇳',SV:'🇸🇻',GT:'🇬🇹',CU:'🇨🇺',DO:'🇩🇴',HT:'🇭🇹'};
 const EXP_COORDS={MX:[23,12],GT:[36,22],HN:[42,25],SV:[37,29],NI:[43,32],CR:[47,36],PA:[50,40],CO:[55,46],VE:[65,43],EC:[53,53],PE:[57,61],BO:[65,66],BR:[75,59],PY:[70,74],CL:[61,82],AR:[69,84],UY:[79,81],CU:[56,19],DO:[70,26],HT:[65,29]};
 async function cargarExploradores(force=false){
@@ -4274,7 +4308,7 @@ async function expMoverJugador(dir){
  if(next){EXP_SELECTED_COUNTRY=next.codigo;drawUser();}
 }
 document.addEventListener('keydown',e=>{
- if(userTab!=='exploradores'||S?.a||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||''))return;
+ if((!EXP_TESTER_MODE&&userTab!=='exploradores')||S?.a||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||''))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();expMoverJugador(e.key==='ArrowRight'?1:-1);}
 });
 function expResolverReto(id){
@@ -4316,7 +4350,7 @@ function adminExploradoresView(){
  return '<div class="card"><h3>🔒 Usuario único de pruebas</h3><p class="mute">Solo una cuenta podrá ver Exploradores LATAM. El resto de usuarios no verá la pestaña y los RPC también bloquearán el acceso. Deja el campo vacío para desactivar el acceso.</p><div class="row" style="align-items:end"><div style="flex:1"><label>Cédula del usuario piloto</label><input id="exp-test-cedula" inputmode="numeric" placeholder="Cédula de un usuario existente" value="'+esc(EXP_TEST_CONFIG?.cedula_test||'')+'"></div><button type="button" data-exp-assign-test>Guardar usuario de prueba</button></div><div class="mute" style="margin-top:7px">Cuenta autorizada actualmente: <b>'+esc(EXP_TEST_CONFIG?.nombre_test||EXP_TEST_CONFIG?.cedula_test||'Ninguna')+'</b></div></div><div class="exp-hero"><h2>🧭 Administración · Exploradores LATAM</h2><p>Configura el recorrido, los productos por país y los desafíos necesarios para recolectarlos. Cada producto suma exactamente 1 punto.</p></div><div class="card"><h3>🌎 Reglas de progresión</h3><p class="mute">El primer país activo queda abierto. Para abrir el siguiente, el usuario debe cumplir las dos metas definidas en el país anterior: productos recolectados y retos superados. La validación se realiza en Supabase.</p></div><div class="card"><h3>🗺️ Países y requisitos</h3>'+countryCards+'</div><div class="card"><h3>🧩 Crear reto o acertijo</h3><div class="exp-admin-grid"><div><label>País</label><select id="exp-new-challenge-country">'+countryOptions+'</select></div><div><label>Tipo</label><select id="exp-new-challenge-type"><option value="acertijo">Acertijo</option><option value="pregunta">Pregunta</option><option value="reto">Reto</option></select></div></div><label>Título del desafío</label><input id="exp-new-challenge-title" placeholder="Ej. El secreto de la sonrisa"><label>Enunciado</label><textarea id="exp-new-challenge-question" rows="3" placeholder="Pregunta o instrucción que verá el usuario"></textarea><div class="exp-admin-grid"><div><label>Respuesta correcta (privada)</label><input id="exp-new-challenge-answer" placeholder="Respuesta exacta"></div><div><label>Pista opcional</label><input id="exp-new-challenge-hint" placeholder="Una pista"></div></div><button type="button" data-exp-save-challenge>Guardar reto</button></div><div class="card"><h3>🎁 Agregar producto coleccionable</h3><div class="exp-admin-grid"><div><label>País</label><select id="exp-new-product-country">'+countryOptions+'</select></div><div><label>Marca</label><select id="exp-new-product-brand"><option>Listerine</option><option>Lubriderm</option><option>Neutrogena</option></select></div></div><label>Nombre del producto</label><input id="exp-new-product-name" placeholder="Ej. Listerine Cool Mint"><label>URL de imagen (opcional)</label><input id="exp-new-product-image" type="url" placeholder="https://..."><label>Reto que debe superar antes de recolectarlo</label><select id="exp-new-product-challenge" required><option value="" disabled selected>Selecciona el reto obligatorio</option>'+challengeOptions+'</select><button type="button" data-exp-save-product>Agregar producto (+1 punto)</button></div><div class="card"><h3>📦 Contenido configurado</h3><div class="row"><span class="tag">'+productos.length+' productos</span><span class="tag">'+retos.length+' retos</span></div><h4>Productos</h4>'+(productos.length?productos.map(p=>'<div class="exp-admin-item"><b>'+esc(p.marca)+' · '+esc(p.nombre)+'</b><div class="mute">'+esc(p.pais_codigo)+' · '+(p.reto_id?'Reto asociado':'Sin reto asociado')+' · '+(p.activo?'Activo':'Inactivo')+'</div></div>').join(''):'<p class="mute">Todavía no hay productos cargados.</p>')+'<h4>Retos</h4>'+(retos.length?retos.map(r=>'<div class="exp-admin-item"><b>'+esc(r.titulo)+'</b><div class="mute">'+esc(r.pais_codigo)+' · '+esc(r.tipo)+' · '+(r.activo?'Activo':'Inactivo')+'</div><div>'+esc(r.enunciado)+'</div></div>').join(''):'<p class="mute">Todavía no hay retos cargados.</p>')+'</div><div class="row"><span class="mute">Total: '+productos.length+' productos y '+retos.length+' retos.</span><button type="button" class="sec" data-exp-admin-refresh>↻ Actualizar datos</button></div>';
 }
 document.addEventListener('click',e=>{
- const country=e.target.closest('[data-exp-country]');if(country&&!country.disabled){const p=EXP_DATA?.paises?.find(x=>x.codigo===country.dataset.expCountry);if(p?.desbloqueado){EXP_SELECTED_COUNTRY=p.codigo;drawUser();}return;}
+ const country=e.target.closest('[data-exp-country]');if(country&&!country.disabled){const p=EXP_DATA?.paises?.find(x=>x.codigo===country.dataset.expCountry);if(p?.desbloqueado){EXP_SELECTED_COUNTRY=p.codigo;EXP_TESTER_MODE?drawExpTester():drawUser();}return;}
  const step=e.target.closest('[data-exp-step]');if(step){expMoverJugador(step.dataset.expStep);return;}
  const solve=e.target.closest('[data-exp-solve]');if(solve){expResolverReto(solve.dataset.expSolve);return;}
  const collect=e.target.closest('[data-exp-collect]');if(collect){expRecolectar(collect.dataset.expCollect);return;}
@@ -4438,7 +4472,7 @@ Object.assign(window, {
   popTz, popOpenF, popClose, popPost, g, del, evaluar, lote
 });
 
-S?load():login();
+if(new URLSearchParams(location.search).get('exploradores')==='1'){expTesterBoot();}else{S?load():login();}
 </script>
 </body>
 </html>
