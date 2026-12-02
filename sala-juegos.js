@@ -201,7 +201,7 @@
   }
   async function uploadUserBird(file){
     if(!file)return;
-    try{customBirdData=await compressImage(file);selectedBird=null;const sel=$('sj-bird-select');if(sel)sel.value='';chooseBird();setText('sj-bird-status','Tu imagen está lista para jugar en este navegador.');}
+    try{customBirdData=await compressImage(file);chooseBird();setText('sj-bird-status','Tu imagen está lista para jugar en este navegador.');}
     catch(e){alert(e.message);}
   }
   function clearCustom(){customBirdData=null;chooseBird();setText('sj-bird-status','Usando el pájaro seleccionado del catálogo.');}
