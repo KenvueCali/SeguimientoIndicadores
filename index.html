@@ -2566,13 +2566,16 @@ function drawUser(){
     <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
+    <button type="button" data-user-tab="exploradores" class="${userTab==='exploradores'?'on':''}">🧭 Exploradores LATAM</button>
     ${!S.creador?'<button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
   </div>`;
 
   const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
 
   let cuerpoUser = '';
-  if(userTab === 'avatar'){
+  if(userTab === 'exploradores'){
+    cuerpoUser = renderExploradores();
+  }else if(userTab === 'avatar'){
     cuerpoUser = `<div class="card"><h2 style="margin-top:0">🎭 Personaliza tu identidad</h2><p class="mute">Escoge el personaje que quieres usar. Tu elección aparecerá en tu perfil, comentarios y ranking.</p></div>` + avatarSelectorHtml();
   }else if(userTab === 'dashboard'){
     cuerpoUser = dashboardUsuarioView(pts);
@@ -4274,7 +4277,7 @@ let EXP_DATA=null, EXP_ADMIN_DATA=null, EXP_LOADING=false, EXP_ADMIN_LOADING=fal
 const EXP_FLAGS={CO:'🇨🇴',MX:'🇲🇽',BR:'🇧🇷',AR:'🇦🇷',CL:'🇨🇱',PE:'🇵🇪',EC:'🇪🇨',VE:'🇻🇪',BO:'🇧🇴',PY:'🇵🇾',UY:'🇺🇾',PA:'🇵🇦',CR:'🇨🇷',NI:'🇳🇮',HN:'🇭🇳',SV:'🇸🇻',GT:'🇬🇹',CU:'🇨🇺',DO:'🇩🇴',HT:'🇭🇹'};
 const EXP_COORDS={MX:[23,12],GT:[36,22],HN:[42,25],SV:[37,29],NI:[43,32],CR:[47,36],PA:[50,40],CO:[55,46],VE:[65,43],EC:[53,53],PE:[57,61],BO:[65,66],BR:[75,59],PY:[70,74],CL:[61,82],AR:[69,84],UY:[79,81],CU:[56,19],DO:[70,26],HT:[65,29]};
 async function cargarExploradores(force=false){
-  if(EXP_LOADING||(!EXP_TESTER_MODE&&(!S||S.a||S.creador)))return;
+  if(EXP_LOADING||(!EXP_TESTER_MODE&&(!S||S.a)))return;
   if(EXP_TESTER_MODE){if(EXP_DATA&&!force)return;}
   else{if(EXP_USER_CEDULA!==String(S.ced)){EXP_DATA=null;EXP_USER_CEDULA=String(S.ced);}if(EXP_DATA&&!force)return;}
   EXP_LOADING=true;
