@@ -2591,7 +2591,7 @@ function drawUser(){
     <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
-    ${!S.creador?'<button type="button" <button type="button" data-user-tab="exploradores" class="${userTab==='exploradores'?'on':''}">🧭 Exploradores LATAM</button>
+    ${!S.creador?'<button type="button" <button type="button" data-user-tab="exploradores">🧭 Exploradores LATAM</button>
     data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
   </div>`;
 
