@@ -185,7 +185,7 @@ insert into public.explorador_testers(cedula,password_salt,password_hash,activo)
 values (
   '1233499494',
   decode('4b9cf5210779044a8c12216fddb0b399','hex'),
-  decode('3f082752f1467a7400e5644006089afd79d956192bdc984c583421e9138efbd2','hex'),
+  decode('90786ee60c08f3c45ad7cb7bf7863369114ad8eceaa4735e21515c8b9ed43d77','hex'),
   true
 )
 on conflict (cedula) do nothing;
