@@ -80,6 +80,7 @@
   }
   async function loadUser(){
     const c=context(); if(!c||!c.S||!c.S.ced)return;
+    try{customBirdData=localStorage.getItem('sala_juegos_custom_bird')||null;}catch(e){}
     userState=await window.rpc('sala_juegos_usuario',{p_ced:c.S.ced,p_clave:c.S.clave});
     const sel=$('sj-bird-select');
     if(sel){
@@ -203,11 +204,11 @@
   }
   async function uploadUserBird(file){
     if(!file)return;
-    try{customBirdData=await compressImage(file);chooseBird();setText('sj-bird-status','Tu imagen está lista para jugar en este navegador.');}
+    try{customBirdData=await compressImage(file);try{localStorage.setItem('sala_juegos_custom_bird',customBirdData);}catch(e){}chooseBird();setText('sj-bird-status','Tu imagen está lista y queda guardada en este navegador.');}
     catch(e){alert(e.message);}
   }
-  function clearCustom(){customBirdData=null;chooseBird();setText('sj-bird-status','Usando el pájaro seleccionado del catálogo.');}
-  function selectBird(id){selectedBird=id||null;customBirdData=null;chooseBird();setText('sj-bird-status','Pájaro seleccionado.');}
+  function clearCustom(){customBirdData=null;try{localStorage.removeItem('sala_juegos_custom_bird');}catch(e){}chooseBird();setText('sj-bird-status','Usando el pájaro seleccionado del catálogo.');}
+  function selectBird(id){selectedBird=id||null;customBirdData=null;try{localStorage.removeItem('sala_juegos_custom_bird');}catch(e){}chooseBird();setText('sj-bird-status','Pájaro seleccionado.');}
   async function adminLoad(){
     const c=context();if(!c?.S?.a)return;
     adminState=await window.rpc('sala_juegos_admin_estado',{p_admin:c.S.clave});
