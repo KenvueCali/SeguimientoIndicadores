@@ -45,7 +45,7 @@
       </div>
       <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos.</p>
     </div>
-    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic, toca la pantalla o pulsa espacio para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el récord inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
+    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic, toca la pantalla o pulsa espacio para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
   }
   function adminHtml(){
     const a=adminState;
