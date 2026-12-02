@@ -1,0 +1,255 @@
+/* Sala de juegos · Flappy Bird */
+(function(){
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let userState=null, adminState=null, customBirdData=null, selectedBird=null;
+  let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
+  let keyboardBound=false;
+
+  function context(){ return window.getSalaJuegosContext ? window.getSalaJuegosContext() : null; }
+  function userHtml(){
+    const r=userState||{};
+    return `
+    <div class="card" style="background:linear-gradient(130deg,#153a57,#176b70);color:#fff;border:0;padding:22px">
+      <div class="row"><div><div style="font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;opacity:.8">Sala de juegos · Juego 01</div><h2 style="font-size:1.8rem;margin:4px 0;color:#fff">🐤 Flappy Bird</h2><p style="margin:0;color:#d8f3f0">¡Vuela entre las tuberías y supera tu propio récord!</p></div><div style="font-size:3rem">🏆</div></div>
+    </div>
+    <div class="stats">
+      <div><b id="sj-best">${Number(r.record)||0}</b><span>Tu récord</span></div>
+      <div><b id="sj-last">${Number(r.last_score)||0}</b><span>Última partida</span></div>
+      <div><b id="sj-points">${Number(r.points_total)||0}</b><span>Puntos ganados</span></div>
+      <div><b id="sj-runs">${Number(r.sessions)||0}</b><span>Partidas</span></div>
+    </div>
+    <div class="card">
+      <div class="row" style="align-items:flex-start">
+        <div><b>Personaliza tu pájaro</b><p class="mute" style="margin:3px 0 8px">Escoge una imagen del catálogo o carga una desde tu dispositivo. La imagen propia se usa solo en tu navegador.</p></div>
+      </div>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:1;min-width:190px"><label for="sj-bird-select">Pájaros disponibles</label><select id="sj-bird-select" onchange="salaJuegosSelectBird(this.value)"><option value="">Pájaro clásico</option></select></div>
+        <div style="flex:1;min-width:190px"><label for="sj-custom-file">Tu propia imagen</label><input id="sj-custom-file" type="file" accept="image/png,image/jpeg,image/webp" onchange="salaJuegosUploadBird(this.files[0])"></div>
+      </div>
+      <div class="row"><span class="mute" id="sj-bird-status">Puedes cambiar tu pájaro antes de cada partida.</span><button class="sec" type="button" onclick="salaJuegosClearCustom()">Usar selección del catálogo</button></div>
+    </div>
+    <div class="card" style="padding:12px">
+      <div class="row" style="padding:2px 4px 10px"><b>Tu partida</b><span class="tag">Récord: ${Number(r.record)||0}</span></div>
+      <div style="position:relative;background:#b9e6ed;border-radius:12px;overflow:hidden">
+        <canvas id="sj-canvas" width="720" height="420" aria-label="Juego Flappy Bird. Pulsa espacio, haz clic o toca para volar." style="display:block;width:100%;height:auto;touch-action:manipulation"></canvas>
+        <div id="sj-overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(9,37,56,.2);pointer-events:none">
+          <div style="background:rgba(255,255,255,.94);color:#17364b;padding:18px 24px;border-radius:16px;max-width:330px;box-shadow:0 8px 24px rgba(0,0,0,.15)">
+            <div style="font-size:2rem">🐤</div><b>¿Listo para volar?</b><div style="font-size:.9rem;margin-top:4px">Evita las tuberías y consigue la mayor puntuación posible.</div>
+          </div>
+        </div>
+      </div>
+      <div class="row" style="padding:12px 4px 2px">
+        <span class="mute">Controles: espacio, clic o toque</span>
+        <button id="sj-start" type="button" onclick="salaJuegosStart()">▶ Jugar</button>
+      </div>
+      <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada nuevo récord después de tu primera partida suma ${Number(r.points_per_record ?? 2)} puntos.</p>
+    </div>
+    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic, toca la pantalla o pulsa espacio para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el récord inicial. Cada vez que lo superes después, ganas los puntos configurados por el administrador.</li></ol></div>`;
+  }
+  function adminHtml(){
+    const a=adminState;
+    return `<div id="sj-admin-content">${a?adminContent(): '<div class="card"><p class="mute">Cargando configuración de Sala de juegos…</p></div>'}</div>`;
+  }
+  function adminContent(){
+    const a=adminState||{birds:[],records:[],points_per_record:2};
+    return `
+    <div class="card">
+      <h2 style="margin-top:0">⚙️ Configuración de recompensas</h2>
+      <p class="mute">Define cuántos puntos recibe una persona cada vez que supera su récord personal en Flappy Bird. La primera partida establece su récord inicial y no entrega puntos.</p>
+      <div class="row" style="align-items:flex-end"><div style="width:180px"><label for="sj-admin-points">Puntos por nuevo récord</label><input id="sj-admin-points" type="number" min="0" max="1000" value="${Number(a.points_per_record)||0}"></div><button type="button" onclick="salaJuegosSavePoints()">Guardar puntos</button></div>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">🐦 Catálogo de pájaros</h2>
+      <p class="mute">Sube imágenes oficiales para que todos los usuarios puedan escogerlas. Se optimizan automáticamente para el juego.</p>
+      <label for="sj-admin-bird-name">Nombre del pájaro</label><input id="sj-admin-bird-name" maxlength="40" placeholder="Ej. Colibrí explorador">
+      <label for="sj-admin-bird-file">Imagen (PNG, JPG o WebP)</label><input id="sj-admin-bird-file" type="file" accept="image/png,image/jpeg,image/webp" onchange="salaJuegosAdminPreview(this.files[0])">
+      <div id="sj-admin-preview" style="display:none;margin:8px 0;padding:12px;background:var(--bg);border-radius:10px"><img id="sj-admin-preview-img" alt="Vista previa del pájaro" style="width:72px;height:72px;object-fit:contain"><span class="mute" style="margin-left:10px">Vista previa</span></div>
+      <button type="button" onclick="salaJuegosAdminSaveBird()">Agregar al catálogo</button>
+      <p class="mute" id="sj-admin-bird-status" aria-live="polite">La imagen se guarda en el catálogo común.</p>
+    </div>
+    <div class="card"><b>Imágenes publicadas (${a.birds.length})</b>
+      ${a.birds.length?a.birds.map(b=>`<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line)">
+        <div class="row" style="justify-content:flex-start;gap:12px"><img src="${b.image}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:10px;background:var(--bg)"><div><b>${esc(b.name)}</b><div class="mute">${b.active?'Disponible para usuarios':'Oculta para usuarios'}</div></div></div>
+        <div class="row" style="gap:6px"><button type="button" class="sec" onclick="salaJuegosAdminToggleBird('${b.id}',${!b.active})">${b.active?'Ocultar':'Publicar'}</button><button type="button" class="sec" style="color:var(--coral)" onclick="salaJuegosAdminDeleteBird('${b.id}')">Eliminar</button></div>
+      </div>`).join(''):'<p class="mute">Todavía no hay imágenes. Agrega la primera arriba.</p>'}
+    </div>
+    <div class="card"><h2 style="margin-top:0">🏆 Récords de usuarios</h2>
+      ${a.records.length?a.records.slice(0,20).map((r,i)=>`<div class="rk"><span class="n">${i+1}</span><span>${esc(r.nombre)}</span><span><b>${r.record}</b> · ${r.points} pts</span></div>`).join(''):'<p class="mute">Aún no hay partidas registradas.</p>'}
+    </div>`;
+  }
+  async function loadUser(){
+    const c=context(); if(!c||!c.S||!c.S.ced)return;
+    userState=await window.rpc('sala_juegos_usuario',{p_ced:c.S.ced,p_clave:c.S.clave});
+    const sel=$('sj-bird-select');
+    if(sel){
+      sel.innerHTML='<option value="">Pájaro clásico</option>'+(userState.birds||[]).map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');
+      if(selectedBird && (userState.birds||[]).some(b=>b.id===selectedBird)) sel.value=selectedBird;
+    }
+    setText('sj-best',userState.record);setText('sj-last',userState.last_score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
+    setText('sj-message',`Cada nuevo récord después de tu primera partida suma ${userState.points_per_record} puntos. Récord actual: ${userState.record}.`);
+  }
+  function setText(id,value){const el=$(id);if(el)el.textContent=String(value??'');}
+  function renderCanvas(){
+    canvas=$('sj-canvas'); if(!canvas)return;
+    ctx=canvas.getContext('2d'); drawIdle();
+    canvas.onpointerdown=e=>{e.preventDefault();if(game&&game.running)flap();else if(!game||!game.running)salaJuegosStart();};
+    if(!keyboardBound){document.addEventListener('keydown',e=>{if(e.code==='Space'&&$('sj-canvas')&&game&&game.running){e.preventDefault();flap();}});keyboardBound=true;}
+  }
+  function drawIdle(){
+    if(!ctx)return;
+    const w=canvas.width,h=canvas.height;
+    ctx.clearRect(0,0,w,h);ctx.fillStyle='#bdeaf0';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#e7f8f7';ctx.beginPath();ctx.arc(120,95,42,0,7);ctx.arc(160,90,30,0,7);ctx.arc(510,70,36,0,7);ctx.arc(548,68,25,0,7);ctx.fill();
+    ctx.fillStyle='#91cf9a';ctx.beginPath();ctx.moveTo(0,310);ctx.quadraticCurveTo(140,240,280,310);ctx.quadraticCurveTo(480,220,720,300);ctx.lineTo(720,420);ctx.lineTo(0,420);ctx.fill();
+    ctx.fillStyle='#d8c17c';ctx.fillRect(0,380,w,40);ctx.fillStyle='#b7a15d';for(let x=0;x<w;x+=28)ctx.fillRect(x,380,14,4);
+    drawBird(180,200,0);
+  }
+  function drawBird(x,y,angle){
+    const size=42;
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle||0);
+    if(birdImage&&birdImage.complete&&birdImage.naturalWidth){ctx.drawImage(birdImage,-size/2,-size/2,size,size);}
+    else{ctx.fillStyle='#f7c84b';ctx.beginPath();ctx.ellipse(0,0,19,15,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f29b37';ctx.beginPath();ctx.moveTo(15,-1);ctx.lineTo(30,5);ctx.lineTo(15,9);ctx.fill();ctx.fillStyle='#18384a';ctx.beginPath();ctx.arc(7,-6,2.8,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(8,-7,1,0,7);ctx.fill();}
+    ctx.restore();
+  }
+  let birdImage=null;
+  function chooseBird(){
+    birdImage=null;
+    if(customBirdData){const im=new Image();im.onload=()=>{birdImage=im;drawIdle();};im.src=customBirdData;return;}
+    const b=(userState?.birds||[]).find(x=>x.id===selectedBird);
+    if(b&&b.image){const im=new Image();im.onload=()=>{birdImage=im;drawIdle();};im.src=b.image;}
+    else drawIdle();
+  }
+  function flap(){if(!game||!game.running)return;game.vy=-7.1;}
+  async function start(){
+    if(game&&game.running)return;
+    const c=context();if(!c?.S)return;
+    const button=$('sj-start');if(button){button.disabled=true;button.textContent='Preparando…';}
+    try{
+      sessionId=await window.rpc('sala_juegos_iniciar_partida',{p_ced:c.S.ced,p_clave:c.S.clave});
+      game={running:true,score:0,vy:0,y:190,frame:0,pipes:[],lastPipe:0,ground:0};
+      const ov=$('sj-overlay');if(ov)ov.style.display='none';
+      setText('sj-message','¡A volar! Pulsa espacio, haz clic o toca para impulsarte.');
+      if(button){button.disabled=false;button.textContent='Partida en curso';}
+      cancelAnimationFrame(raf);loop();
+    }catch(e){if(button){button.disabled=false;button.textContent='▶ Jugar';}alert(e.message||'No se pudo iniciar la partida.');}
+  }
+  function loop(){
+    if(!game||!game.running)return;
+    const w=canvas.width,h=canvas.height;game.frame++;
+    game.vy+=.38;game.y+=game.vy;
+    if(game.frame%105===1){
+      const gap=154, top=65+Math.random()*150;
+      game.pipes.push({x:w+10,top,bottom:top+gap,passed:false});
+    }
+    game.pipes.forEach(p=>{p.x-=2.75;if(!p.passed&&p.x+66<180){p.passed=true;game.score++;}});
+    game.pipes=game.pipes.filter(p=>p.x>-75);
+    drawFrame();
+    let hit=game.y<18||game.y>360;
+    for(const p of game.pipes){
+      if(180+17>p.x&&180-17<p.x+66&&(game.y-15<p.top||game.y+15>p.bottom))hit=true;
+    }
+    if(hit){endGame();return;}
+    raf=requestAnimationFrame(loop);
+  }
+  function drawFrame(){
+    const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='#bdeaf0';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#e9f8f6';for(let i=0;i<4;i++){const x=((i*205-game.frame*.35)%(w+100)+w+100)%(w+100);ctx.beginPath();ctx.arc(x,85+(i%2)*45,24,0,7);ctx.arc(x+25,82+(i%2)*45,30,0,7);ctx.arc(x+55,88+(i%2)*45,22,0,7);ctx.fill();}
+    ctx.fillStyle='#98d19a';ctx.beginPath();ctx.moveTo(0,320);ctx.quadraticCurveTo(150,245,300,320);ctx.quadraticCurveTo(510,250,720,310);ctx.lineTo(720,420);ctx.lineTo(0,420);ctx.fill();
+    game.pipes.forEach(p=>{
+      ctx.fillStyle='#269b59';ctx.fillRect(p.x,0,66,p.top-18);ctx.fillRect(p.x-7,p.top-18,80,18);
+      ctx.fillRect(p.x,p.bottom+18,66,420-p.bottom);ctx.fillRect(p.x-7,p.bottom,80,18);
+      ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(p.x+9,0,8,p.top-18);ctx.fillRect(p.x+9,p.bottom+18,8,420-p.bottom);
+    });
+    ctx.fillStyle='#d8c17c';ctx.fillRect(0,380,w,40);ctx.fillStyle='#b7a15d';for(let x=0;x<w;x+=28)ctx.fillRect(x,380,14,4);
+    drawBird(180,game.y,Math.min(.55,Math.max(-.45,game.vy*.06)));
+    ctx.fillStyle='#17384a';ctx.font='800 48px system-ui';ctx.textAlign='center';ctx.fillText(String(game.score),w/2,65);
+  }
+  async function endGame(){
+    game.running=false;cancelAnimationFrame(raf);
+    const score=game.score;const button=$('sj-start');if(button){button.disabled=true;button.textContent='Guardando…';}
+    const ov=$('sj-overlay');if(ov){ov.style.display='flex';ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:330px"><div style="font-size:2rem">💥</div><b>¡Fin de la partida!</b><div style="font-size:1.1rem;margin:6px 0">Puntaje: '+score+'</div><div class="mute">Guardando tu resultado…</div></div>';}
+    try{
+      const c=context();
+      const result=await window.rpc('sala_juegos_finalizar_partida',{p_ced:c.S.ced,p_clave:c.S.clave,p_sesion:sessionId,p_puntaje:score});
+      userState={...(userState||{}),record:result.record,last_score:score,points_total:result.points_total,sessions:result.sessions,points_per_record:result.points_per_record};
+      setText('sj-best',result.record);setText('sj-last',score);setText('sj-points',result.points_total);setText('sj-runs',result.sessions);
+      let message=result.first_session?'¡Récord inicial guardado! En tu próxima partida intenta superarlo para ganar puntos.':result.new_record?(result.points_earned>0?'¡Nuevo récord! Ganaste +'+result.points_earned+' puntos.':'¡Nuevo récord! El administrador configuró 0 puntos por mejora.'):'Esta vez no superaste tu récord de '+result.record+'. ¡Inténtalo de nuevo!';
+      setText('sj-message',message);
+      if(ov)ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:340px"><div style="font-size:2rem">'+(result.new_record?'🏆':'🐤')+'</div><b>'+(result.new_record?'¡Nuevo récord personal!':'¡Buen intento!')+'</b><div style="font-size:1.15rem;margin:6px 0">Puntaje: '+score+'</div><div>'+esc(message)+'</div></div>';
+      if(button){button.disabled=false;button.textContent='↻ Volver a jugar';}
+    }catch(e){
+      setText('sj-message','No pudimos guardar la partida: '+(e.message||'error de conexión')+'. Actualiza la sección para verificar el resultado.');
+      if(ov)ov.innerHTML='<div style="background:#fff;color:#8d2f20;padding:18px 24px;border-radius:16px"><b>No se pudo guardar el resultado</b><div>'+esc(e.message||'Error de conexión')+'</div></div>';
+      if(button){button.disabled=false;button.textContent='Volver a intentar';}
+    }
+  }
+  async function compressImage(file){
+    if(!file)return null;
+    if(!/^image\/(png|jpeg|webp)$/.test(file.type))throw new Error('Selecciona una imagen PNG, JPG o WebP.');
+    if(file.size>8*1024*1024)throw new Error('La imagen original debe pesar menos de 8 MB.');
+    const src=await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('No se pudo leer la imagen.'));rd.readAsDataURL(file);});
+    const im=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('El archivo no es una imagen válida.'));img.src=src;});
+    const scale=Math.min(1,256/Math.max(im.width,im.height));
+    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*scale));cv.height=Math.max(1,Math.round(im.height*scale));
+    cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+    let data=cv.toDataURL('image/webp',.78);
+    if(data.length>480000)data=cv.toDataURL('image/jpeg',.68);
+    if(data.length>500000)throw new Error('La imagen optimizada sigue siendo demasiado pesada. Prueba con otra imagen.');
+    return data;
+  }
+  async function uploadUserBird(file){
+    if(!file)return;
+    try{customBirdData=await compressImage(file);selectedBird=null;const sel=$('sj-bird-select');if(sel)sel.value='';chooseBird();setText('sj-bird-status','Tu imagen está lista para jugar en este navegador.');}
+    catch(e){alert(e.message);}
+  }
+  function clearCustom(){customBirdData=null;chooseBird();setText('sj-bird-status','Usando el pájaro seleccionado del catálogo.');}
+  function selectBird(id){selectedBird=id||null;customBirdData=null;chooseBird();setText('sj-bird-status','Pájaro seleccionado.');}
+  async function adminLoad(){
+    const c=context();if(!c?.S?.a)return;
+    adminState=await window.rpc('sala_juegos_admin_estado',{p_admin:c.S.clave});
+    const el=$('sj-admin-content');if(el)el.innerHTML=adminContent();
+  }
+  async function savePoints(){
+    const c=context(),n=Number($('sj-admin-points')?.value);
+    if(!Number.isInteger(n)||n<0||n>1000){alert('Los puntos deben estar entre 0 y 1000.');return;}
+    try{await window.rpc('sala_juegos_admin_set_puntos',{p_admin:c.S.clave,p_puntos:n});await adminLoad();alert('Puntos por nuevo récord actualizados.');}
+    catch(e){alert(e.message);}
+  }
+  async function adminPreview(file){
+    if(!file)return;
+    try{const data=await compressImage(file);const img=$('sj-admin-preview-img');if(img)img.src=data;const box=$('sj-admin-preview');if(box)box.style.display='flex';window._sjAdminImage=data;}
+    catch(e){alert(e.message);}
+  }
+  async function saveBird(){
+    const c=context(),name=$('sj-admin-bird-name')?.value.trim(),img=window._sjAdminImage;
+    if(!name||name.length<2){alert('Escribe un nombre para el pájaro.');return;}
+    if(!img){alert('Selecciona primero una imagen.');return;}
+    try{await window.rpc('sala_juegos_admin_ave_guardar',{p_admin:c.S.clave,p_id:null,p_nombre:name,p_imagen:img,p_activa:true});window._sjAdminImage=null;await adminLoad();alert('Imagen agregada al catálogo para todos los usuarios.');}
+    catch(e){alert(e.message);}
+  }
+  async function toggleBird(id,active){
+    const c=context(),b=(adminState?.birds||[]).find(x=>x.id===id);if(!b)return;
+    try{await window.rpc('sala_juegos_admin_ave_guardar',{p_admin:c.S.clave,p_id:id,p_nombre:b.name,p_imagen:b.image,p_activa:active});await adminLoad();}
+    catch(e){alert(e.message);}
+  }
+  async function deleteBird(id){
+    if(!confirm('¿Eliminar esta imagen del catálogo?'))return;
+    const c=context();try{await window.rpc('sala_juegos_admin_ave_eliminar',{p_admin:c.S.clave,p_id:id});await adminLoad();}
+    catch(e){alert(e.message);}
+  }
+  window.salaJuegosHtml=userHtml;
+  window.salaJuegosAdminHtml=adminHtml;
+  window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
+  window.salaJuegosAdminInit=async function(){try{await adminLoad();}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
+  window.salaJuegosStart=start;
+  window.salaJuegosSelectBird=selectBird;
+  window.salaJuegosUploadBird=uploadUserBird;
+  window.salaJuegosClearCustom=clearCustom;
+  window.salaJuegosAdminPreview=adminPreview;
+  window.salaJuegosAdminSaveBird=saveBird;
+  window.salaJuegosSavePoints=savePoints;
+  window.salaJuegosAdminToggleBird=toggleBird;
+  window.salaJuegosAdminDeleteBird=deleteBird;
+})();
