@@ -2591,13 +2591,16 @@ function drawUser(){
     <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
-    ${!S.creador?'<button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
+    ${!S.creador?'<button type="button" <button type="button" data-user-tab="exploradores">🧭 Exploradores LATAM</button>
+    data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
   </div>`;
 
   const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
 
   let cuerpoUser = '';
-  if(userTab === 'avatar'){
+  if(userTab === 'exploradores'){
+    cuerpoUser = renderExploradores();
+  }else if(userTab === 'avatar'){
     cuerpoUser = `<div class="card"><h2 style="margin-top:0">🎭 Personaliza tu identidad</h2><p class="mute">Escoge el personaje que quieres usar. Tu elección aparecerá en tu perfil, comentarios y ranking.</p></div>` + avatarSelectorHtml();
   }else if(userTab === 'dashboard'){
     cuerpoUser = dashboardUsuarioView(pts);
@@ -4325,10 +4328,7 @@ async function expMoverJugador(dir){
  const idx=ps.findIndex(p=>p.codigo===EXP_SELECTED_COUNTRY),next=ps[idx+(Number(dir)||0)];
  if(next){EXP_SELECTED_COUNTRY=next.codigo;EXP_TESTER_MODE?drawExpTester():drawUser();}
 }
-document.addEventListener('keydown',e=>{
- if((!EXP_TESTER_MODE&&userTab!=='exploradores')||S?.a||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||''))return;
- if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();expMoverJugador(e.key==='ArrowRight'?1:-1);}
-});
+// El movimiento por teclado de Exploradores se gestiona en exploradores-game.js.
 async function expResolverReto(id){
   const el=document.querySelector('[data-exp-answer="'+id+'"]'),respuesta=el?el.value.trim():'';
   if(!respuesta){alert('Escribe tu respuesta antes de continuar.');return;}
