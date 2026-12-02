@@ -2553,7 +2553,9 @@ function drawUser(){
       + bloqueInsignias
       + `<div class="card"><h2 style="margin-top:0">🚀 Apartado de Misiones y Retos</h2><p class="mute">Recibes alertas al instante cuando se publica una nueva misión. Las misiones <b>obligatorias</b> no pueden omitirse y las ya <b>validadas</b> no pueden repetirse.</p></div>`
       + seccionRetosUsuario();
-}else if(userTab === 'negativos'){
+}else if(userTab === 'exploradores'){
+    cuerpoUser = renderExploradores();
+  }else if(userTab === 'negativos'){
     cuerpoUser = `<div class="card">
       <h2 style="margin-top:0">⚠️ Tablero General de Mal Comportamiento</h2>
       <p class="mute">Vista general de todas las personas y sus puntos negativos informativos (<b>1 pt</b> por reporte · <b>no resta puntos</b> del ranking). El envío de reportes es anónimo.</p>
