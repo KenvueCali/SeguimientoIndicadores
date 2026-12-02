@@ -11,7 +11,7 @@
     const r=userState||{};
     return `
     <div class="card" style="background:linear-gradient(130deg,#153a57,#176b70);color:#fff;border:0;padding:22px">
-      <div class="row"><div><div style="font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;opacity:.8">Sala de juegos · Juego 01</div><h2 style="font-size:1.8rem;margin:4px 0;color:#fff">🐤 Flappy Bird</h2><p style="margin:0;color:#d8f3f0">¡Vuela entre las tuberías y supera tu propio récord!</p></div><div style="font-size:3rem">🏆</div></div>
+      <div class="row"><div><div style="font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;opacity:.8">Sala de juegos · Juego 01</div><h2 style="font-size:1.8rem;margin:4px 0;color:#fff">🐤 Flappy Bird</h2><p style="margin:0;color:#d8f3f0">¡Vuela entre las tuberías y supera tu última partida!</p></div><div style="font-size:3rem">🏆</div></div>
     </div>
     <div class="stats">
       <div><b id="sj-best">${Number(r.record)||0}</b><span>Tu récord</span></div>
@@ -43,9 +43,9 @@
         <span class="mute">Controles: espacio, clic o toque</span>
         <button id="sj-start" type="button" onclick="salaJuegosStart()">▶ Jugar</button>
       </div>
-      <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada nuevo récord después de tu primera partida suma ${Number(r.points_per_record ?? 2)} puntos.</p>
+      <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos.</p>
     </div>
-    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic, toca la pantalla o pulsa espacio para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el récord inicial. Cada vez que lo superes después, ganas los puntos configurados por el administrador.</li></ol></div>`;
+    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic, toca la pantalla o pulsa espacio para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el récord inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
   }
   function adminHtml(){
     const a=adminState;
@@ -56,8 +56,8 @@
     return `
     <div class="card">
       <h2 style="margin-top:0">⚙️ Configuración de recompensas</h2>
-      <p class="mute">Define cuántos puntos recibe una persona cada vez que supera su récord personal en Flappy Bird. La primera partida establece su récord inicial y no entrega puntos.</p>
-      <div class="row" style="align-items:flex-end"><div style="width:180px"><label for="sj-admin-points">Puntos por nuevo récord</label><input id="sj-admin-points" type="number" min="0" max="1000" value="${Number(a.points_per_record)||0}"></div><button type="button" onclick="salaJuegosSavePoints()">Guardar puntos</button></div>
+      <p class="mute">Define cuántos puntos recibe una persona cada vez que supera el puntaje de su partida inmediatamente anterior. La primera partida establece la referencia inicial y no entrega puntos.</p>
+      <div class="row" style="align-items:flex-end"><div style="width:180px"><label for="sj-admin-points">Puntos por superar partida anterior</label><input id="sj-admin-points" type="number" min="0" max="1000" value="${Number(a.points_per_record)||0}"></div><button type="button" onclick="salaJuegosSavePoints()">Guardar puntos</button></div>
     </div>
     <div class="card">
       <h2 style="margin-top:0">🐦 Catálogo de pájaros</h2>
@@ -87,7 +87,7 @@
       if(selectedBird && (userState.birds||[]).some(b=>b.id===selectedBird)) sel.value=selectedBird;
     }
     setText('sj-best',userState.record);setText('sj-last',userState.last_score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
-    setText('sj-message',`Cada nuevo récord después de tu primera partida suma ${userState.points_per_record} puntos. Récord actual: ${userState.record}.`);
+    setText('sj-message',`Cada vez que superes tu partida anterior ganas ${userState.points_per_record} puntos. Tu mejor puntaje: ${userState.record}.`);
   }
   function setText(id,value){const el=$(id);if(el)el.textContent=String(value??'');}
   function renderCanvas(){
@@ -175,9 +175,9 @@
       const result=await window.rpc('sala_juegos_finalizar_partida',{p_ced:c.S.ced,p_clave:c.S.clave,p_sesion:sessionId,p_puntaje:score});
       userState={...(userState||{}),record:result.record,last_score:score,points_total:result.points_total,sessions:result.sessions,points_per_record:result.points_per_record};
       setText('sj-best',result.record);setText('sj-last',score);setText('sj-points',result.points_total);setText('sj-runs',result.sessions);
-      let message=result.first_session?'¡Récord inicial guardado! En tu próxima partida intenta superarlo para ganar puntos.':result.new_record?(result.points_earned>0?'¡Nuevo récord! Ganaste +'+result.points_earned+' puntos.':'¡Nuevo récord! El administrador configuró 0 puntos por mejora.'):'Esta vez no superaste tu récord de '+result.record+'. ¡Inténtalo de nuevo!';
+      let message=result.first_session?'¡Puntaje de referencia guardado! En tu próxima partida intenta superar este resultado para ganar puntos.':result.beat_previous?(result.points_earned>0?'¡Superaste tu partida anterior! Ganaste +'+result.points_earned+' puntos.':'Superaste tu partida anterior, pero la recompensa está configurada en 0 puntos.'):'Esta vez no superaste tu partida anterior ('+result.previous_score+'). ¡Inténtalo de nuevo!';
       setText('sj-message',message);
-      if(ov)ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:340px"><div style="font-size:2rem">'+(result.new_record?'🏆':'🐤')+'</div><b>'+(result.new_record?'¡Nuevo récord personal!':'¡Buen intento!')+'</b><div style="font-size:1.15rem;margin:6px 0">Puntaje: '+score+'</div><div>'+esc(message)+'</div></div>';
+      if(ov)ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:340px"><div style="font-size:2rem">'+(result.beat_previous?'🏆':'🐤')+'</div><b>'+(result.beat_previous?'¡Superaste tu partida anterior!':'¡Buen intento!')+'</b><div style="font-size:1.15rem;margin:6px 0">Puntaje: '+score+'</div><div>'+esc(message)+'</div></div>';
       if(button){button.disabled=false;button.textContent='↻ Volver a jugar';}
     }catch(e){
       setText('sj-message','No pudimos guardar la partida: '+(e.message||'error de conexión')+'. Actualiza la sección para verificar el resultado.');
