@@ -2,6 +2,8 @@
 -- Exploradores LATAM: schema and RPCs for the 2D exploration game.
 -- This migration is intentionally stored in the feature branch only; it has NOT been applied to Supabase.
 
+create extension if not exists pgcrypto with schema extensions;
+
 create table if not exists public.explorador_paises (
   codigo text primary key,
   nombre text not null,
@@ -44,7 +46,7 @@ create table if not exists public.explorador_retos_resueltos (
 );
 
 create table if not exists public.explorador_recolecciones (
-  cedula text not null references public.usuarios(cedula) on delete cascade,
+  cedula text not null,
   producto_id uuid not null references public.explorador_productos(id) on delete cascade,
   recolectado_en timestamptz not null default now(),
   primary key (cedula, producto_id)
@@ -87,67 +89,6 @@ begin
     where rr.cedula=p_ced and rt.pais_codigo=v_prev.codigo;
   return v_productos >= v_prev.requisito_productos_siguiente
      and v_retos >= v_prev.requisito_retos_siguiente;
-end $$;
-
-create or replace function public.explorador_datos(p_ced text, p_clave text)
-returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-declare v_result jsonb;
-begin
-  perform public._user(p_ced,p_clave);
-  if not public._explorador_es_test(p_ced) then raise exception 'Exploradores LATAM está habilitado únicamente para el usuario de pruebas'; end if;
-  select jsonb_build_object(
-    'paises', coalesce((select jsonb_agg(jsonb_build_object(
-      'codigo',p.codigo,'nombre',p.nombre,'orden',p.orden,'activo',p.activo,
-      'requisito_productos_siguiente',p.requisito_productos_siguiente,
-      'requisito_retos_siguiente',p.requisito_retos_siguiente,
-      'desbloqueado',public._explorador_pais_desbloqueado(p_ced,p.codigo),
-      'productos_recolectados',(select count(*) from public.explorador_recolecciones r join public.explorador_productos pr on pr.id=r.producto_id where r.cedula=p_ced and pr.pais_codigo=p.codigo),
-      'retos_resueltos',(select count(*) from public.explorador_retos_resueltos rr join public.explorador_retos rt on rt.id=rr.reto_id where rr.cedula=p_ced and rt.pais_codigo=p.codigo)
-    ) order by p.orden) from public.explorador_paises p where p.activo), '[]'::jsonb),
-    'productos', coalesce((select jsonb_agg(jsonb_build_object('id',pr.id,'pais_codigo',pr.pais_codigo,'marca',pr.marca,'nombre',pr.nombre,'imagen_url',pr.imagen_url,'reto_id',pr.reto_id,'recolectado',exists(select 1 from public.explorador_recolecciones r where r.cedula=p_ced and r.producto_id=pr.id)) order by pr.creado_en) from public.explorador_productos pr where pr.activo), '[]'::jsonb),
-    'retos', coalesce((select jsonb_agg(jsonb_build_object('id',rt.id,'pais_codigo',rt.pais_codigo,'titulo',rt.titulo,'tipo',rt.tipo,'enunciado',rt.enunciado,'pista',rt.pista,'resuelto',exists(select 1 from public.explorador_retos_resueltos rr where rr.cedula=p_ced and rr.reto_id=rt.id)) order by rt.creado_en) from public.explorador_retos rt where rt.activo), '[]'::jsonb),
-    'puntos', (select count(*) from public.explorador_recolecciones where cedula=p_ced)
-  ) into v_result;
-  return v_result;
-end $$;
-
-create or replace function public.explorador_resolver_reto(p_ced text,p_clave text,p_reto_id uuid,p_respuesta text)
-returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-declare v_reto public.explorador_retos%rowtype; v_ok boolean; v_respuesta text; v_correcta text;
-begin
-  perform public._user(p_ced,p_clave);
-  if not public._explorador_es_test(p_ced) then raise exception 'No tienes acceso a la prueba de Exploradores LATAM'; end if;
-  select * into v_reto from public.explorador_retos where id=p_reto_id and activo=true;
-  if not found then raise exception 'El reto no está disponible'; end if;
-  if not public._explorador_pais_desbloqueado(p_ced,v_reto.pais_codigo) then raise exception 'Primero debes desbloquear este país'; end if;
-  if exists(select 1 from public.explorador_retos_resueltos where cedula=p_ced and reto_id=p_reto_id) then
-    return jsonb_build_object('ok',true,'ya_resuelto',true);
-  end if;
-  v_respuesta := regexp_replace(lower(trim(coalesce(p_respuesta,''))), E'\\s+', ' ', 'g');
-  v_correcta := regexp_replace(lower(trim(v_reto.respuesta)), E'\\s+', ' ', 'g');
-  v_ok := v_respuesta = v_correcta;
-  if not v_ok then raise exception 'Respuesta incorrecta. Inténtalo de nuevo'; end if;
-  insert into public.explorador_retos_resueltos(cedula,reto_id,respuesta_enviada) values(p_ced,p_reto_id,coalesce(p_respuesta,''))
-  on conflict do nothing;
-  return jsonb_build_object('ok',true,'ya_resuelto',false);
-end $$;
-
-create or replace function public.explorador_recolectar(p_ced text,p_clave text,p_producto_id uuid)
-returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-declare v_producto public.explorador_productos%rowtype; v_nueva boolean; v_rows integer;
-begin
-  perform public._user(p_ced,p_clave);
-  if not public._explorador_es_test(p_ced) then raise exception 'No tienes acceso a la prueba de Exploradores LATAM'; end if;
-  select * into v_producto from public.explorador_productos where id=p_producto_id and activo=true;
-  if not found then raise exception 'Producto no disponible'; end if;
-  if not public._explorador_pais_desbloqueado(p_ced,v_producto.pais_codigo) then raise exception 'Primero debes desbloquear este país'; end if;
-  if v_producto.reto_id is not null and not exists(select 1 from public.explorador_retos_resueltos where cedula=p_ced and reto_id=v_producto.reto_id) then
-    raise exception 'Debes superar el reto asociado antes de recolectar este producto';
-  end if;
-  insert into public.explorador_recolecciones(cedula,producto_id) values(p_ced,p_producto_id) on conflict do nothing;
-  get diagnostics v_rows = row_count;
-  v_nueva := v_rows > 0;
-  return jsonb_build_object('ok',true,'nueva',v_nueva,'puntos',1);
 end $$;
 
 create or replace function public.explorador_admin_datos(p_admin text)
@@ -205,17 +146,7 @@ end $$;
 
 revoke all on function public._explorador_pais_desbloqueado(text,text) from public, anon, authenticated;
 
-revoke all on function public._explorador_es_test(text) from public, anon, authenticated;
-revoke all on function public.explorador_test_acceso(text,text) from public;
-revoke all on function public.explorador_admin_test_config(text) from public;
-revoke all on function public.explorador_admin_asignar_test(text,text) from public;
-grant execute on function public.explorador_test_acceso(text,text) to anon, authenticated;
-grant execute on function public.explorador_admin_test_config(text) to anon, authenticated;
-grant execute on function public.explorador_admin_asignar_test(text,text) to anon, authenticated;
 
-revoke all on function public.explorador_datos(text,text) from public;
-revoke all on function public.explorador_resolver_reto(text,text,uuid,text) from public;
-revoke all on function public.explorador_recolectar(text,text,uuid) from public;
 revoke all on function public.explorador_admin_datos(text) from public;
 revoke all on function public.explorador_admin_guardar_pais(text,text,text,integer,integer,integer,boolean) from public;
 revoke all on function public.explorador_admin_guardar_reto(text,uuid,text,text,text,text,text,text) from public;
@@ -366,7 +297,6 @@ end $$;
 revoke all on function public.explorador_test_acceso(text,text) from public, anon, authenticated;
 revoke all on function public.explorador_admin_test_config(text) from public, anon, authenticated;
 revoke all on function public.explorador_admin_asignar_test(text,text) from public, anon, authenticated;
-revoke all on function public._explorador_es_test(text) from public, anon, authenticated;
 revoke all on function public.explorador_datos(text,text) from public, anon, authenticated;
 revoke all on function public.explorador_resolver_reto(text,text,uuid,text) from public, anon, authenticated;
 revoke all on function public.explorador_recolectar(text,text,uuid) from public, anon, authenticated;
