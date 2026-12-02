@@ -2591,8 +2591,6 @@ function drawUser(){
       + bloqueInsignias
       + `<div class="card"><h2 style="margin-top:0">🚀 Apartado de Misiones y Retos</h2><p class="mute">Recibes alertas al instante cuando se publica una nueva misión. Las misiones <b>obligatorias</b> no pueden omitirse y las ya <b>validadas</b> no pueden repetirse.</p></div>`
       + seccionRetosUsuario();
-}else if(userTab === 'exploradores'){
-    cuerpoUser = renderExploradores();
   }else if(userTab === 'negativos'){
     cuerpoUser = `<div class="card">
       <h2 style="margin-top:0">⚠️ Tablero General de Mal Comportamiento</h2>
@@ -4308,7 +4306,7 @@ function renderExploradores(){
 async function expMoverJugador(dir){
  const ps=(EXP_DATA?.paises||[]).filter(p=>p.activo!==false&&p.desbloqueado).sort((a,b)=>a.orden-b.orden);
  const idx=ps.findIndex(p=>p.codigo===EXP_SELECTED_COUNTRY),next=ps[idx+(Number(dir)||0)];
- if(next){EXP_SELECTED_COUNTRY=next.codigo;drawUser();}
+ if(next){EXP_SELECTED_COUNTRY=next.codigo;EXP_TESTER_MODE?drawExpTester():drawUser();}
 }
 document.addEventListener('keydown',e=>{
  if((!EXP_TESTER_MODE&&userTab!=='exploradores')||S?.a||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||''))return;
