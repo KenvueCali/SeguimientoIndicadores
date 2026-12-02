@@ -200,6 +200,14 @@ begin
 end $$;
 
 revoke all on function public._explorador_pais_desbloqueado(text,text) from public, anon, authenticated;
+revoke all on function public.explorador_datos(text,text) from public;
+revoke all on function public.explorador_resolver_reto(text,text,uuid,text) from public;
+revoke all on function public.explorador_recolectar(text,text,uuid) from public;
+revoke all on function public.explorador_admin_datos(text) from public;
+revoke all on function public.explorador_admin_guardar_pais(text,text,text,integer,integer,integer,boolean) from public;
+revoke all on function public.explorador_admin_guardar_reto(text,uuid,text,text,text,text,text,text) from public;
+revoke all on function public.explorador_admin_guardar_producto(text,uuid,text,text,text,text,uuid) from public;
+
 grant execute on function public.explorador_datos(text,text) to anon, authenticated;
 grant execute on function public.explorador_resolver_reto(text,text,uuid,text) to anon, authenticated;
 grant execute on function public.explorador_recolectar(text,text,uuid) to anon, authenticated;
