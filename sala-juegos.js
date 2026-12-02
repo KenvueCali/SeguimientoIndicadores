@@ -2,7 +2,7 @@
 (function(){
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let userState=null, adminState=null, customBirdData=null, selectedBird=null;
+  let userState=null, adminState=null, selectedBird=null;
   let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
   let keyboardBound=false, soundEnabled=true, audioCtx=null;
 
@@ -87,7 +87,6 @@
   }
   async function loadUser(){
     const c=context(); if(!c||!c.S||!c.S.ced)return;
-    customBirdData=null;try{localStorage.removeItem('sala_juegos_custom_bird');}catch(e){}
     userState=await window.rpc('sala_juegos_usuario',{p_ced:c.S.ced,p_clave:c.S.clave});
     const sel=$('sj-bird-select');
     if(sel){
@@ -123,7 +122,6 @@
   let birdImage=null;
   function chooseBird(){
     birdImage=null;
-    customBirdData=null;
     const b=(userState?.birds||[]).find(x=>x.id===selectedBird);
     if(b&&b.image){const im=new Image();im.onload=()=>{birdImage=im;drawIdle();};im.src=b.image;}
     else drawIdle();
@@ -195,26 +193,6 @@
       if(button){button.disabled=false;button.textContent='Volver a intentar';}
     }
   }
-  async function compressImage(file){
-    if(!file)return null;
-    if(!/^image\/(png|jpeg|webp)$/.test(file.type))throw new Error('Selecciona una imagen PNG, JPG o WebP.');
-    if(file.size>8*1024*1024)throw new Error('La imagen original debe pesar menos de 8 MB.');
-    const src=await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('No se pudo leer la imagen.'));rd.readAsDataURL(file);});
-    const im=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('El archivo no es una imagen válida.'));img.src=src;});
-    const scale=Math.min(1,256/Math.max(im.width,im.height));
-    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*scale));cv.height=Math.max(1,Math.round(im.height*scale));
-    cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
-    let data=cv.toDataURL('image/webp',.78);
-    if(data.length>480000)data=cv.toDataURL('image/jpeg',.68);
-    if(data.length>500000)throw new Error('La imagen optimizada sigue siendo demasiado pesada. Prueba con otra imagen.');
-    return data;
-  }
-  async function uploadUserBird(file){
-    if(!file)return;
-    try{customBirdData=await compressImage(file);let saved=false;try{localStorage.setItem('sala_juegos_custom_bird',customBirdData);saved=true;}catch(e){}chooseBird();setText('sj-bird-status',saved?'Tu imagen está lista y queda guardada en este navegador.':'Tu imagen está lista para esta sesión.');}
-    catch(e){alert(e.message);}
-  }
-  function clearCustom(){customBirdData=null;try{localStorage.removeItem('sala_juegos_custom_bird');}catch(e){}chooseBird();setText('sj-bird-status','Usando el pájaro seleccionado del catálogo.');}
   function selectBird(id){const allowed=(userState?.birds||[]).some(b=>b.id===id);selectedBird=allowed?(id||null):null;customBirdData=null;chooseBird();setText('sj-bird-status',allowed?'Pájaro seleccionado.':'Usando el pájaro clásico.');}
   async function adminLoad(){
     const c=context();if(!c?.S?.a)return;
