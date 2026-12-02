@@ -214,7 +214,7 @@
   async function savePoints(){
     const c=context(),n=Number($('sj-admin-points')?.value);
     if(!Number.isInteger(n)||n<0||n>1000){alert('Los puntos deben estar entre 0 y 1000.');return;}
-    try{await window.rpc('sala_juegos_admin_set_puntos',{p_admin:c.S.clave,p_puntos:n});await adminLoad();alert('Puntos por nuevo récord actualizados.');}
+    try{await window.rpc('sala_juegos_admin_set_puntos',{p_admin:c.S.clave,p_puntos:n});await adminLoad();alert('Puntos por superar la partida anterior actualizados.');}
     catch(e){alert(e.message);}
   }
   async function adminPreview(file){
