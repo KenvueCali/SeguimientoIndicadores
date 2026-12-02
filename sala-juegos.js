@@ -193,7 +193,7 @@
       if(button){button.disabled=false;button.textContent='Volver a intentar';}
     }
   }
-  function selectBird(id){const allowed=(userState?.birds||[]).some(b=>b.id===id);selectedBird=allowed?(id||null):null;customBirdData=null;chooseBird();setText('sj-bird-status',allowed?'Pájaro seleccionado.':'Usando el pájaro clásico.');}
+  function selectBird(id){const allowed=(userState?.birds||[]).some(b=>b.id===id);selectedBird=allowed?(id||null):null;chooseBird();setText('sj-bird-status',allowed?'Pájaro seleccionado.':'Usando el pájaro clásico.');}
   async function adminLoad(){
     const c=context();if(!c?.S?.a)return;
     adminState=await window.rpc('sala_juegos_admin_estado',{p_admin:c.S.clave});
