@@ -152,9 +152,6 @@ revoke all on function public.explorador_admin_guardar_pais(text,text,text,integ
 revoke all on function public.explorador_admin_guardar_reto(text,uuid,text,text,text,text,text,text) from public;
 revoke all on function public.explorador_admin_guardar_producto(text,uuid,text,text,text,text,uuid) from public;
 
-grant execute on function public.explorador_datos(text,text) to anon, authenticated;
-grant execute on function public.explorador_resolver_reto(text,text,uuid,text) to anon, authenticated;
-grant execute on function public.explorador_recolectar(text,text,uuid) to anon, authenticated;
 grant execute on function public.explorador_admin_datos(text) to anon, authenticated;
 grant execute on function public.explorador_admin_guardar_pais(text,text,text,integer,integer,integer,boolean) to anon, authenticated;
 grant execute on function public.explorador_admin_guardar_reto(text,uuid,text,text,text,text,text,text) to anon, authenticated;
@@ -294,12 +291,6 @@ begin
 end $$;
 
 -- Cerrar las rutas antiguas que aceptaban la clave de la cuenta normal.
-revoke all on function public.explorador_test_acceso(text,text) from public, anon, authenticated;
-revoke all on function public.explorador_admin_test_config(text) from public, anon, authenticated;
-revoke all on function public.explorador_admin_asignar_test(text,text) from public, anon, authenticated;
-revoke all on function public.explorador_datos(text,text) from public, anon, authenticated;
-revoke all on function public.explorador_resolver_reto(text,text,uuid,text) from public, anon, authenticated;
-revoke all on function public.explorador_recolectar(text,text,uuid) from public, anon, authenticated;
 revoke all on function public._explorador_tester_cedula(text) from public, anon, authenticated;
 revoke all on function public.explorador_tester_login(text,text) from public;
 revoke all on function public.explorador_tester_logout(text) from public;
