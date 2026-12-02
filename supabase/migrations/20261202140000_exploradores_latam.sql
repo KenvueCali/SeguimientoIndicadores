@@ -111,7 +111,7 @@ end $$;
 
 create or replace function public.explorador_resolver_reto(p_ced text,p_clave text,p_reto_id uuid,p_respuesta text)
 returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-declare v_reto public.explorador_retos%rowtype; v_ok boolean;
+declare v_reto public.explorador_retos%rowtype; v_ok boolean; v_respuesta text; v_correcta text;
 begin
   perform public._user(p_ced,p_clave);
   select * into v_reto from public.explorador_retos where id=p_reto_id and activo=true;
@@ -129,7 +129,7 @@ end $$;
 
 create or replace function public.explorador_recolectar(p_ced text,p_clave text,p_producto_id uuid)
 returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-declare v_producto public.explorador_productos%rowtype; v_nueva boolean;
+declare v_producto public.explorador_productos%rowtype; v_nueva boolean; v_rows integer;
 begin
   perform public._user(p_ced,p_clave);
   select * into v_producto from public.explorador_productos where id=p_producto_id and activo=true;
@@ -139,7 +139,8 @@ begin
     raise exception 'Debes superar el reto asociado antes de recolectar este producto';
   end if;
   insert into public.explorador_recolecciones(cedula,producto_id) values(p_ced,p_producto_id) on conflict do nothing;
-  get diagnostics v_nueva = row_count;
+  get diagnostics v_rows = row_count;
+  v_nueva := v_rows > 0;
   return jsonb_build_object('ok',true,'nueva',v_nueva,'puntos',1);
 end $$;
 
