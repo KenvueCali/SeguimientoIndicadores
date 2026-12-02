@@ -2418,7 +2418,7 @@ function expTesterSalirLocal(){
   sessionStorage.removeItem('explorador_test_token');EXP_TEST_TOKEN=null;EXP_DATA=null;EXP_TESTER_MODE=false;EXP_LOADING=false;
 }
 function expTesterLogin(err=''){
-  EXP_TESTER_MODE=true;S=null;D=null;app.className='';app.innerHTML=`<div class="card" style="max-width:440px;margin:9vh auto">
+  EXP_TESTER_MODE=false;S=null;D=null;app.className='';app.innerHTML=`<div class="card" style="max-width:440px;margin:9vh auto">
     <h1>🧭 Exploradores LATAM</h1><p class="mute">Acceso independiente para el usuario de pruebas. No uses la clave del sistema principal.</p>
     <label for="exp-tester-ced">Identificador</label><input id="exp-tester-ced" inputmode="numeric" autocomplete="username">
     <label for="exp-tester-key">Clave de acceso</label><input id="exp-tester-key" type="password" autocomplete="current-password">
@@ -4357,7 +4357,6 @@ document.addEventListener('click',e=>{
  if(e.target.closest('[data-exp-save-challenge]')){expAdminGuardarReto();return;}
  if(e.target.closest('[data-exp-save-product]')){expAdminGuardarProducto();return;}
  if(e.target.closest('[data-exp-admin-refresh]')){cargarExploradoresAdmin(true);return;}
- if(e.target.closest('[data-exp-assign-test]')){expAdminAsignarTest();return;}
 });
 
 function popHide(){const e=document.getElementById('pop');if(e)e.remove();const o=document.getElementById('ov'),d=document.getElementById('dw');if(o)o.remove();if(d)d.remove();popOpen=false}
