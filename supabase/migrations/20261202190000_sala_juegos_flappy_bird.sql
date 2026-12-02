@@ -128,7 +128,7 @@ security definer
 set search_path to public, extensions
 as $function$
 declare v_game public.sala_juegos_partidas%rowtype; v_record public.sala_juegos_records%rowtype;
-  v_points integer; v_reward integer := 0; v_new boolean := false;
+  v_points integer; v_reward integer := 0; v_new boolean := false; v_previous integer := 0;
   v_month text := to_char(now() at time zone 'America/Bogota','YYYY-MM');
 begin
   perform public._user(p_ced,p_clave);
@@ -151,6 +151,7 @@ begin
     values(p_ced,p_puntaje,p_puntaje,1,now(),now());
     v_new := true;
   else
+    v_previous := v_record.mejor_puntaje;
     v_new := p_puntaje > v_record.mejor_puntaje;
     if v_new then v_reward := coalesce(v_points,2); end if;
     update public.sala_juegos_records set
@@ -170,7 +171,7 @@ begin
   end if;
   select * into v_record from public.sala_juegos_records where cedula=p_ced;
   return jsonb_build_object(
-    'score',p_puntaje,'previous_record',case when v_new and v_record.partidas=1 then 0 else v_record.mejor_puntaje end,
+    'score',p_puntaje,'previous_record',v_previous,
     'record',v_record.mejor_puntaje,'new_record',v_new,'points_earned',v_reward,
     'points_per_record',coalesce(v_points,2),'points_total',v_record.puntos_acumulados,
     'sessions',v_record.partidas,'first_session',v_record.partidas=1
