@@ -120,7 +120,9 @@ begin
   if exists(select 1 from public.explorador_retos_resueltos where cedula=p_ced and reto_id=p_reto_id) then
     return jsonb_build_object('ok',true,'ya_resuelto',true);
   end if;
-  v_ok := regexp_replace(lower(trim(coalesce(p_respuesta,'')), '\s+', ' ', 'g') = regexp_replace(lower(trim(v_reto.respuesta)), '\s+', ' ', 'g');
+  v_respuesta := regexp_replace(lower(trim(coalesce(p_respuesta,''))), E'\\s+', ' ', 'g');
+  v_correcta := regexp_replace(lower(trim(v_reto.respuesta)), E'\\s+', ' ', 'g');
+  v_ok := v_respuesta = v_correcta;
   if not v_ok then raise exception 'Respuesta incorrecta. Inténtalo de nuevo'; end if;
   insert into public.explorador_retos_resueltos(cedula,reto_id,respuesta_enviada) values(p_ced,p_reto_id,coalesce(p_respuesta,''))
   on conflict do nothing;
