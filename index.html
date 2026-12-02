@@ -1876,6 +1876,7 @@ function dashboardUsuarioView(pts){
       ` : ''}
     </div>
   </div>`;
+  if(userTab==='juegos')window.salaJuegosInit?.();
 }
 
 function setUserTab(nextTab){
@@ -2508,12 +2509,15 @@ function drawUser(){
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
     ${!S.creador?'<button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
+    ${!S.creador?'<button type="button" data-user-tab="juegos" class="'+(userTab==='juegos'?'on':'')+'">🎮 Sala de juegos</button>':''}
   </div>`;
 
   const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
 
   let cuerpoUser = '';
-  if(userTab === 'avatar'){
+  if(userTab === 'juegos'){
+    cuerpoUser = window.salaJuegosHtml();
+  }else if(userTab === 'avatar'){
     cuerpoUser = `<div class="card"><h2 style="margin-top:0">🎭 Personaliza tu identidad</h2><p class="mute">Escoge el personaje que quieres usar. Tu elección aparecerá en tu perfil, comentarios y ranking.</p></div>` + avatarSelectorHtml();
   }else if(userTab === 'dashboard'){
     cuerpoUser = dashboardUsuarioView(pts);
@@ -3544,7 +3548,7 @@ function campanaAdminHtml(){
   </div>`;
 }
 
-const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',ind:'Indicadores',inc:'Incentivos'};
+const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',ind:'Indicadores',inc:'Incentivos',sala:'Sala de juegos'};
 function drawAdmin(){
   const rkAll = getRankingConsolidado((D && D.ranking) ? D.ranking : []);
   const rkFiltrado = adminFiltroEq==='global'
@@ -3636,7 +3640,8 @@ function drawAdmin(){
       <button type="button" class="sec" style="color:var(--coral)" onclick="del('indicadores',${i.id})">Borrar</button>
     </div>
   </div>`).join(''),
-  inc:()=>adminIncentivosView()}[tab]();
+  inc:()=>adminIncentivosView(),
+  sala:()=>window.salaJuegosAdminHtml()}[tab]();
 
   app.innerHTML=`
   <div class="top">
@@ -3666,6 +3671,7 @@ function drawAdmin(){
   <div class="card">${rkFiltrado.map((x,j)=>`<div class="rk"><span class="n">${j+1}</span><span>${esc(x.nombre)} ${equipoLabel(getEquipo(x.nombre, x.cedula))}</span><span>${x.puntos} pts</span></div>`).join('')}</div>`;
   if(tab==='dia')avisoFecha();
   if(tab==='inc')toggleTipoMetaForm();
+  if(tab==='sala')window.salaJuegosAdminInit?.();
 }
 
 function toggleSelectorAlgunos(){
@@ -4305,6 +4311,7 @@ async function lote(){
 
 Object.assign(window, {
   out, drawUser, drawAdmin, syncState, playTone, notify,
+  getSalaJuegosContext:()=>({S,D}),
   nivelEdit, nivelAgregar, nivelQuitar, nivelesRestaurar, guardarNiveles,
   alternarRolCreador, guardarClaveCreador, yaTieneMisionValidada,
   setUserTab, setVistaRk, setVistaNeg,
@@ -4321,5 +4328,6 @@ Object.assign(window, {
 
 S?load():login();
 </script>
+<script src="sala-juegos.js"></script>
 </body>
 </html>
