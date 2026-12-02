@@ -4054,7 +4054,8 @@ function posView(){
       const misInfo = getMisionesUsuarioPorNombre(per.nombre, per.cedula);
       const pMis = per.pts_misiones != null ? (Number(per.pts_misiones) || 0) : misInfo.puntos;
       const pInc = Number(per.pts_post) || 0;
-      const totalIntegrado = calcularPuntajeTotalIntegrado({ ...per, pts_misiones: pMis, pts_post: pInc });
+      const rankingMes = (D?.ranking || []).find(r => String(r.cedula) === String(per.cedula));
+      const totalIntegrado = Math.max(calcularPuntajeTotalIntegrado({ ...per, pts_misiones: pMis, pts_post: pInc }), Number(rankingMes?.puntos) || 0);
       const pGames = Math.max(0,totalIntegrado-pInd-pMis-pInc);
       return {
         ...per,
@@ -4115,11 +4116,11 @@ function posView(){
     </div>
   </div>`;
 
-  const ex=`<div class="exp"><div><b>1 · Puntos por indicador</b><span class="mute">Cada día que cumple un indicador suma sus puntos: ${ord.map(k=>esc(ind[k].nombre)+' '+ind[k].puntos).join(' · ')}. Un día perfecto vale ${perfect} pts.</span></div><div><b>2 · Misiones y Atenciones</b><span class="mute">Las misiones validadas suman los puntos configurados en cada reto; las atenciones increíbles aprobadas suman ${PTS_INCREIBLE} pts.</span></div><div><b>3 · Orden del ranking total</b><span class="mute">Suma Indicadores + Misiones + Atenciones increíbles de mayor a menor en ${esc(G.mes)}. Días con datos: ${nf}.</span></div></div>`;
-  const leg=`<div class="leg">${ord.map(k=>`<span><i style="background:${col(k)}"></i>${esc(ind[k].nombre)}</span>`).join('')}<span><i style="background:${MIS_COL}"></i>Misiones</span><span><i style="background:${GOLD}"></i>Atenciones increíbles</span></div>`;
+  const ex=`<div class="exp"><div><b>1 · Puntos por indicador</b><span class="mute">Cada día que cumple un indicador suma sus puntos: ${ord.map(k=>esc(ind[k].nombre)+' '+ind[k].puntos).join(' · ')}. Un día perfecto vale ${perfect} pts.</span></div><div><b>2 · Misiones y Atenciones</b><span class="mute">Las misiones validadas suman los puntos configurados en cada reto; las atenciones increíbles aprobadas suman ${PTS_INCREIBLE} pts.</span></div><div><b>3 · Orden del ranking total</b><span class="mute">Suma Indicadores + Misiones + Atenciones increíbles + Sala de juegos de mayor a menor en ${esc(G.mes)}. Días con datos: ${nf}.</span></div></div>`;
+  const leg=`<div class="leg">${ord.map(k=>`<span><i style="background:${col(k)}"></i>${esc(ind[k].nombre)}</span>`).join('')}<span><i style="background:${MIS_COL}"></i>Misiones</span><span><i style="background:${GOLD}"></i>Atenciones increíbles</span><span><i style="background:#269b59"></i>Sala de juegos</span></div>`;
   const bars=P.map((p,j)=>{
     const pMis = p._pMis;
-    return `<div class="sb"><span class="sn">${j+1}. ${esc(corto(p.nombre))}</span><div class="st" role="img" aria-label="${esc(p.nombre)}: ${p.puntos} puntos">${ord.map(k=>{const v=ip(p,k);return v?`<i style="width:${v/mx*100}%;background:${col(k)}" title="${esc(ind[k].nombre)}: ${v} pts"></i>`:''}).join('')}${pMis?`<i style="width:${pMis/mx*100}%;background:${MIS_COL}" title="Misiones: ${pMis} pts"></i>`:''}${p._pInc?`<i style="width:${p._pInc/mx*100}%;background:${GOLD}" title="Atenciones increíbles: ${p._pInc} pts"></i>`:''}</div><b>${p.puntos}</b></div>`;
+    return `<div class="sb"><span class="sn">${j+1}. ${esc(corto(p.nombre))}</span><div class="st" role="img" aria-label="${esc(p.nombre)}: ${p.puntos} puntos">${ord.map(k=>{const v=ip(p,k);return v?`<i style="width:${v/mx*100}%;background:${col(k)}" title="${esc(ind[k].nombre)}: ${v} pts"></i>`:''}).join('')}${pMis?`<i style="width:${pMis/mx*100}%;background:${MIS_COL}" title="Misiones: ${pMis} pts"></i>`:''}${p._pInc?`<i style="width:${p._pInc/mx*100}%;background:${GOLD}" title="Atenciones increíbles: ${p._pInc} pts"></i>`:''}${p._pGames?`<i style="width:${p._pGames/mx*100}%;background:#269b59" title="Sala de juegos: ${p._pGames} pts"></i>`:''}</div><b>${p.puntos}</b></div>`;
   }).join('');
   const motivo=j=>{const p=P[j];
     const fz=ord.filter(k=>p.por_indicador[k].dias_total>0).map(k=>({n:ind[k].nombre,r:p.por_indicador[k].dias_ok/p.por_indicador[k].dias_total,o:p.por_indicador[k].dias_ok,t:p.por_indicador[k].dias_total}));
