@@ -245,6 +245,7 @@ end $$;
 
 revoke all on function public._explorador_pais_desbloqueado(text,text) from public, anon, authenticated;
 
+revoke all on function public._explorador_es_test(text) from public, anon, authenticated;
 revoke all on function public.explorador_test_acceso(text,text) from public;
 revoke all on function public.explorador_admin_test_config(text) from public;
 revoke all on function public.explorador_admin_asignar_test(text,text) from public;
