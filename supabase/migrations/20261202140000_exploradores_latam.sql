@@ -1,44 +1,4 @@
 
--- Acceso controlado: un único usuario piloto hasta la aprobación de publicación.
-create table if not exists public.explorador_test_config (
-  id boolean primary key default true check (id=true),
-  cedula_test text references public.usuarios(cedula) on delete set null,
-  actualizado_en timestamptz not null default now()
-);
-insert into public.explorador_test_config(id,cedula_test) values(true,null) on conflict(id) do nothing;
-revoke all on public.explorador_test_config from public, anon, authenticated;
-
-create or replace function public._explorador_es_test(p_ced text)
-returns boolean language sql stable security definer set search_path=public,extensions as $$
-  select exists(select 1 from public.explorador_test_config where id=true and cedula_test=p_ced)
-$$;
-
-create or replace function public.explorador_test_acceso(p_ced text,p_clave text)
-returns boolean language plpgsql security definer set search_path=public,extensions as $$
-begin
-  perform public._user(p_ced,p_clave);
-  return public._explorador_es_test(p_ced);
-end $$;
-
-create or replace function public.explorador_admin_test_config(p_admin text)
-returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-begin
-  perform public._admin(p_admin);
-  return (select jsonb_build_object('cedula_test',c.cedula_test,'actualizado_en',c.actualizado_en,
-    'nombre_test',(select u.nombre from public.usuarios u where u.cedula=c.cedula_test))
-    from public.explorador_test_config c where c.id=true);
-end $$;
-
-create or replace function public.explorador_admin_asignar_test(p_admin text,p_ced text)
-returns void language plpgsql security definer set search_path=public,extensions as $$
-begin
-  perform public._admin(p_admin);
-  if p_ced is not null and not exists(select 1 from public.usuarios where cedula=trim(p_ced)) then
-    raise exception 'No existe un usuario con esa cédula';
-  end if;
-  update public.explorador_test_config set cedula_test=nullif(trim(coalesce(p_ced,'')),''),actualizado_en=now() where id=true;
-end $$;
-
 -- Exploradores LATAM: schema and RPCs for the 2D exploration game.
 -- This migration is intentionally stored in the feature branch only; it has NOT been applied to Supabase.
 
@@ -76,7 +36,7 @@ create table if not exists public.explorador_productos (
 );
 
 create table if not exists public.explorador_retos_resueltos (
-  cedula text not null references public.usuarios(cedula) on delete cascade,
+  cedula text not null,
   reto_id uuid not null references public.explorador_retos(id) on delete cascade,
   respuesta_enviada text not null default '',
   resuelto_en timestamptz not null default now(),
@@ -268,3 +228,156 @@ grant execute on function public.explorador_admin_datos(text) to anon, authentic
 grant execute on function public.explorador_admin_guardar_pais(text,text,text,integer,integer,integer,boolean) to anon, authenticated;
 grant execute on function public.explorador_admin_guardar_reto(text,uuid,text,text,text,text,text,text) to anon, authenticated;
 grant execute on function public.explorador_admin_guardar_producto(text,uuid,text,text,text,text,uuid) to anon, authenticated;
+
+
+-- Acceso independiente del sistema principal. La clave de alta entropía se almacena
+-- como SHA-256 con sal aleatoria; nunca se guarda ni se expone en texto plano.
+create table if not exists public.explorador_testers (
+  cedula text primary key,
+  password_salt bytea not null,
+  password_hash bytea not null,
+  activo boolean not null default true,
+  creado_en timestamptz not null default now()
+);
+create table if not exists public.explorador_tester_sesiones (
+  token_hash bytea primary key,
+  cedula text not null references public.explorador_testers(cedula) on delete cascade,
+  expira_en timestamptz not null,
+  creado_en timestamptz not null default now()
+);
+create index if not exists explorador_tester_sesiones_expira_idx
+  on public.explorador_tester_sesiones(expira_en);
+alter table public.explorador_testers enable row level security;
+alter table public.explorador_tester_sesiones enable row level security;
+revoke all on public.explorador_testers, public.explorador_tester_sesiones from public, anon, authenticated;
+
+-- Cuenta piloto preconfigurada. Solo se conserva el hash; el secreto se comparte
+-- por separado con el usuario responsable del tester.
+insert into public.explorador_testers(cedula,password_salt,password_hash,activo)
+values (
+  '1233499494',
+  decode('4b9cf5210779044a8c12216fddb0b399','hex'),
+  decode('3f082752f1467a7400e5644006089afd79d956192bdc984c583421e9138efbd2','hex'),
+  true
+)
+on conflict (cedula) do nothing;
+
+create or replace function public._explorador_tester_cedula(p_token text)
+returns text language sql stable security definer set search_path=public,extensions as $$
+  select s.cedula
+  from public.explorador_tester_sesiones s
+  join public.explorador_testers t on t.cedula=s.cedula and t.activo
+  where s.token_hash=digest(convert_to(coalesce(p_token,''),'UTF8'),'sha256')
+    and s.expira_en > now()
+  limit 1
+$$;
+
+create or replace function public.explorador_tester_login(p_cedula text,p_clave text)
+returns jsonb language plpgsql security definer set search_path=public,extensions as $$
+declare v_t public.explorador_testers%rowtype; v_token text; v_expira timestamptz;
+begin
+  select * into v_t from public.explorador_testers
+    where cedula=trim(coalesce(p_cedula,'')) and activo;
+  if not found or p_clave is null or
+     digest(v_t.password_salt || convert_to(p_clave,'UTF8'),'sha256') <> v_t.password_hash then
+    raise exception 'Identificador o clave de Exploradores LATAM incorrectos';
+  end if;
+  delete from public.explorador_tester_sesiones
+    where cedula=v_t.cedula and (expira_en <= now() or creado_en < now()-interval '1 day');
+  v_token := encode(gen_random_bytes(32),'hex');
+  v_expira := now()+interval '8 hours';
+  insert into public.explorador_tester_sesiones(token_hash,cedula,expira_en)
+    values(digest(convert_to(v_token,'UTF8'),'sha256'),v_t.cedula,v_expira);
+  return jsonb_build_object('token',v_token,'expira_en',v_expira);
+end $$;
+
+create or replace function public.explorador_tester_logout(p_token text)
+returns boolean language plpgsql security definer set search_path=public,extensions as $$
+begin
+  delete from public.explorador_tester_sesiones
+   where token_hash=digest(convert_to(coalesce(p_token,''),'UTF8'),'sha256');
+  return true;
+end $$;
+
+-- Las operaciones del juego aceptan exclusivamente el token independiente.
+create or replace function public.explorador_datos(p_token text)
+returns jsonb language plpgsql security definer set search_path=public,extensions as $$
+declare v_result jsonb; v_ced text;
+begin
+  v_ced := public._explorador_tester_cedula(p_token);
+  if v_ced is null then raise exception 'La sesión de prueba venció. Ingresa nuevamente'; end if;
+  select jsonb_build_object(
+    'paises', coalesce((select jsonb_agg(jsonb_build_object(
+      'codigo',p.codigo,'nombre',p.nombre,'orden',p.orden,'activo',p.activo,
+      'requisito_productos_siguiente',p.requisito_productos_siguiente,
+      'requisito_retos_siguiente',p.requisito_retos_siguiente,
+      'desbloqueado',public._explorador_pais_desbloqueado(v_ced,p.codigo),
+      'productos_recolectados',(select count(*) from public.explorador_recolecciones r join public.explorador_productos pr on pr.id=r.producto_id where r.cedula=v_ced and pr.pais_codigo=p.codigo),
+      'retos_resueltos',(select count(*) from public.explorador_retos_resueltos rr join public.explorador_retos rt on rt.id=rr.reto_id where rr.cedula=v_ced and rt.pais_codigo=p.codigo)
+    ) order by p.orden) from public.explorador_paises p where p.activo), '[]'::jsonb),
+    'productos', coalesce((select jsonb_agg(jsonb_build_object('id',pr.id,'pais_codigo',pr.pais_codigo,'marca',pr.marca,'nombre',pr.nombre,'imagen_url',pr.imagen_url,'reto_id',pr.reto_id,'recolectado',exists(select 1 from public.explorador_recolecciones r where r.cedula=v_ced and r.producto_id=pr.id)) order by pr.creado_en) from public.explorador_productos pr where pr.activo), '[]'::jsonb),
+    'retos', coalesce((select jsonb_agg(jsonb_build_object('id',rt.id,'pais_codigo',rt.pais_codigo,'titulo',rt.titulo,'tipo',rt.tipo,'enunciado',rt.enunciado,'pista',rt.pista,'resuelto',exists(select 1 from public.explorador_retos_resueltos rr where rr.cedula=v_ced and rr.reto_id=rt.id)) order by rt.creado_en) from public.explorador_retos rt where rt.activo), '[]'::jsonb),
+    'puntos', (select count(*) from public.explorador_recolecciones where cedula=v_ced)
+  ) into v_result;
+  return v_result;
+end $$;
+
+create or replace function public.explorador_resolver_reto(p_token text,p_reto_id uuid,p_respuesta text)
+returns jsonb language plpgsql security definer set search_path=public,extensions as $$
+declare v_reto public.explorador_retos%rowtype; v_ok boolean; v_respuesta text; v_correcta text; v_ced text;
+begin
+  v_ced := public._explorador_tester_cedula(p_token);
+  if v_ced is null then raise exception 'La sesión de prueba venció. Ingresa nuevamente'; end if;
+  select * into v_reto from public.explorador_retos where id=p_reto_id and activo=true;
+  if not found then raise exception 'El reto no está disponible'; end if;
+  if not public._explorador_pais_desbloqueado(v_ced,v_reto.pais_codigo) then raise exception 'Primero debes desbloquear este país'; end if;
+  if exists(select 1 from public.explorador_retos_resueltos where cedula=v_ced and reto_id=p_reto_id) then
+    return jsonb_build_object('ok',true,'ya_resuelto',true);
+  end if;
+  v_respuesta := regexp_replace(lower(trim(coalesce(p_respuesta,''))), E'\\s+', ' ', 'g');
+  v_correcta := regexp_replace(lower(trim(v_reto.respuesta)), E'\\s+', ' ', 'g');
+  v_ok := v_respuesta = v_correcta;
+  if not v_ok then raise exception 'Respuesta incorrecta. Inténtalo de nuevo'; end if;
+  insert into public.explorador_retos_resueltos(cedula,reto_id,respuesta_enviada)
+    values(v_ced,p_reto_id,coalesce(p_respuesta,'')) on conflict do nothing;
+  return jsonb_build_object('ok',true,'ya_resuelto',false);
+end $$;
+
+create or replace function public.explorador_recolectar(p_token text,p_producto_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,extensions as $$
+declare v_producto public.explorador_productos%rowtype; v_nueva boolean; v_rows integer; v_ced text;
+begin
+  v_ced := public._explorador_tester_cedula(p_token);
+  if v_ced is null then raise exception 'La sesión de prueba venció. Ingresa nuevamente'; end if;
+  select * into v_producto from public.explorador_productos where id=p_producto_id and activo=true;
+  if not found then raise exception 'Producto no disponible'; end if;
+  if not public._explorador_pais_desbloqueado(v_ced,v_producto.pais_codigo) then raise exception 'Primero debes desbloquear este país'; end if;
+  if v_producto.reto_id is not null and not exists(
+    select 1 from public.explorador_retos_resueltos where cedula=v_ced and reto_id=v_producto.reto_id
+  ) then raise exception 'Debes superar el reto asociado antes de recolectar este producto'; end if;
+  insert into public.explorador_recolecciones(cedula,producto_id)
+    values(v_ced,p_producto_id) on conflict do nothing;
+  get diagnostics v_rows = row_count;
+  v_nueva := v_rows > 0;
+  return jsonb_build_object('ok',true,'nueva',v_nueva,'puntos',1);
+end $$;
+
+-- Cerrar las rutas antiguas que aceptaban la clave de la cuenta normal.
+revoke all on function public.explorador_test_acceso(text,text) from public, anon, authenticated;
+revoke all on function public.explorador_admin_test_config(text) from public, anon, authenticated;
+revoke all on function public.explorador_admin_asignar_test(text,text) from public, anon, authenticated;
+revoke all on function public._explorador_es_test(text) from public, anon, authenticated;
+revoke all on function public.explorador_datos(text,text) from public, anon, authenticated;
+revoke all on function public.explorador_resolver_reto(text,text,uuid,text) from public, anon, authenticated;
+revoke all on function public.explorador_recolectar(text,text,uuid) from public, anon, authenticated;
+revoke all on function public._explorador_tester_cedula(text) from public, anon, authenticated;
+revoke all on function public.explorador_tester_login(text,text) from public;
+revoke all on function public.explorador_tester_logout(text) from public;
+revoke all on function public.explorador_datos(text) from public;
+revoke all on function public.explorador_resolver_reto(text,uuid,text) from public;
+revoke all on function public.explorador_recolectar(text,uuid) from public;
+grant execute on function public.explorador_tester_login(text,text) to anon, authenticated;
+grant execute on function public.explorador_tester_logout(text) to anon, authenticated;
+grant execute on function public.explorador_datos(text) to anon, authenticated;
+grant execute on function public.explorador_resolver_reto(text,uuid,text) to anon, authenticated;
+grant execute on function public.explorador_recolectar(text,uuid) to anon, authenticated;
