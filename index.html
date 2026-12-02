@@ -350,58 +350,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(max-width:420px){.avatar-settings{padding:12px}.avatar-option{padding:9px 3px}.avatar-option img{width:62px;height:62px}.avatar-option span{font-size:.73rem}.avatar-preview{gap:12px;padding:12px}.avatar-preview-image img{width:100px;height:100px}}
 
 
-/* Exploradores LATAM */
-.exp-hero{background:linear-gradient(135deg,#123c52,#087e78 58%,#d39a34);color:#fff;border-radius:18px;padding:22px;margin-bottom:14px;position:relative;overflow:hidden}
-.exp-hero h2{font-size:1.6rem;margin:0 0 5px;color:#fff}.exp-hero p{margin:0;color:#e0f4ee;max-width:650px}
-.exp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.exp-stat{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:10px}.exp-stat b{display:block;font-size:1.5rem;line-height:1.2}.exp-stat span{font-size:.78rem;color:#e0f4ee}
-.exp-world{position:relative;min-height:420px;border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 48% 44%,#e0f3e8 0,#c4e3d6 44%,#a8d0cb 100%);border:1px solid #8dbdb1;margin:12px 0 16px;color:#174c50}
-.exp-world svg{position:absolute;inset:0;width:100%;height:100%;opacity:.8}
-.exp-node{position:absolute;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:999px;width:42px;height:42px;padding:0;background:#0e8f83;color:#fff;box-shadow:0 3px 10px #164d4d55;font-size:1rem;z-index:2}
-.exp-node.locked{background:#84969b;filter:grayscale(.7);opacity:.8}.exp-node.active{background:#e0a526;color:#1d1808;box-shadow:0 0 0 5px #e0a52655,0 4px 14px #164d4d66;z-index:3}.exp-node.done{background:#176a50}
-.exp-player{position:absolute;z-index:5;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 4px 4px #123b3b66)}.exp-player img{width:44px;height:44px;border:3px solid #fff;box-shadow:0 2px 9px #123b3b66}.exp-controls{margin:0 0 12px;gap:8px}.exp-controls button{padding:7px 12px}
-.exp-node small{position:absolute;top:39px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#16494b;font-size:.66rem;font-weight:800;text-shadow:0 1px #fff;max-width:95px;overflow:hidden;text-overflow:ellipsis}
-.exp-country-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
-.exp-country{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;text-align:left;color:var(--ink);display:flex;align-items:center;gap:8px;min-width:0}
-.exp-country:disabled{opacity:.55;cursor:not-allowed;transform:none}.exp-country.selected{border:2px solid var(--gold);background:rgba(224,165,38,.09)}
-.exp-country .flag{font-size:1.5rem}.exp-country .cname{font-weight:800;font-size:.88rem;display:block}.exp-country .cmeta{font-size:.72rem;color:var(--mute);display:block}
-.exp-panel{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:16px;margin:12px 0}
-.exp-panel h3{margin:0 0 6px}.exp-progress{height:9px;background:var(--line);border-radius:8px;overflow:hidden;margin:7px 0}.exp-progress i{display:block;height:100%;background:linear-gradient(90deg,#0e8f83,#e0a526);border-radius:8px}
-.exp-product-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}
-.exp-product{border:1px solid var(--line);border-radius:13px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
-.exp-product img{width:100%;height:104px;object-fit:contain;background:#fff;border-radius:9px}
-.exp-product .brand{font-size:.72rem;font-weight:800;letter-spacing:.04em;color:var(--teal);text-transform:uppercase}.exp-product .pname{font-weight:800}.exp-product button{margin-top:auto}
-.exp-challenge{border:1px solid var(--line);border-left:5px solid var(--purple);border-radius:12px;padding:13px;margin:8px 0;background:var(--card)}.exp-challenge.solved{border-left-color:var(--teal);background:rgba(14,143,131,.06)}
-.exp-admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.exp-admin-item{padding:9px;border:1px solid var(--line);border-radius:9px;margin:6px 0;font-size:.86rem}
-@media(max-width:650px){.exp-world{min-height:330px}.exp-node{width:34px;height:34px;font-size:.82rem}.exp-node small{font-size:.58rem;top:32px}.exp-admin-grid{grid-template-columns:1fr}.exp-stat b{font-size:1.2rem}}
-
-
-/* Exploradores LATAM · escena isométrica */
-#exploradores-game-root{width:100%;margin:0 auto 20px}
-.game-shell{position:relative;background:#f6fbf5;border:1px solid #dcebe0;border-radius:22px;overflow:hidden;color:#173d35;box-shadow:0 12px 35px #163d3012}
-.game-topbar{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:17px 20px;background:#173d35;color:#fff;flex-wrap:wrap}
-.game-brand{display:flex;align-items:center;gap:11px}.game-brand>span{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#f2c96d;color:#173d35;font-size:1.4rem}.game-brand b{display:block;letter-spacing:.09em;font-size:.85rem}.game-brand small,.game-top-stats small{display:block;color:#c5dfd0;font-size:.72rem}
-.game-top-stats{display:flex;gap:20px}.game-top-stats span{font-size:.9rem}.game-top-stats b{font-size:1.1rem}
-.game-zone-tabs{display:flex;gap:8px;padding:12px 18px;background:#e9f3e9;border-bottom:1px solid #d7e8dc;flex-wrap:wrap}.game-zone-tabs button{background:transparent;color:#44695a;border:1px solid transparent;padding:8px 13px;font-size:.86rem}.game-zone-tabs button.active{background:#fff;border-color:#c9dfd0;color:#173d35;box-shadow:0 2px 7px #153d3010}
-.game-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr);gap:15px;padding:15px}.game-main{min-width:0}.game-scene{height:470px;position:relative;overflow:hidden;border-radius:17px;isolation:isolate;background:#bfe1d4;cursor:crosshair;box-shadow:inset 0 0 0 1px #ffffff80}
-.game-sky{position:absolute;inset:0 0 43%;background:linear-gradient(#bce5e2,#e4efcb 90%)}.game-hills{position:absolute;left:-7%;right:-8%;top:18%;height:33%;background:#79b68a;clip-path:polygon(0 80%,10% 38%,21% 57%,34% 10%,47% 50%,61% 18%,76% 58%,89% 21%,100% 65%,100% 100%,0 100%);opacity:.8}
-.game-ground{position:absolute;inset:31% -10% -12%;background:linear-gradient(160deg,#9bc88d,#6fae79 50%,#4e966c);clip-path:polygon(50% 0,100% 29%,50% 100%,0 29%);transform:scale(1.18)}.game-ground:before{content:"";position:absolute;inset:13% 15% 15%;background:#a9d19b;clip-path:polygon(50% 0,100% 30%,50% 100%,0 30%);opacity:.5}
-.game-ground-path{position:absolute;left:33%;top:9%;width:37%;height:93%;background:#d9c99c;clip-path:polygon(42% 0,66% 0,100% 100%,0 100%);opacity:.95;transform:rotate(12deg)}.game-ground-water{position:absolute;right:7%;top:14%;width:18%;height:95%;background:#77c5d0;clip-path:polygon(20% 0,90% 0,45% 100%,0 100%);opacity:.7}.game-scene.plaza .game-ground-path{left:34%;top:6%;width:35%;height:100%;transform:rotate(-8deg)}.game-scene.plaza .game-ground-water{display:none}.game-scene.jungle .game-ground{background:linear-gradient(160deg,#83b777,#4f985f 55%,#32754f)}.game-scene.jungle .game-ground-path{background:#c6b17e;width:30%;left:37%;transform:rotate(-17deg)}
-.game-decor{position:absolute;z-index:2;font-size:clamp(2rem,5vw,4rem);filter:drop-shadow(0 5px 2px #234d2c33);pointer-events:none}.decor-a{left:9%;top:12%}.decor-b{left:76%;top:25%}.decor-c{left:83%;top:65%}.decor-d{left:17%;top:70%;font-size:2rem}
-.game-actor,.game-player{position:absolute;z-index:5;transform:translate(-50%,-75%);display:flex;flex-direction:column;align-items:center;gap:1px;background:transparent!important;color:#173d35!important;border:0!important;padding:0!important;min-width:0;white-space:nowrap;cursor:pointer}.game-actor:hover{transform:translate(-50%,-80%) scale(1.06)}.game-actor-shadow{width:34px;height:10px;border-radius:50%;background:#264b3140;position:absolute;bottom:17px;z-index:-1}.game-actor-sprite{font-size:2.4rem;line-height:1.2;filter:drop-shadow(0 3px 2px #244d3440);animation:gameBob 2.6s ease-in-out infinite}.game-actor-label,.game-player>span{font-size:.67rem;font-weight:800;background:#fff;padding:2px 7px;border-radius:20px;box-shadow:0 2px 7px #1d493022}.game-talk-mark{position:absolute;top:-10px;right:-12px;background:#fff;color:#e3a82e;border-radius:9px;padding:0 5px;font-weight:900;box-shadow:0 2px 5px #173d3520}.game-object-sprite{font-size:2rem;filter:drop-shadow(0 3px 2px #244d3440);animation:gameBob 3.1s ease-in-out infinite}.game-actor.object{z-index:4}.game-player{z-index:7;pointer-events:none;transition:left .42s ease,top .42s ease}.game-player img{width:48px;height:48px;object-fit:contain;filter:drop-shadow(0 4px 3px #244d3450)}.game-player>span{background:#173d35;color:#fff;font-size:.64rem}
-@keyframes gameBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-.game-scene-caption{position:absolute;z-index:9;left:13px;top:12px;display:flex;flex-direction:column;background:#ffffffdb;padding:7px 11px;border-radius:10px;box-shadow:0 2px 8px #244d3410}.game-scene-caption b{font-size:.9rem}.game-scene-caption span{font-size:.7rem;color:#577565}
-.game-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 2px;color:#577565;font-size:.75rem}.game-controls kbd{display:inline-block;background:#e3eee5;border:1px solid #cbdccf;border-radius:4px;padding:1px 5px;margin-right:2px;font:inherit}.game-guide{padding:7px 10px;font-size:.75rem;background:#e5f1e7;color:#315c49}.game-help{padding:12px 14px;background:#fff;border:1px solid #dce8dc;border-radius:12px;font-size:.82rem;margin-bottom:8px}.game-help p{margin:4px 0 0;color:#567363}
-.game-side{background:#edf5ed;border:1px solid #dceade;border-radius:15px;padding:13px;min-width:0}.game-side-head{display:flex;align-items:center;gap:9px;padding:3px 2px 12px;border-bottom:1px solid #d7e7da;margin-bottom:11px}.game-side-head>span{font-size:1.5rem}.game-side-head b,.game-side-head small{display:block}.game-side-head small{font-size:.72rem;color:#65806e}.game-mission-card{background:#fff;border:1px solid #d9e8db;border-radius:13px;padding:13px;margin-bottom:10px}.game-card-kicker{font-size:.63rem;font-weight:900;letter-spacing:.1em;color:#8b9d68}.game-mission-card h3{font-size:1rem;margin:4px 0}.game-mission-card p{font-size:.79rem;color:#5c7666;margin:5px 0 9px}.game-mission-status{display:inline-block;border-radius:20px;padding:3px 8px;background:#f3eddb;color:#8a6c2a;font-size:.68rem;font-weight:800}.game-mission-status.active{background:#e3f0e6;color:#28704b}.game-mission-status.completed{background:#e6e9f6;color:#4b5e9a}.game-objectives{display:grid;gap:6px;margin:11px 0}.game-objective{display:flex;gap:7px;font-size:.76rem;color:#7c8d80}.game-objective.done{color:#27744a;font-weight:800}.game-hint{font-size:.76rem;background:#fff8df;border-left:3px solid #e6ba55;padding:8px;margin:8px 0;color:#705c2a}.game-instructions{font-size:.76rem!important}.game-reward{font-size:.73rem;font-weight:800;color:#9b762a;border-top:1px solid #edf1e8;padding-top:8px;margin-top:9px}.game-btn{display:inline-flex;align-items:center;justify-content:center;background:#287a57;color:#fff;padding:8px 12px;font-size:.77rem;border-radius:8px;margin-top:5px}.game-btn.secondary{background:#e7f0e7;color:#3c654d}.game-btn:disabled{opacity:.45;cursor:not-allowed}.game-empty{font-size:.8rem;color:#6d8374;background:#fff;border-radius:11px;padding:13px}
-.game-dialog-backdrop{position:absolute;z-index:20;inset:0;background:#173d3555;display:grid;place-items:center;padding:15px}.game-dialog{width:min(430px,100%);background:#fff;border:2px solid #e2c67b;border-radius:17px;padding:16px;box-shadow:0 18px 55px #163b2b40;color:#244d3b}.game-dialog-head{display:flex;align-items:center;gap:10px}.game-npc-portrait{width:45px;height:45px;display:grid;place-items:center;border-radius:14px;background:#eaf4e9;font-size:1.7rem}.game-dialog-head b,.game-dialog-head small{display:block}.game-dialog-head small{font-size:.72rem;color:#708879}.game-dialog-x{margin-left:auto;background:transparent;color:#5c7564;font-size:1.5rem;padding:0 7px}.game-bubble{position:relative;margin:14px 0 10px;background:#f0f7ef;border-radius:13px;padding:13px;font-size:.87rem;line-height:1.5}.game-bubble:before{content:"";position:absolute;top:-7px;left:23px;width:14px;height:14px;background:#f0f7ef;transform:rotate(45deg)}.game-dialog-mission{border-top:1px solid #e4ede3;padding-top:10px;font-size:.8rem}.game-dialog-mission p{margin:4px 0 7px;color:#68806f}.game-dialog-note{font-size:.75rem;color:#718777}
-.game-toast{position:fixed;z-index:100;bottom:22px;left:50%;transform:translateX(-50%);background:#173d35;color:#fff;border-radius:12px;padding:10px 16px;box-shadow:0 8px 25px #102e2540;font-size:.82rem;max-width:min(90vw,500px)}.game-loading,.game-error,.game-unpublished{background:#fff;border:1px solid #dcebe0;border-radius:16px;padding:28px;text-align:center;color:#315b47}.game-error p,.game-unpublished p{color:#668071}.game-unpublished-icon{font-size:2.8rem}.game-unpublished span{font-size:.75rem;color:#8b9a8d}
-@media(max-width:820px){.game-layout{grid-template-columns:1fr}.game-scene{height:410px}.game-side{order:2}.game-top-stats{gap:10px}}@media(max-width:520px){.game-layout{padding:9px}.game-topbar{padding:13px}.game-scene{height:360px}.game-zone-tabs{padding:8px}.game-zone-tabs button{font-size:.76rem;padding:7px 9px}.game-controls{font-size:.68rem}.game-scene-caption{max-width:80%}.game-scene-caption span{font-size:.64rem}}
-
 </style>
 </head>
 <body>
 <div id="toast-box" aria-live="polite"></div>
 <main id="app"></main>
-<script src="exploradores-game.js"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -2439,43 +2392,6 @@ function lanzarConfeti(){
 }
 
 
-function expTesterSalirLocal(){
-  sessionStorage.removeItem('explorador_test_token');EXP_TEST_TOKEN=null;EXP_DATA=null;EXP_TESTER_MODE=false;EXP_LOADING=false;
-}
-function expTesterLogin(err=''){
-  EXP_TESTER_MODE=false;S=null;D=null;app.className='';app.innerHTML=`<div class="card" style="max-width:440px;margin:9vh auto">
-    <h1>🧭 Exploradores LATAM</h1><p class="mute">Acceso independiente para el usuario de pruebas. No uses la clave del sistema principal.</p>
-    <label for="exp-tester-ced">Identificador</label><input id="exp-tester-ced" inputmode="numeric" autocomplete="username">
-    <label for="exp-tester-key">Clave de acceso</label><input id="exp-tester-key" type="password" autocomplete="current-password">
-    <p class="err">${esc(err)}</p><button type="button" id="exp-tester-go">Entrar al mundo</button>
-  </div>`;
-  document.getElementById('exp-tester-go').onclick=expTesterEntrar;
-  document.getElementById('exp-tester-key').addEventListener('keydown',e=>{if(e.key==='Enter')expTesterEntrar();});
-}
-async function expTesterEntrar(){
-  const ced=document.getElementById('exp-tester-ced')?.value.trim(),clave=document.getElementById('exp-tester-key')?.value;
-  if(!ced||!clave){expTesterLogin('Ingresa tu identificador y tu clave.');return;}
-  const btn=document.getElementById('exp-tester-go');if(btn)btn.disabled=true;
-  try{
-    const r=await rpc('explorador_tester_login',{p_cedula:ced,p_clave:clave});
-    EXP_TEST_TOKEN=r.token;sessionStorage.setItem('explorador_test_token',EXP_TEST_TOKEN);
-    EXP_TESTER_MODE=true;EXP_DATA=null;EXP_SELECTED_COUNTRY='CO';await cargarExploradores(true);
-  }catch(e){expTesterLogin(e.message||'No fue posible iniciar sesión.');}
-}
-function drawExpTester(){
-  if(!EXP_TESTER_MODE)return;
-  app.className='wide';
-  app.innerHTML='<div class="top"><div><b>🧭 Exploradores LATAM</b><div class="mute">Entorno independiente de pruebas</div></div><button type="button" class="sec" id="exp-tester-out">Cerrar sesión</button></div>'+renderExploradores();
-  document.getElementById('exp-tester-out')?.addEventListener('click',async()=>{
-    try{await rpc('explorador_tester_logout',{p_token:EXP_TEST_TOKEN});}catch(e){}
-    expTesterSalirLocal();expTesterLogin();
-  });
-}
-async function expTesterBoot(){
-  EXP_TESTER_MODE=true;S=null;D=null;
-  if(EXP_TEST_TOKEN){await cargarExploradores(true);}else{expTesterLogin();}
-}
-
 document.addEventListener('click',e=>{
  const choice=e.target.closest('[data-avatar-choice]');
  if(choice){avatarSeleccionado=avatarIdValido(choice.getAttribute('data-avatar-choice'));drawUser();return;}
@@ -2591,15 +2507,13 @@ function drawUser(){
     <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
-    ${!S.creador?'<button type="button" data-user-tab="exploradores" class="'+(userTab==='exploradores'?'on':'')+'">🧭 Exploradores LATAM</button><button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
+    ${!S.creador?'<button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
   </div>`;
 
   const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
 
   let cuerpoUser = '';
-  if(userTab === 'exploradores'){
-    cuerpoUser = renderExploradores();
-  }else if(userTab === 'avatar'){
+  if(userTab === 'avatar'){
     cuerpoUser = `<div class="card"><h2 style="margin-top:0">🎭 Personaliza tu identidad</h2><p class="mute">Escoge el personaje que quieres usar. Tu elección aparecerá en tu perfil, comentarios y ranking.</p></div>` + avatarSelectorHtml();
   }else if(userTab === 'dashboard'){
     cuerpoUser = dashboardUsuarioView(pts);
@@ -3630,7 +3544,7 @@ function campanaAdminHtml(){
   </div>`;
 }
 
-const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',game:'Exploradores LATAM',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',ind:'Indicadores',inc:'Incentivos'};
+const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',ind:'Indicadores',inc:'Incentivos'};
 function drawAdmin(){
   const rkAll = getRankingConsolidado((D && D.ranking) ? D.ranking : []);
   const rkFiltrado = adminFiltroEq==='global'
@@ -3665,7 +3579,6 @@ function drawAdmin(){
     <button type="button" onclick='evaluar(${Number(p.id)}, true, ${jsArg(res.cedula)}, ${jsArg(p.caso||'')})'>Aprobar a ${esc(corto(res.nombre))} (+${PTS_INCREIBLE} pts)</button> <button type="button" class="sec" onclick='evaluar(${Number(p.id)}, false, ${jsArg(res.cedula)}, ${jsArg(p.caso||'')})'>Enviar feedback a ${esc(corto(res.nombre))}</button></div>`;
     }).join('')||'<p class="mute">No hay postulaciones pendientes.</p>'}`,
   mis:()=>adminMisionesView(),
-  game:()=>adminExploradoresView(),
   neg:()=>adminNegativosView(),
   dia:()=>`<div class="card"><label for="fe">Fecha</label><input id="fe" type="date" value="${new Date().toISOString().slice(0,10)}" oninput="avisoFecha()"><p id="aw" class="err" style="min-height:0"></p>
     <p class="mute">Una línea por registro: <code>cédula,indicador,1</code> (opcionales: <code>,promotores,detractores</code>).<br>Indicadores: ${indicadoresList.map(i=>esc(i.nombre)).join(', ')||'(crea uno primero)'}</p>
@@ -4296,175 +4209,6 @@ function misInd(){
 }
 
 
-/* ==================== EXPLORADORES LATAM ==================== */
-let EXP_DATA=null, EXP_ADMIN_DATA=null, EXP_LOADING=false, EXP_ADMIN_LOADING=false, EXP_SELECTED_COUNTRY='CO', EXP_USER_CEDULA=null, EXP_TEST_TOKEN=sessionStorage.getItem('explorador_test_token')||null, EXP_TESTER_MODE=false;
-const EXP_FLAGS={CO:'🇨🇴',MX:'🇲🇽',BR:'🇧🇷',AR:'🇦🇷',CL:'🇨🇱',PE:'🇵🇪',EC:'🇪🇨',VE:'🇻🇪',BO:'🇧🇴',PY:'🇵🇾',UY:'🇺🇾',PA:'🇵🇦',CR:'🇨🇷',NI:'🇳🇮',HN:'🇭🇳',SV:'🇸🇻',GT:'🇬🇹',CU:'🇨🇺',DO:'🇩🇴',HT:'🇭🇹'};
-const EXP_COORDS={MX:[23,12],GT:[36,22],HN:[42,25],SV:[37,29],NI:[43,32],CR:[47,36],PA:[50,40],CO:[55,46],VE:[65,43],EC:[53,53],PE:[57,61],BO:[65,66],BR:[75,59],PY:[70,74],CL:[61,82],AR:[69,84],UY:[79,81],CU:[56,19],DO:[70,26],HT:[65,29]};
-async function cargarExploradores(force=false){
-  if(EXP_LOADING||(!EXP_TESTER_MODE&&(!S||S.a||S.creador)))return;
-  if(EXP_TESTER_MODE){if(EXP_DATA&&!force)return;}
-  else{if(EXP_USER_CEDULA!==String(S.ced)){EXP_DATA=null;EXP_USER_CEDULA=String(S.ced);}if(EXP_DATA&&!force)return;}
-  EXP_LOADING=true;
-  try{EXP_DATA=await rpc('explorador_datos',EXP_TESTER_MODE?{p_token:EXP_TEST_TOKEN}:{p_ced:S.ced,p_clave:S.clave});}
-  catch(e){if(EXP_TESTER_MODE&&/sesión.*venció/i.test(e.message||'')){expTesterSalirLocal();expTesterLogin('La sesión venció. Ingresa nuevamente.');return;}notify('No se pudo abrir Exploradores LATAM',e.message,'warn');}
-  finally{EXP_LOADING=false;if(EXP_TESTER_MODE)drawExpTester();else if(userTab==='exploradores')drawUser();}
-}
-async function cargarExploradoresAdmin(force=false){
- if(!S?.a||EXP_ADMIN_LOADING)return;if(EXP_ADMIN_DATA&&!force)return;EXP_ADMIN_LOADING=true;
- try{EXP_ADMIN_DATA=await rpc('explorador_admin_datos',{p_admin:S.clave});}
- catch(e){notify('No se pudo cargar la configuración del juego',e.message,'warn');}
- finally{EXP_ADMIN_LOADING=false;if(S?.a&&tab==='game')drawAdmin();}
-}
-function renderExploradores(){
- const rootId='exploradores-game-root';
- const ctx={mode:EXP_TESTER_MODE?'tester':'user',ced:EXP_TESTER_MODE?null:S?.ced,clave:EXP_TESTER_MODE?null:S?.clave,token:EXP_TESTER_MODE?EXP_TEST_TOKEN:null,avatarId:EXP_TESTER_MODE?'avatar_01':(D?.avatar_id||'avatar_01')};
- queueMicrotask(()=>{const root=document.getElementById(rootId);if(root&&window.ExploradoresGame)window.ExploradoresGame.mount(root,ctx);});
- return '<div id="'+rootId+'"><div class="game-loading">Preparando tu aventura…</div></div>';
-}
-
-async function expMoverJugador(dir){
- const ps=(EXP_DATA?.paises||[]).filter(p=>p.activo!==false&&p.desbloqueado).sort((a,b)=>a.orden-b.orden);
- const idx=ps.findIndex(p=>p.codigo===EXP_SELECTED_COUNTRY),next=ps[idx+(Number(dir)||0)];
- if(next){EXP_SELECTED_COUNTRY=next.codigo;EXP_TESTER_MODE?drawExpTester():drawUser();}
-}
-// El movimiento por teclado de Exploradores se gestiona en exploradores-game.js.
-async function expResolverReto(id){
-  const el=document.querySelector('[data-exp-answer="'+id+'"]'),respuesta=el?el.value.trim():'';
-  if(!respuesta){alert('Escribe tu respuesta antes de continuar.');return;}
-  try{const r=await rpc('explorador_resolver_reto',EXP_TESTER_MODE?{p_token:EXP_TEST_TOKEN,p_reto_id:id,p_respuesta:respuesta}:{p_ced:S.ced,p_clave:S.clave,p_reto_id:id,p_respuesta:respuesta});await cargarExploradores(true);notify('🧩 ¡Reto superado!',r?.ya_resuelto?'Este reto ya estaba resuelto.':'Sumaste '+Number(r?.puntos||0)+' puntos de aventura.','success');}
-  catch(e){notify('Respuesta no válida',e.message,'warn');}
-}
-async function expRecolectar(id){
-  try{const r=await rpc('explorador_recolectar',EXP_TESTER_MODE?{p_token:EXP_TEST_TOKEN,p_producto_id:id}:{p_ced:S.ced,p_clave:S.clave,p_producto_id:id});await cargarExploradores(true);notify('🎉 ¡Producto recolectado!',r&&r.nueva?'Sumaste 1 punto a tu colección.':'Este producto ya estaba en tu colección.','success');}
-  catch(e){notify('No se pudo recolectar',e.message,'warn');}
-}
-async function expAdminGuardarPais(codigo){
- const g=id=>document.getElementById(id);
- try{await rpc('explorador_admin_guardar_pais',{p_admin:S.clave,p_codigo:codigo,p_nombre:g('exp-country-name-'+codigo).value.trim(),p_orden:Number(g('exp-country-order-'+codigo).value),p_req_productos:Number(g('exp-country-prod-'+codigo).value),p_req_retos:Number(g('exp-country-chal-'+codigo).value),p_activo:g('exp-country-active-'+codigo).checked});await cargarExploradoresAdmin(true);notify('País actualizado','La configuración de desbloqueo quedó guardada.','success');}
- catch(e){alert(e.message);}
-}
-async function expAdminGuardarReto(){
- const g=id=>document.getElementById(id);
- try{await rpc('explorador_admin_guardar_reto',{p_admin:S.clave,p_id:g('exp-new-challenge-id').value||null,p_pais_codigo:g('exp-new-challenge-country').value,p_titulo:g('exp-new-challenge-title').value.trim(),p_tipo:g('exp-new-challenge-type').value,p_enunciado:g('exp-new-challenge-question').value.trim(),p_respuesta:g('exp-new-challenge-answer').value.trim(),p_pista:g('exp-new-challenge-hint').value.trim(),p_puntos:Number(g('exp-new-challenge-points').value)});await cargarExploradoresAdmin(true);notify('Reto guardado','Los puntos configurados se entregan una sola vez al superar el reto.','success');expAdminLimpiarReto();}
- catch(e){alert(e.message);}
-}
-function expAdminLimpiarReto(){
- ['exp-new-challenge-id','exp-new-challenge-title','exp-new-challenge-question','exp-new-challenge-answer','exp-new-challenge-hint'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
- const pts=document.getElementById('exp-new-challenge-points');if(pts)pts.value='5';
- const b=document.querySelector('[data-exp-save-challenge]');if(b)b.textContent='Guardar reto';
-}
-function expAdminEditarReto(id){
- const r=(EXP_ADMIN_DATA?.retos||[]).find(x=>x.id===id);if(!r)return;
- const set=(k,v)=>{const e=document.getElementById('exp-new-challenge-'+k);if(e)e.value=v==null?'':v;};
- set('id',r.id);set('country',r.pais_codigo);set('type',r.tipo);set('title',r.titulo);set('question',r.enunciado);set('answer',r.respuesta);set('hint',r.pista);set('points',r.puntos);
- const b=document.querySelector('[data-exp-save-challenge]');if(b)b.textContent='Guardar cambios del reto';
- document.getElementById('exp-new-challenge-title')?.scrollIntoView({behavior:'smooth',block:'center'});
-}
-async function expAdminArchivarReto(id){
- if(!confirm('¿Archivar este reto? Se conservarán los puntos ya ganados y también se desactivarán los productos que dependan de él.'))return;
- try{await rpc('explorador_admin_archivar_reto',{p_admin:S.clave,p_id:id});await cargarExploradoresAdmin(true);notify('Reto archivado','Se conservó el historial de los jugadores.','success');}
- catch(e){alert(e.message);}
-}
-async function expAdminGuardarProducto(){
- const g=id=>document.getElementById(id),reto=g('exp-new-product-challenge').value;
- try{await rpc('explorador_admin_guardar_producto',{p_admin:S.clave,p_id:null,p_pais_codigo:g('exp-new-product-country').value,p_marca:g('exp-new-product-brand').value,p_nombre:g('exp-new-product-name').value.trim(),p_imagen_url:g('exp-new-product-image').value.trim(),p_reto_id:reto||null});await cargarExploradoresAdmin(true);notify('Producto agregado','El producto quedó registrado en el mapa.','success');}
- catch(e){alert(e.message);}
-}
-
-let GAME_ADMIN_DATA=null, GAME_ADMIN_LOADING=false;
-async function cargarGameAdmin(force=false){
- if(!S?.a||GAME_ADMIN_LOADING)return;
- if(GAME_ADMIN_DATA&&!force)return;
- GAME_ADMIN_LOADING=true;
- try{GAME_ADMIN_DATA=await rpc('game_admin_state',{p_admin:S.clave});}
- catch(e){notify('No se pudo cargar el motor de Exploradores',e.message,'warn');}
- finally{GAME_ADMIN_LOADING=false;if(S?.a&&tab==='game')drawAdmin();}
-}
-function gameAdminMissionForm(zones){
- const zoneOptions=zones.map(z=>'<option value="'+esc(z.slug)+'">'+esc(z.name)+'</option>').join('');
- return '<div class="card" id="game-mission-editor"><h3>🧩 Editor de misiones y retos</h3><p class="mute">Crea o modifica misiones, objetivos, pistas y puntos de aventura. Al guardar, el contenido queda en borrador; nada se publica automáticamente.</p><input type="hidden" id="game-mission-id" value=""><div class="exp-admin-grid"><div><label>Escenario</label><select id="game-mission-zone">'+zoneOptions+'</select></div><div><label>Personaje que entrega la misión (opcional)</label><input id="game-mission-npc" placeholder="Ej. taita-yari"></div><div><label>Identificador único</label><input id="game-mission-slug" placeholder="ej. rastros-del-rio"></div><div><label>Título de la misión</label><input id="game-mission-title" placeholder="Ej. Los rastros del río"></div></div><label>Resumen para el jugador</label><textarea id="game-mission-summary" rows="2" placeholder="¿De qué trata esta aventura?"></textarea><label>Instrucciones</label><textarea id="game-mission-instructions" rows="2" placeholder="Qué debe hacer el jugador"></textarea><label>Objetivos (uno por línea: id|tipo|destino|texto; tipo: talk_npc o inspect_object)</label><textarea id="game-mission-objectives" rows="4" placeholder="hablar-guia|talk_npc|luna-guia|Habla con Luna"></textarea><label>Pistas (una por línea, en orden)</label><textarea id="game-mission-hints" rows="3" placeholder="Busca al personaje cerca del sendero."></textarea><div class="exp-admin-grid"><div><label>Puntos de aventura por completar</label><input id="game-mission-points" type="number" min="0" max="1000" value="10"></div><div><label>Orden en el diario</label><input id="game-mission-order" type="number" value="1"></div></div><div class="row"><button type="button" data-game-mission-save>Guardar misión como borrador</button><button type="button" class="sec" data-game-mission-reset>Limpiar formulario</button></div><p class="mute" style="font-size:.75rem">Los destinos de cada objetivo deben coincidir con el identificador de un personaje u objeto activo del mismo escenario. Puedes ver los identificadores en la lista inferior.</p></div>';
-}
-function renderGameAdminCard(){
- if(!GAME_ADMIN_DATA){if(!GAME_ADMIN_LOADING)cargarGameAdmin();return '<div class="card"><h3>🎮 Motor narrativo · Exploradores LATAM</h3><p class="mute">Cargando escenarios, personajes y misiones...</p></div>';}
- if(!GAME_ADMIN_DATA.exists)return '<div class="card"><h3>🎮 Motor narrativo</h3><p class="mute">Todavía no existe contenido para el nuevo motor.</p></div>';
- const w=GAME_ADMIN_DATA.world||{},zones=GAME_ADMIN_DATA.zones||[],pub=GAME_ADMIN_DATA.latest_publication;
- const drafts=zones.reduce((n,z)=>n+(z.status==='draft'?1:0)+(z.missions||[]).filter(m=>m.status==='draft').length,0);
- const zoneHtml=zones.map(z=>'<div class="exp-admin-item"><div class="row"><b>'+esc(z.name)+'</b><span class="tag '+(z.status==='published'?'aceptada':'pendiente')+'">'+(z.status==='published'?'Publicado':'Borrador')+'</span></div><div class="mute">'+z.npc_count+' personajes · '+z.object_count+' objetos · '+z.missions.length+' misiones</div><div class="mute" style="margin-top:6px"><b>Personajes:</b> '+(z.npcs||[]).map(n=>esc(n.name)+' ('+esc(n.slug)+')').join(' · ')+'<br><b>Objetos:</b> '+(z.objects||[]).map(o=>esc(o.name)+' ('+esc(o.slug)+')').join(' · ')+'</div>'+(z.missions||[]).map(m=>'<div class="exp-admin-item" style="margin-top:8px"><div class="row"><b>'+esc(m.title)+'</b><span class="tag '+(m.status==='published'?'aceptada':'pendiente')+'">'+(m.status==='published'?'Publicado':m.status==='archived'?'Archivado':'Borrador')+'</span></div><div class="mute">'+m.objective_count+' objetivos · '+m.reward_points+' puntos'+(m.npc_slug?' · NPC: '+esc(m.npc_slug):'')+'</div><div class="row" style="margin-top:6px"><button type="button" class="sec" data-game-mission-edit="'+m.id+'">Editar</button>'+(m.status!=='archived'?'<button type="button" class="sec" data-game-mission-archive="'+m.id+'">Archivar</button>':'')+'</div></div>').join('')+'</div>').join('');
- return '<div class="card"><div class="row"><div><h3>🎮 Motor narrativo · Exploradores LATAM</h3><p class="mute">Contenido independiente de los retos tradicionales. El tester puede revisar los borradores sin hacerlos visibles a los usuarios.</p></div><span class="tag '+(w.status==='published'?'aceptada':'pendiente')+'">'+(w.status==='published'?'Publicado':'Borrador')+'</span></div><div class="row" style="margin:10px 0"><span class="mute">'+zones.length+' escenarios · '+drafts+' elementos en borrador</span><span class="mute">'+(pub?'Última versión publicada: v'+pub.version:'Sin publicaciones')+'</span></div>'+zoneHtml+gameAdminMissionForm(zones)+(drafts?'<div style="margin-top:12px"><button type="button" data-game-admin-publish>Revisar y publicar versión</button><p class="mute" style="font-size:.75rem">Esta acción hará visible el contenido publicado para los usuarios normales. Guardar una misión no la publica.</p></div>':(w.status==='published'?'<p class="ok">No hay cambios pendientes. La versión publicada sigue activa.</p>':'<p class="mute">No hay contenido en borrador para publicar.</p>'))+'<div class="row" style="margin-top:10px"><button type="button" class="sec" data-game-admin-refresh>↻ Actualizar estado</button></div></div>';
-}
-function gameAdminResetMissionForm(){
- const ids=['game-mission-id','game-mission-npc','game-mission-slug','game-mission-title','game-mission-summary','game-mission-instructions','game-mission-objectives','game-mission-hints'];
- ids.forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
- const points=document.getElementById('game-mission-points');if(points)points.value='10';
- const order=document.getElementById('game-mission-order');if(order)order.value='1';
- const save=document.querySelector('[data-game-mission-save]');if(save)save.textContent='Guardar misión como borrador';
-}
-function gameAdminEditMission(id){
- const m=(GAME_ADMIN_DATA?.zones||[]).flatMap(z=>z.missions||[]).find(x=>x.id===id);if(!m)return;
- const set=(k,v)=>{const e=document.getElementById('game-mission-'+k);if(e)e.value=v==null?'':v;};
- set('id',m.id);set('zone',(GAME_ADMIN_DATA.zones||[]).find(z=>(z.missions||[]).some(x=>x.id===id))?.slug||'');
- set('npc',m.npc_slug);set('slug',m.slug);set('title',m.title);set('summary',m.summary);set('instructions',m.instructions);
- set('objectives',(m.objectives||[]).map(o=>[o.id,o.type,o.target,o.label].join('|')).join('\n'));
- set('hints',(m.hints||[]).map(h=>typeof h==='string'?h:h.text||'').join('\n'));
- set('points',m.reward_points);set('order',m.sort_order);
- const save=document.querySelector('[data-game-mission-save]');if(save)save.textContent='Guardar cambios como borrador';
- document.getElementById('game-mission-editor')?.scrollIntoView({behavior:'smooth',block:'start'});
-}
-async function gameAdminSaveMission(){
- const g=id=>document.getElementById('game-mission-'+id);
- try{
-  const lines=(g('objectives').value||'').split('\n').map(x=>x.trim()).filter(Boolean);
-  const objectives=lines.map((line,i)=>{const p=line.split('|').map(x=>x.trim());if(p.length<4)throw new Error('Revisa el objetivo de la línea '+(i+1)+'. Usa id|tipo|destino|texto.');return {id:p[0],type:p[1],target:p[2],label:p.slice(3).join('|')};});
-  const hints=(g('hints').value||'').split('\n').map(x=>x.trim()).filter(Boolean).map(text=>({text,cost:0}));
-  await rpc('game_admin_save_mission',{p_admin:S.clave,p_id:g('id').value||null,p_zone_slug:g('zone').value,p_npc_slug:g('npc').value.trim()||null,p_slug:g('slug').value.trim(),p_title:g('title').value.trim(),p_summary:g('summary').value.trim(),p_instructions:g('instructions').value.trim(),p_objectives:objectives,p_hints:hints,p_reward_points:Number(g('points').value),p_sort_order:Number(g('order').value)||0});
-  GAME_ADMIN_DATA=null;await cargarGameAdmin(true);notify('Misión guardada','Quedó en borrador y no es visible para usuarios normales.','success');
- }catch(e){notify('No se pudo guardar la misión',e.message,'warn');}
-}
-async function gameAdminArchiveMission(id){
- if(!confirm('¿Archivar esta misión? No se eliminará el historial de progreso de los jugadores.'))return;
- try{await rpc('game_admin_archive_mission',{p_admin:S.clave,p_id:id});GAME_ADMIN_DATA=null;await cargarGameAdmin(true);notify('Misión archivada','Se conservó su historial y dejó de estar disponible.','success');}
- catch(e){notify('No se pudo archivar',e.message,'warn');}
-}
-document.addEventListener('click',e=>{
- const edit=e.target.closest('[data-game-mission-edit]');if(edit){gameAdminEditMission(edit.dataset.gameMissionEdit);return;}
- const archive=e.target.closest('[data-game-mission-archive]');if(archive){gameAdminArchiveMission(archive.dataset.gameMissionArchive);return;}
- if(e.target.closest('[data-game-mission-save]')){gameAdminSaveMission();return;}
- if(e.target.closest('[data-game-mission-reset]')){gameAdminResetMissionForm();return;}
-});
-async function publicarGame(){
- if(!S?.a)return;
- if(!confirm('¿Publicar Exploradores LATAM? Los escenarios y misiones dejarán de ser borradores y quedarán visibles para los usuarios.'))return;
- try{const r=await rpc('game_admin_publish',{p_admin:S.clave,p_world_slug:'exploradores-latam'});GAME_ADMIN_DATA=null;await cargarGameAdmin(true);notify('Versión publicada','Exploradores LATAM quedó publicado como versión '+r.version+'.','success');}
- catch(e){notify('No se pudo publicar',e.message,'warn');}
-}
-document.addEventListener('click',e=>{
- if(e.target.closest('[data-game-admin-publish]')){publicarGame();return;}
- if(e.target.closest('[data-game-admin-refresh]')){GAME_ADMIN_DATA=null;cargarGameAdmin(true);return;}
-});
-
-function adminExploradoresView(){
- if(!EXP_ADMIN_DATA){if(!EXP_ADMIN_LOADING)cargarExploradoresAdmin();return '<div class="card"><h2>🧭 Exploradores LATAM</h2><p class="mute">Cargando herramientas de administración...</p></div>';}
- const paises=EXP_ADMIN_DATA.paises||[],productos=EXP_ADMIN_DATA.productos||[],retos=EXP_ADMIN_DATA.retos||[];
- const countryOptions=paises.map(p=>'<option value="'+p.codigo+'">'+esc(p.nombre)+'</option>').join('');
- const challengeOptions=retos.filter(r=>r.activo).map(r=>'<option value="'+r.id+'">'+esc(paises.find(p=>p.codigo===r.pais_codigo)?.nombre||r.pais_codigo)+' · '+esc(r.titulo)+'</option>').join('');
- const countryCards=paises.map(p=>'<div class="exp-admin-item"><div class="row"><b>'+(EXP_FLAGS[p.codigo]||'📍')+' '+esc(p.nombre)+' ('+p.codigo+')</b><label style="font-size:.8rem"><input id="exp-country-active-'+p.codigo+'" type="checkbox" style="width:auto;margin:0" '+(p.activo?'checked':'')+'> Activo</label></div><div class="exp-admin-grid"><div><label>Nombre</label><input id="exp-country-name-'+p.codigo+'" value="'+esc(p.nombre)+'"></div><div><label>Orden de recorrido</label><input id="exp-country-order-'+p.codigo+'" type="number" min="1" value="'+p.orden+'"></div><div><label>Productos para abrir el siguiente país</label><input id="exp-country-prod-'+p.codigo+'" type="number" min="0" value="'+p.requisito_productos_siguiente+'"></div><div><label>Retos para abrir el siguiente país</label><input id="exp-country-chal-'+p.codigo+'" type="number" min="0" value="'+p.requisito_retos_siguiente+'"></div></div><button type="button" class="sec" data-exp-save-country="'+p.codigo+'">Guardar país</button></div>').join('');
- return renderGameAdminCard()+'<div class="exp-hero"><h2>🧭 Administración · Exploradores LATAM</h2><p>Configura el recorrido, los productos por país y los desafíos necesarios para recolectarlos. Cada producto suma exactamente 1 punto.</p></div><div class="card"><h3>🌎 Reglas de progresión</h3><p class="mute">El primer país activo queda abierto. Para abrir el siguiente, el usuario debe cumplir las dos metas definidas en el país anterior: productos recolectados y retos superados. La validación se realiza en Supabase.</p></div><div class="card"><h3>🗺️ Países y requisitos</h3>'+countryCards+'</div><div class="card"><h3>🧩 Crear o modificar reto</h3><input type="hidden" id="exp-new-challenge-id" value=""><div class="exp-admin-grid"><div><label>País</label><select id="exp-new-challenge-country">'+countryOptions+'</select></div><div><label>Tipo</label><select id="exp-new-challenge-type"><option value="acertijo">Acertijo</option><option value="pregunta">Pregunta</option><option value="reto">Reto</option></select></div></div><label>Título del desafío</label><input id="exp-new-challenge-title" placeholder="Ej. El secreto de la sonrisa"><label>Enunciado</label><textarea id="exp-new-challenge-question" rows="3" placeholder="Pregunta o instrucción que verá el usuario"></textarea><div class="exp-admin-grid"><div><label>Respuesta correcta (privada)</label><input id="exp-new-challenge-answer" placeholder="Respuesta exacta"></div><div><label>Pista opcional</label><input id="exp-new-challenge-hint" placeholder="Una pista"></div><div><label>Puntos al superar el reto</label><input id="exp-new-challenge-points" type="number" min="0" max="1000" value="5"></div></div><div class="row"><button type="button" data-exp-save-challenge>Guardar reto</button><button type="button" class="sec" data-exp-reset-challenge>Limpiar formulario</button></div><p class="mute" style="font-size:.75rem">Los puntos se asignan al resolver correctamente el reto y no se vuelven a entregar si el usuario lo repite.</p></div><div class="card"><h3>🎁 Referencias de productos por país</h3><p class="mute">Las marcas se mantienen como categorías generales. Define aquí la referencia comercial o presentación que corresponde a cada país; puedes registrar varias referencias de una misma marca en distintos países.</p><div class="exp-admin-grid"><div><label>País al que pertenece la referencia</label><select id="exp-new-product-country">'+countryOptions+'</select></div><div><label>Marca</label><select id="exp-new-product-brand"><option>Listerine</option><option>Lubriderm</option><option>Neutrogena</option></select></div></div><label>Referencia del producto</label><input id="exp-new-product-name" placeholder="Ej. Nombre comercial o presentación disponible en este país"><label>URL de imagen de esta referencia (opcional)</label><input id="exp-new-product-image" type="url" placeholder="https://..."><label>Reto que debe superar antes de recolectarlo</label><select id="exp-new-product-challenge" required><option value="" disabled selected>Selecciona el reto obligatorio</option>'+challengeOptions+'</select><button type="button" data-exp-save-product>Agregar producto (+1 punto)</button></div><div class="card"><h3>📦 Contenido configurado</h3><div class="row"><span class="tag">'+productos.length+' productos</span><span class="tag">'+retos.length+' retos</span></div><h4>Productos</h4>'+(productos.length?productos.map(p=>'<div class="exp-admin-item"><b>'+esc(p.marca)+' · '+esc(p.nombre)+'</b><div class="mute">'+esc(paises.find(x=>x.codigo===p.pais_codigo)?.nombre||p.pais_codigo)+' · '+(p.reto_id?'Reto asociado':'Sin reto asociado')+' · '+(p.activo?'Activo':'Inactivo')+'</div></div>').join(''):'<p class="mute">Todavía no hay productos cargados.</p>')+'<h4>Retos</h4>'+(retos.length?retos.map(r=>'<div class="exp-admin-item"><div class="row"><b>'+esc(r.titulo)+'</b><span class="tag '+(r.activo?'aceptada':'pendiente')+'">'+(r.activo?'Activo':'Archivado')+'</span></div><div class="mute">'+esc(r.pais_codigo)+' · '+esc(r.tipo)+' · '+Number(r.puntos||0)+' puntos</div><div>'+esc(r.enunciado)+'</div><div class="row" style="margin-top:6px"><button type="button" class="sec" data-exp-edit-challenge="'+r.id+'">Modificar</button>'+(r.activo?'<button type="button" class="sec" data-exp-archive-challenge="'+r.id+'">Archivar</button>':'')+'</div></div>').join(''):'<p class="mute">Todavía no hay retos cargados.</p>')+'</div><div class="row"><span class="mute">Total: '+productos.length+' productos y '+retos.length+' retos.</span><button type="button" class="sec" data-exp-admin-refresh>↻ Actualizar datos</button></div>';
-}
-document.addEventListener('click',e=>{
- const country=e.target.closest('[data-exp-country]');if(country&&!country.disabled){const p=EXP_DATA?.paises?.find(x=>x.codigo===country.dataset.expCountry);if(p?.desbloqueado){EXP_SELECTED_COUNTRY=p.codigo;EXP_TESTER_MODE?drawExpTester():drawUser();}return;}
- const step=e.target.closest('[data-exp-step]');if(step){expMoverJugador(step.dataset.expStep);return;}
- const solve=e.target.closest('[data-exp-solve]');if(solve){expResolverReto(solve.dataset.expSolve);return;}
- const collect=e.target.closest('[data-exp-collect]');if(collect){expRecolectar(collect.dataset.expCollect);return;}
- if(e.target.closest('[data-exp-refresh]')){cargarExploradores(true);return;}
- const saveCountry=e.target.closest('[data-exp-save-country]');if(saveCountry){expAdminGuardarPais(saveCountry.dataset.expSaveCountry);return;}
- const editChallenge=e.target.closest('[data-exp-edit-challenge]');if(editChallenge){expAdminEditarReto(editChallenge.dataset.expEditChallenge);return;}
- const archiveChallenge=e.target.closest('[data-exp-archive-challenge]');if(archiveChallenge){expAdminArchivarReto(archiveChallenge.dataset.expArchiveChallenge);return;}
- if(e.target.closest('[data-exp-save-challenge]')){expAdminGuardarReto();return;}
- if(e.target.closest('[data-exp-reset-challenge]')){expAdminLimpiarReto();return;}
- if(e.target.closest('[data-exp-save-product]')){expAdminGuardarProducto();return;}
- if(e.target.closest('[data-exp-admin-refresh]')){cargarExploradoresAdmin(true);return;}
-});
-
 function popHide(){const e=document.getElementById('pop');if(e)e.remove();const o=document.getElementById('ov'),d=document.getElementById('dw');if(o)o.remove();if(d)d.remove();popOpen=false}
 function popShow(){
   popHide();if(!D||S.a)return;
@@ -4575,7 +4319,7 @@ Object.assign(window, {
   popTz, popOpenF, popClose, popPost, g, del, evaluar, lote
 });
 
-if(new URLSearchParams(location.search).get('exploradores')==='1'){expTesterBoot();}else{S?load():login();}
+S?load():login();
 </script>
 </body>
 </html>
