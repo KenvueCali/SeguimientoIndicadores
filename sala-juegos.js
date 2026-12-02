@@ -21,7 +21,7 @@
     </div>
     <div class="card">
       <div class="row" style="align-items:flex-start">
-        <div><b>Personaliza tu pájaro</b><p class="mute" style="margin:3px 0 8px">Escoge una imagen del catálogo o carga una desde tu dispositivo. La imagen propia se usa solo en tu navegador.</p></div>
+        <div><b>Personaliza tu pájaro</b><p class="mute" style="margin:3px 0 8px">Escoge una imagen oficial del catálogo. Desbloquearás nuevas opciones al superar los niveles definidos por el administrador.</p></div>
       </div>
       <div class="row" style="align-items:flex-end">
         <div style="flex:1;min-width:190px"><label for="sj-bird-select">Pájaros disponibles</label><select id="sj-bird-select" onchange="salaJuegosSelectBird(this.value)"><option value="">Pájaro clásico</option></select></div>
@@ -188,7 +188,7 @@
       let message=result.first_session?'¡Puntaje de referencia guardado! En tu próxima partida intenta superar este resultado para ganar puntos.':result.beat_previous?(result.points_earned>0?'¡Superaste tu partida anterior! Ganaste +'+result.points_earned+' puntos.':'Superaste tu partida anterior, pero la recompensa está configurada en 0 puntos.'):'Esta vez no superaste tu partida anterior ('+result.previous_score+'). ¡Inténtalo de nuevo!';
       setText('sj-message',message);
       if(ov)ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:340px"><div style="font-size:2rem">'+(result.beat_previous?'🏆':'🐤')+'</div><b>'+(result.beat_previous?'¡Superaste tu partida anterior!':'¡Buen intento!')+'</b><div style="font-size:1.15rem;margin:6px 0">Puntaje: '+score+'</div><div>'+esc(message)+'</div></div>';
-      if(button){button.disabled=false;button.textContent='↻ Volver a jugar';}
+      await loadUser();if(button){button.disabled=false;button.textContent='↻ Volver a jugar';}
     }catch(e){
       setText('sj-message','No pudimos guardar la partida: '+(e.message||'error de conexión')+'. Actualiza la sección para verificar el resultado.');
       if(ov)ov.innerHTML='<div style="background:#fff;color:#8d2f20;padding:18px 24px;border-radius:16px"><b>No se pudo guardar el resultado</b><div>'+esc(e.message||'Error de conexión')+'</div></div>';
@@ -215,7 +215,7 @@
     catch(e){alert(e.message);}
   }
   function clearCustom(){customBirdData=null;try{localStorage.removeItem('sala_juegos_custom_bird');}catch(e){}chooseBird();setText('sj-bird-status','Usando el pájaro seleccionado del catálogo.');}
-  function selectBird(id){selectedBird=id||null;customBirdData=null;try{localStorage.removeItem('sala_juegos_custom_bird');}catch(e){}chooseBird();setText('sj-bird-status','Pájaro seleccionado.');}
+  function selectBird(id){const allowed=(userState?.birds||[]).some(b=>b.id===id);selectedBird=allowed?(id||null):null;customBirdData=null;chooseBird();setText('sj-bird-status',allowed?'Pájaro seleccionado.':'Usando el pájaro clásico.');}
   async function adminLoad(){
     const c=context();if(!c?.S?.a)return;
     adminState=await window.rpc('sala_juegos_admin_estado',{p_admin:c.S.clave});
