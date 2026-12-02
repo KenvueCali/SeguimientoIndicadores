@@ -1,3 +1,44 @@
+
+-- Acceso controlado: un único usuario piloto hasta la aprobación de publicación.
+create table if not exists public.explorador_test_config (
+  id boolean primary key default true check (id=true),
+  cedula_test text references public.usuarios(cedula) on delete set null,
+  actualizado_en timestamptz not null default now()
+);
+insert into public.explorador_test_config(id,cedula_test) values(true,null) on conflict(id) do nothing;
+revoke all on public.explorador_test_config from public, anon, authenticated;
+
+create or replace function public._explorador_es_test(p_ced text)
+returns boolean language sql stable security definer set search_path=public,extensions as $$
+  select exists(select 1 from public.explorador_test_config where id=true and cedula_test=p_ced)
+$$;
+
+create or replace function public.explorador_test_acceso(p_ced text,p_clave text)
+returns boolean language plpgsql security definer set search_path=public,extensions as $$
+begin
+  perform public._user(p_ced,p_clave);
+  return public._explorador_es_test(p_ced);
+end $$;
+
+create or replace function public.explorador_admin_test_config(p_admin text)
+returns jsonb language plpgsql security definer set search_path=public,extensions as $$
+begin
+  perform public._admin(p_admin);
+  return (select jsonb_build_object('cedula_test',c.cedula_test,'actualizado_en',c.actualizado_en,
+    'nombre_test',(select u.nombre from public.usuarios u where u.cedula=c.cedula_test))
+    from public.explorador_test_config c where c.id=true);
+end $$;
+
+create or replace function public.explorador_admin_asignar_test(p_admin text,p_ced text)
+returns void language plpgsql security definer set search_path=public,extensions as $$
+begin
+  perform public._admin(p_admin);
+  if p_ced is not null and not exists(select 1 from public.usuarios where cedula=trim(p_ced)) then
+    raise exception 'No existe un usuario con esa cédula';
+  end if;
+  update public.explorador_test_config set cedula_test=nullif(trim(coalesce(p_ced,'')),''),actualizado_en=now() where id=true;
+end $$;
+
 -- Exploradores LATAM: schema and RPCs for the 2D exploration game.
 -- This migration is intentionally stored in the feature branch only; it has NOT been applied to Supabase.
 
@@ -93,6 +134,7 @@ returns jsonb language plpgsql security definer set search_path=public,extension
 declare v_result jsonb;
 begin
   perform public._user(p_ced,p_clave);
+  if not public._explorador_es_test(p_ced) then raise exception 'Exploradores LATAM está habilitado únicamente para el usuario de pruebas'; end if;
   select jsonb_build_object(
     'paises', coalesce((select jsonb_agg(jsonb_build_object(
       'codigo',p.codigo,'nombre',p.nombre,'orden',p.orden,'activo',p.activo,
@@ -114,6 +156,7 @@ returns jsonb language plpgsql security definer set search_path=public,extension
 declare v_reto public.explorador_retos%rowtype; v_ok boolean; v_respuesta text; v_correcta text;
 begin
   perform public._user(p_ced,p_clave);
+  if not public._explorador_es_test(p_ced) then raise exception 'No tienes acceso a la prueba de Exploradores LATAM'; end if;
   select * into v_reto from public.explorador_retos where id=p_reto_id and activo=true;
   if not found then raise exception 'El reto no está disponible'; end if;
   if not public._explorador_pais_desbloqueado(p_ced,v_reto.pais_codigo) then raise exception 'Primero debes desbloquear este país'; end if;
@@ -134,6 +177,7 @@ returns jsonb language plpgsql security definer set search_path=public,extension
 declare v_producto public.explorador_productos%rowtype; v_nueva boolean; v_rows integer;
 begin
   perform public._user(p_ced,p_clave);
+  if not public._explorador_es_test(p_ced) then raise exception 'No tienes acceso a la prueba de Exploradores LATAM'; end if;
   select * into v_producto from public.explorador_productos where id=p_producto_id and activo=true;
   if not found then raise exception 'Producto no disponible'; end if;
   if not public._explorador_pais_desbloqueado(p_ced,v_producto.pais_codigo) then raise exception 'Primero debes desbloquear este país'; end if;
@@ -200,6 +244,14 @@ begin
 end $$;
 
 revoke all on function public._explorador_pais_desbloqueado(text,text) from public, anon, authenticated;
+
+revoke all on function public.explorador_test_acceso(text,text) from public;
+revoke all on function public.explorador_admin_test_config(text) from public;
+revoke all on function public.explorador_admin_asignar_test(text,text) from public;
+grant execute on function public.explorador_test_acceso(text,text) to anon, authenticated;
+grant execute on function public.explorador_admin_test_config(text) to anon, authenticated;
+grant execute on function public.explorador_admin_asignar_test(text,text) to anon, authenticated;
+
 revoke all on function public.explorador_datos(text,text) from public;
 revoke all on function public.explorador_resolver_reto(text,text,uuid,text) from public;
 revoke all on function public.explorador_recolectar(text,text,uuid) from public;
