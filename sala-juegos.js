@@ -204,7 +204,7 @@
   }
   async function uploadUserBird(file){
     if(!file)return;
-    try{customBirdData=await compressImage(file);try{localStorage.setItem('sala_juegos_custom_bird',customBirdData);}catch(e){}chooseBird();setText('sj-bird-status','Tu imagen está lista y queda guardada en este navegador.');}
+    try{customBirdData=await compressImage(file);let saved=false;try{localStorage.setItem('sala_juegos_custom_bird',customBirdData);saved=true;}catch(e){}chooseBird();setText('sj-bird-status',saved?'Tu imagen está lista y queda guardada en este navegador.':'Tu imagen está lista para esta sesión.');}
     catch(e){alert(e.message);}
   }
   function clearCustom(){customBirdData=null;try{localStorage.removeItem('sala_juegos_custom_bird');}catch(e){}chooseBird();setText('sj-bird-status','Usando el pájaro seleccionado del catálogo.');}
