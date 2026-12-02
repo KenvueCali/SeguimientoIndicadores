@@ -60,17 +60,24 @@
       <div class="row" style="align-items:flex-end"><div style="width:180px"><label for="sj-admin-points">Puntos por superar partida anterior</label><input id="sj-admin-points" type="number" min="0" max="1000" value="${Number(a.points_per_record)||0}"></div><button type="button" onclick="salaJuegosSavePoints()">Guardar puntos</button></div>
     </div>
     <div class="card">
+      <h2 style="margin-top:0">🗺️ Niveles y desbloqueos</h2>
+      <p class="mute">Crea niveles indicando el récord necesario. Los pájaros asignados a ese puntaje solo aparecen para usuarios que ya lo hayan alcanzado.</p>
+      <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:150px"><label for="sj-level-name">Nombre del nivel</label><input id="sj-level-name" maxlength="40" placeholder="Ej. Maestro del vuelo"></div><div style="width:150px"><label for="sj-level-score">Récord requerido</label><input id="sj-level-score" type="number" min="0" max="500" placeholder="Ej. 25"></div><button type="button" onclick="salaJuegosAdminSaveLevel()">Crear nivel</button></div>
+      ${a.levels.map(l=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span><b>${esc(l.name)}</b> · ${l.score} puntos · ${l.active?'Activo':'Inactivo'}</span><span class="row" style="gap:6px"><button class="sec" type="button" onclick="salaJuegosAdminToggleLevel('${l.id}',${!l.active})">${l.active?'Desactivar':'Activar'}</button>${Number(l.score)>0?`<button class="sec" type="button" onclick="salaJuegosAdminDeleteLevel('${l.id}')">Eliminar</button>`:''}</span></div>`).join('')}
+    </div>
+    <div class="card">
       <h2 style="margin-top:0">🐦 Catálogo de pájaros</h2>
       <p class="mute">Sube imágenes oficiales para que todos los usuarios puedan escogerlas. Se optimizan automáticamente para el juego.</p>
       <label for="sj-admin-bird-name">Nombre del pájaro</label><input id="sj-admin-bird-name" maxlength="40" placeholder="Ej. Colibrí explorador">
       <label for="sj-admin-bird-file">Imagen (PNG, JPG o WebP)</label><input id="sj-admin-bird-file" type="file" accept="image/png,image/jpeg,image/webp" onchange="salaJuegosAdminPreview(this.files[0])">
+      <label for="sj-admin-bird-level">Nivel que desbloquea este pájaro</label><select id="sj-admin-bird-level">${a.levels.filter(l=>l.active).map(l=>`<option value="${l.score}">${esc(l.name)} · ${l.score} puntos</option>`).join('')}</select>
       <div id="sj-admin-preview" style="display:none;margin:8px 0;padding:12px;background:var(--bg);border-radius:10px"><img id="sj-admin-preview-img" alt="Vista previa del pájaro" style="width:72px;height:72px;object-fit:contain"><span class="mute" style="margin-left:10px">Vista previa</span></div>
       <button type="button" onclick="salaJuegosAdminSaveBird()">Agregar al catálogo</button>
       <p class="mute" id="sj-admin-bird-status" aria-live="polite">La imagen se guarda en el catálogo común.</p>
     </div>
     <div class="card"><b>Imágenes publicadas (${a.birds.length})</b>
       ${a.birds.length?a.birds.map(b=>`<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line)">
-        <div class="row" style="justify-content:flex-start;gap:12px"><img src="${b.image}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:10px;background:var(--bg)"><div><b>${esc(b.name)}</b><div class="mute">${b.active?'Disponible para usuarios':'Oculta para usuarios'}</div></div></div>
+        <div class="row" style="justify-content:flex-start;gap:12px"><img src="${b.image}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:10px;background:var(--bg)"><div><b>${esc(b.name)}</b><div class="mute">${b.active?'Disponible':'Oculta'} · Desbloqueo: ${Number(b.unlock_score)||0} pts de récord</div></div></div>
         <div class="row" style="gap:6px"><button type="button" class="sec" onclick="salaJuegosAdminToggleBird('${b.id}',${!b.active})">${b.active?'Ocultar':'Publicar'}</button><button type="button" class="sec" style="color:var(--coral)" onclick="salaJuegosAdminDeleteBird('${b.id}')">Eliminar</button></div>
       </div>`).join(''):'<p class="mute">Todavía no hay imágenes. Agrega la primera arriba.</p>'}
     </div>
@@ -229,12 +236,15 @@
     const c=context(),name=$('sj-admin-bird-name')?.value.trim(),img=window._sjAdminImage;
     if(!name||name.length<2){alert('Escribe un nombre para el pájaro.');return;}
     if(!img){alert('Selecciona primero una imagen.');return;}
-    try{await window.rpc('sala_juegos_admin_ave_guardar',{p_admin:c.S.clave,p_id:null,p_nombre:name,p_imagen:img,p_activa:true});window._sjAdminImage=null;await adminLoad();alert('Imagen agregada al catálogo para todos los usuarios.');}
+    try{await window.rpc('sala_juegos_admin_ave_guardar',{p_admin:c.S.clave,p_id:null,p_nombre:name,p_imagen:img,p_activa:true,p_unlock_score:Number($('sj-admin-bird-level')?.value)||0});window._sjAdminImage=null;await adminLoad();alert('Imagen agregada al catálogo para todos los usuarios.');}
     catch(e){alert(e.message);}
   }
+  async function saveLevel(){const c=context(),name=$('sj-level-name')?.value.trim(),score=Number($('sj-level-score')?.value);if(!name||name.length<2||!Number.isInteger(score)||score<0||score>500){alert('Indica un nombre y un puntaje requerido entre 0 y 500.');return;}try{await window.rpc('sala_juegos_admin_nivel_guardar',{p_admin:c.S.clave,p_id:null,p_nombre:name,p_puntaje:score,p_activa:true});await adminLoad();}catch(e){alert(e.message);}}
+  async function toggleLevel(id,active){const c=context(),l=(adminState?.levels||[]).find(x=>x.id===id);if(!l)return;try{await window.rpc('sala_juegos_admin_nivel_guardar',{p_admin:c.S.clave,p_id:id,p_nombre:l.name,p_puntaje:l.score,p_activa:active});await adminLoad();}catch(e){alert(e.message);}}
+  async function deleteLevel(id){if(!confirm('¿Eliminar este nivel?'))return;const c=context();try{await window.rpc('sala_juegos_admin_nivel_eliminar',{p_admin:c.S.clave,p_id:id});await adminLoad();}catch(e){alert(e.message);}}
   async function toggleBird(id,active){
     const c=context(),b=(adminState?.birds||[]).find(x=>x.id===id);if(!b)return;
-    try{await window.rpc('sala_juegos_admin_ave_guardar',{p_admin:c.S.clave,p_id:id,p_nombre:b.name,p_imagen:b.image,p_activa:active});await adminLoad();}
+    try{await window.rpc('sala_juegos_admin_ave_guardar',{p_admin:c.S.clave,p_id:id,p_nombre:b.name,p_imagen:b.image,p_activa:active,p_unlock_score:Number(b.unlock_score)||0});await adminLoad();}
     catch(e){alert(e.message);}
   }
   async function deleteBird(id){
@@ -250,7 +260,7 @@
   window.salaJuegosSelectBird=selectBird;
   
   
-  window.salaJuegosAdminPreview=adminPreview;window.salaJuegosToggleSound=toggleSound;
+  window.salaJuegosAdminPreview=adminPreview;window.salaJuegosToggleSound=toggleSound;window.salaJuegosAdminSaveLevel=saveLevel;window.salaJuegosAdminToggleLevel=toggleLevel;window.salaJuegosAdminDeleteLevel=deleteLevel;
   window.salaJuegosAdminSaveBird=saveBird;
   window.salaJuegosSavePoints=savePoints;
   window.salaJuegosAdminToggleBird=toggleBird;
