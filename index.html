@@ -528,10 +528,51 @@ function equipoLabel(eq){
 }
 
 let audioCtx = null;
+function getNotificationSoundSettings(){
+  const ced = String((S && S.ced) || 'guest');
+  const key = 'notif_sound_' + ced;
+  try{
+    const saved = JSON.parse(localStorage.getItem(key) || '{}');
+    return { enabled: saved.enabled !== false, volume: Math.max(0, Math.min(100, Number(saved.volume ?? 60))) };
+  }catch(e){ return { enabled:true, volume:60 }; }
+}
+function saveNotificationSoundSettings(settings){
+  const ced = String((S && S.ced) || 'guest');
+  localStorage.setItem('notif_sound_' + ced, JSON.stringify(settings));
+}
+function setNotificationVolume(value){
+  const settings = getNotificationSoundSettings();
+  settings.volume = Math.max(0, Math.min(100, Number(value) || 0));
+  saveNotificationSoundSettings(settings);
+  const label = document.getElementById('notif-volume-label');
+  if(label) label.textContent = settings.volume + '%';
+}
+function toggleNotificationSound(enabled){
+  const settings = getNotificationSoundSettings();
+  settings.enabled = !!enabled;
+  saveNotificationSoundSettings(settings);
+  drawUser();
+}
+function notificationSoundControls(){
+  const settings = getNotificationSoundSettings();
+  return `<details class="card" style="margin:0 0 12px;padding:10px 14px">
+    <summary style="cursor:pointer;font-weight:700">🔊 Ajustes de sonido de notificaciones</summary>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
+      <label style="display:flex;align-items:center;gap:7px;margin:0"><input type="checkbox" style="width:auto;margin:0" ${settings.enabled?'checked':''} onchange="toggleNotificationSound(this.checked)"> Activar sonidos</label>
+      <label for="notif-volume" style="margin:0">Volumen</label>
+      <input id="notif-volume" type="range" min="0" max="100" step="5" value="${settings.volume}" style="width:min(220px,45vw);margin:0" ${settings.enabled?'':'disabled'} oninput="setNotificationVolume(this.value)">
+      <b id="notif-volume-label">${settings.volume}%</b>
+      <button type="button" class="sec" style="padding:6px 10px" onclick="playTone('info')">Probar</button>
+    </div>
+    <p class="mute" style="margin:7px 0 0">El ajuste se guarda en este navegador y solo afecta los sonidos de tus notificaciones.</p>
+  </details>`;
+}
 function playMisionTone(type){
   // Sonidos exclusivos de misiones (distintos al resto de notificaciones)
   // mision-abre : fanfarria ascendente tipo "nivel desbloqueado" (suave, positiva)
   // mision-cierre: sirena de 2 tonos repetida 3 veces (urgente)
+  const settings = getNotificationSoundSettings();
+  if(!settings.enabled || settings.volume <= 0) return;
   const now = audioCtx.currentTime;
   const seq = type === 'mision-abre'
     ? [[392,0,.14],[523.25,.14,.14],[659.25,.28,.14],[783.99,.42,.14],[1046.5,.56,.45],[783.99,.62,.12],[1046.5,.74,.5]]
@@ -544,7 +585,7 @@ function playMisionTone(type){
     osc.type = wave;
     osc.frequency.setValueAtTime(freq, now + off);
     gain.gain.setValueAtTime(0.001, now + off);
-    gain.gain.exponentialRampToValueAtTime(vol, now + off + 0.02);
+    gain.gain.exponentialRampToValueAtTime(vol * settings.volume / 100, now + off + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
@@ -559,6 +600,8 @@ function playTone(type='info'){
     if(!audioCtx) audioCtx = new Ctx();
     if(audioCtx.state === 'suspended') audioCtx.resume();
     if(type === 'mision-abre' || type === 'mision-cierre'){ playMisionTone(type); return; }
+    const settings = getNotificationSoundSettings();
+    if(!settings.enabled || settings.volume <= 0) return;
     const now = audioCtx.currentTime;
     const notes = type==='success' ? [523.25, 659.25, 783.99]
                 : type==='alert'   ? [587.33, 880, 587.33, 880]
@@ -570,7 +613,7 @@ function playTone(type='info'){
       osc.type = type==='warn' ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(freq, now + idx * 0.12);
       gain.gain.setValueAtTime(0.001, now + idx * 0.12);
-      gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.12 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.18 * settings.volume / 100, now + idx * 0.12 + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.22);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
@@ -1811,7 +1854,6 @@ function dashboardUsuarioView(pts){
       <div class="k-val" style="color:#269b59">${dg.ptsJuegos} <small style="font-size:1rem">pts</small></div>
       <div class="k-sub">${dg.totalReal ? pctGames : 0}% del total · Nuevos récords de partida</div>
     </div>
-    <div class="kpi-card"><div class="k-lbl">🎮 Sala de juegos</div><div class="k-val" style="color:#269b59">${totGamesEquipo} <small style="font-size:1rem">pts</small></div><div class="k-sub">${totPtsEquipo?Math.round(totGamesEquipo/totPtsEquipo*100):0}% del total en recompensas del juego</div></div>
     <div class="kpi-card k-tot">
       <div class="k-lbl">🏆 Total Acumulado</div>
       <div class="k-val">${dg.totalReal} <small style="font-size:1rem">pts</small></div>
@@ -2610,11 +2652,11 @@ function drawUser(){
       <span class="mute">Así vas en ${esc(mesAct)}</span>
     </div>
     <div style="display:flex;gap:6px">
-      <button type="button" class="sec" onclick="playTone('info');notify('🔊 Sonido activo','Las alertas en tiempo real están activas.','info')">🔔 Probar sonido</button>
       <button type="button" class="sec" onclick="out()">Salir</button>
     </div>
   </div>
   ${updTxt()}
+  ${notificationSoundControls()}
   <div class="hero fr">
     <div>
       <span>Tu puesto (${vistaRk==='global'?'Global Operación':esc(nomEquipo)})</span><br>
