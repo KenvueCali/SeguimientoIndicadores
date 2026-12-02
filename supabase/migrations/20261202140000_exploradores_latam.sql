@@ -29,7 +29,7 @@ create table if not exists public.explorador_productos (
   marca text not null check (marca in ('Listerine','Lubriderm','Neutrogena')),
   nombre text not null,
   imagen_url text not null default '',
-  reto_id uuid references public.explorador_retos(id) on delete set null,
+  reto_id uuid not null references public.explorador_retos(id) on delete restrict,
   activo boolean not null default true,
   creado_en timestamptz not null default now()
 );
@@ -188,6 +188,8 @@ begin
   perform public._admin(p_admin);
   if not exists(select 1 from public.explorador_paises where codigo=p_pais_codigo) then raise exception 'País no válido'; end if;
   if p_marca not in ('Listerine','Lubriderm','Neutrogena') or length(trim(p_nombre))=0 then raise exception 'Marca o nombre de producto no válido'; end if;
+  if p_reto_id is null then raise exception 'Cada producto debe tener un reto asociado'; end if;
+  if coalesce(p_imagen_url,'') <> '' and p_imagen_url !~ '^https?://' then raise exception 'La imagen debe usar una URL http o https'; end if;
   if p_reto_id is not null and not exists(select 1 from public.explorador_retos where id=p_reto_id and pais_codigo=p_pais_codigo) then raise exception 'El reto debe pertenecer al mismo país'; end if;
   if p_id is null then
     insert into public.explorador_productos(pais_codigo,marca,nombre,imagen_url,reto_id) values(p_pais_codigo,p_marca,trim(p_nombre),coalesce(p_imagen_url,''),p_reto_id) returning id into v_id;
@@ -197,6 +199,7 @@ begin
   return v_id;
 end $$;
 
+revoke all on function public._explorador_pais_desbloqueado(text,text) from public, anon, authenticated;
 grant execute on function public.explorador_datos(text,text) to anon, authenticated;
 grant execute on function public.explorador_resolver_reto(text,text,uuid,text) to anon, authenticated;
 grant execute on function public.explorador_recolectar(text,text,uuid) to anon, authenticated;
