@@ -174,6 +174,8 @@
       const c=context();
       const result=await window.rpc('sala_juegos_finalizar_partida',{p_ced:c.S.ced,p_clave:c.S.clave,p_sesion:sessionId,p_puntaje:score});
       userState={...(userState||{}),record:result.record,last_score:score,points_total:result.points_total,sessions:result.sessions,points_per_record:result.points_per_record};
+      const appContext=context();
+      if(result.points_earned>0&&appContext?.D?.ranking){const own=appContext.D.ranking.find(x=>String(x.cedula)===String(c.S.ced));if(own){own.puntos=(Number(own.puntos)||0)+Number(result.points_earned);appContext.D.ranking.sort((a,b)=>(Number(b.puntos)||0)-(Number(a.puntos)||0)||String(a.nombre).localeCompare(String(b.nombre)));}}
       setText('sj-best',result.record);setText('sj-last',score);setText('sj-points',result.points_total);setText('sj-runs',result.sessions);
       let message=result.first_session?'¡Puntaje de referencia guardado! En tu próxima partida intenta superar este resultado para ganar puntos.':result.beat_previous?(result.points_earned>0?'¡Superaste tu partida anterior! Ganaste +'+result.points_earned+' puntos.':'Superaste tu partida anterior, pero la recompensa está configurada en 0 puntos.'):'Esta vez no superaste tu partida anterior ('+result.previous_score+'). ¡Inténtalo de nuevo!';
       setText('sj-message',message);
