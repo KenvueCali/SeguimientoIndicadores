@@ -4,7 +4,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let userState=null, adminState=null, customBirdData=null, selectedBird=null;
   let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
-  let keyboardBound=false;
+  let keyboardBound=false, soundEnabled=true, audioCtx=null;
 
   function context(){ return window.getSalaJuegosContext ? window.getSalaJuegosContext() : null; }
   function userHtml(){
@@ -25,9 +25,9 @@
       </div>
       <div class="row" style="align-items:flex-end">
         <div style="flex:1;min-width:190px"><label for="sj-bird-select">Pájaros disponibles</label><select id="sj-bird-select" onchange="salaJuegosSelectBird(this.value)"><option value="">Pájaro clásico</option></select></div>
-        <div style="flex:1;min-width:190px"><label for="sj-custom-file">Tu propia imagen</label><input id="sj-custom-file" type="file" accept="image/png,image/jpeg,image/webp" onchange="salaJuegosUploadBird(this.files[0])"></div>
+        
       </div>
-      <div class="row"><span class="mute" id="sj-bird-status">Puedes cambiar tu pájaro antes de cada partida.</span><button class="sec" type="button" onclick="salaJuegosClearCustom()">Usar selección del catálogo</button></div>
+      <div class="row"><span class="mute" id="sj-bird-status">Solo puedes elegir pájaros oficiales desbloqueados.</span><button class="sec" id="sj-sound-toggle" type="button" onclick="salaJuegosToggleSound()">🔊 Sonidos activados</button></div><div id="sj-level-progress" style="margin-top:10px"></div>
     </div>
     <div class="card" style="padding:12px">
       <div class="row" style="padding:2px 4px 10px"><b>Tu partida</b><span class="tag">Récord: ${Number(r.record)||0}</span></div>
@@ -52,7 +52,7 @@
     return `<div id="sj-admin-content">${a?adminContent(): '<div class="card"><p class="mute">Cargando configuración de Sala de juegos…</p></div>'}</div>`;
   }
   function adminContent(){
-    const a=adminState||{birds:[],records:[],points_per_record:2};
+    const a=adminState||{birds:[],levels:[],records:[],points_per_record:2};
     return `
     <div class="card">
       <h2 style="margin-top:0">⚙️ Configuración de recompensas</h2>
@@ -80,7 +80,7 @@
   }
   async function loadUser(){
     const c=context(); if(!c||!c.S||!c.S.ced)return;
-    try{customBirdData=localStorage.getItem('sala_juegos_custom_bird')||null;}catch(e){}
+    customBirdData=null;try{localStorage.removeItem('sala_juegos_custom_bird');}catch(e){}
     userState=await window.rpc('sala_juegos_usuario',{p_ced:c.S.ced,p_clave:c.S.clave});
     const sel=$('sj-bird-select');
     if(sel){
@@ -88,7 +88,7 @@
       if(selectedBird && (userState.birds||[]).some(b=>b.id===selectedBird)) sel.value=selectedBird;
     }
     setText('sj-best',userState.record);setText('sj-last',userState.last_score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
-    setText('sj-message',`Cada vez que superes tu partida anterior ganas ${userState.points_per_record} puntos. Tu mejor puntaje: ${userState.record}.`);
+    setText('sj-message',`Cada vez que superes tu partida anterior ganas ${userState.points_per_record} puntos. Tu mejor puntaje: ${userState.record}.`);const progress=$('sj-level-progress');if(progress){progress.innerHTML='<b>Niveles</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:7px">'+(userState.levels||[]).map(l=>`<span class="tag">${l.unlocked?'🔓':'🔒'} ${esc(l.name)} · ${l.score} pts</span>`).join('')+'</div>';}
   }
   function setText(id,value){const el=$(id);if(el)el.textContent=String(value??'');}
   function renderCanvas(){
@@ -116,19 +116,19 @@
   let birdImage=null;
   function chooseBird(){
     birdImage=null;
-    if(customBirdData){const im=new Image();im.onload=()=>{birdImage=im;drawIdle();};im.src=customBirdData;return;}
+    customBirdData=null;
     const b=(userState?.birds||[]).find(x=>x.id===selectedBird);
     if(b&&b.image){const im=new Image();im.onload=()=>{birdImage=im;drawIdle();};im.src=b.image;}
     else drawIdle();
   }
-  function flap(){if(!game||!game.running)return;game.vy=-7.1;}
+  function sound(type){if(!soundEnabled)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime;const cfg={flap:[520,.07,'sine',.045],pass:[760,.11,'triangle',.06],score:[980,.14,'sine',.07],hit:[150,.24,'sawtooth',.08],start:[640,.09,'sine',.04]};const v=cfg[type]||cfg.flap;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=v[2];o.frequency.setValueAtTime(v[0],now);if(type==='hit')o.frequency.exponentialRampToValueAtTime(65,now+v[1]);if(type==='score')o.frequency.exponentialRampToValueAtTime(1350,now+v[1]);g.gain.setValueAtTime(v[3],now);g.gain.exponentialRampToValueAtTime(.001,now+v[1]);o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+v[1]);}catch(e){}}function toggleSound(){soundEnabled=!soundEnabled;const b=$('sj-sound-toggle');if(b)b.textContent=soundEnabled?'🔊 Sonidos activados':'🔇 Sonidos desactivados';if(soundEnabled)sound('start');}function flap(){if(!game||!game.running)return;game.vy=-7.1;sound('flap');}
   async function start(){
     if(game&&game.running)return;
     const c=context();if(!c?.S)return;
     const button=$('sj-start');if(button){button.disabled=true;button.textContent='Preparando…';}
     try{
       sessionId=await window.rpc('sala_juegos_iniciar_partida',{p_ced:c.S.ced,p_clave:c.S.clave});
-      game={running:true,score:0,vy:0,y:190,frame:0,pipes:[],lastPipe:0,ground:0};
+      game={running:true,score:0,vy:0,y:190,frame:0,pipes:[],lastPipe:0,ground:0};sound('start');
       const ov=$('sj-overlay');if(ov)ov.style.display='none';
       setText('sj-message','¡A volar! Pulsa espacio, haz clic o toca para impulsarte.');
       if(button){button.disabled=false;button.textContent='Partida en curso';}
@@ -143,7 +143,7 @@
       const gap=154, top=65+Math.random()*150;
       game.pipes.push({x:w+10,top,bottom:top+gap,passed:false});
     }
-    game.pipes.forEach(p=>{p.x-=2.75;if(!p.passed&&p.x+66<180){p.passed=true;game.score++;}});
+    game.pipes.forEach(p=>{p.x-=2.75;if(!p.passed&&p.x+66<180){p.passed=true;game.score++;sound('score');}});
     game.pipes=game.pipes.filter(p=>p.x>-75);
     drawFrame();
     let hit=game.y<18||game.y>360;
@@ -168,7 +168,7 @@
     ctx.fillStyle='#17384a';ctx.font='800 48px system-ui';ctx.textAlign='center';ctx.fillText(String(game.score),w/2,65);
   }
   async function endGame(){
-    game.running=false;cancelAnimationFrame(raf);
+    game.running=false;cancelAnimationFrame(raf);sound('hit');
     const score=game.score;const button=$('sj-start');if(button){button.disabled=true;button.textContent='Guardando…';}
     const ov=$('sj-overlay');if(ov){ov.style.display='flex';ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:330px"><div style="font-size:2rem">💥</div><b>¡Fin de la partida!</b><div style="font-size:1.1rem;margin:6px 0">Puntaje: '+score+'</div><div class="mute">Guardando tu resultado…</div></div>';}
     try{
@@ -248,9 +248,9 @@
   window.salaJuegosAdminInit=async function(){try{await adminLoad();}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
   window.salaJuegosStart=start;
   window.salaJuegosSelectBird=selectBird;
-  window.salaJuegosUploadBird=uploadUserBird;
-  window.salaJuegosClearCustom=clearCustom;
-  window.salaJuegosAdminPreview=adminPreview;
+  
+  
+  window.salaJuegosAdminPreview=adminPreview;window.salaJuegosToggleSound=toggleSound;
   window.salaJuegosAdminSaveBird=saveBird;
   window.salaJuegosSavePoints=savePoints;
   window.salaJuegosAdminToggleBird=toggleBird;
