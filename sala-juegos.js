@@ -4,7 +4,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let userState=null, adminState=null, selectedBird=null;
   let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
-  let keyboardBound=false, soundEnabled=true, audioCtx=null;
+  let soundEnabled=true, audioCtx=null;
   window.salaJuegosIsActive=()=>!!(game&&(game.running||game.finishing));
 
   function context(){ return window.getSalaJuegosContext ? window.getSalaJuegosContext() : null; }
@@ -33,7 +33,7 @@
     <div class="card" style="padding:12px">
       <div class="row" style="padding:2px 4px 10px"><b>Tu partida</b><span class="tag">Récord: ${Number(r.record)||0}</span></div>
       <div style="position:relative;background:#b9e6ed;border-radius:12px;overflow:hidden">
-        <canvas id="sj-canvas" width="720" height="420" aria-label="Juego Flappy Bird. Pulsa espacio, haz clic o toca para volar." style="display:block;width:100%;height:auto;touch-action:manipulation"></canvas>
+        <canvas id="sj-canvas" width="720" height="420" aria-label="Juego Flappy Bird. Usa el botón izquierdo del mouse para volar." style="display:block;width:100%;height:auto;touch-action:manipulation"></canvas>
         <div id="sj-overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(9,37,56,.2);pointer-events:none">
           <div style="background:rgba(255,255,255,.94);color:#17364b;padding:18px 24px;border-radius:16px;max-width:330px;box-shadow:0 8px 24px rgba(0,0,0,.15)">
             <div style="font-size:2rem">🐤</div><b>¿Listo para volar?</b><div style="font-size:.9rem;margin-top:4px">Evita las tuberías y consigue la mayor puntuación posible.</div>
@@ -41,12 +41,12 @@
         </div>
       </div>
       <div class="row" style="padding:12px 4px 2px">
-        <span class="mute">Controles: espacio, clic o toque</span>
+        <span class="mute">Control: botón izquierdo del mouse</span>
         <button id="sj-start" type="button" onclick="salaJuegosStart()">▶ Jugar</button>
       </div>
       <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos. Máximo: 100 puntos de recompensa al día.</p>
     </div>
-    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic, toca la pantalla o pulsa espacio para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
+    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic con el botón izquierdo del mouse sobre el área del juego para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
   }
   function adminHtml(){
     const a=adminState;
@@ -101,8 +101,7 @@
   function renderCanvas(){
     canvas=$('sj-canvas'); if(!canvas)return;
     ctx=canvas.getContext('2d'); drawIdle();
-    canvas.onpointerdown=e=>{e.preventDefault();if(game&&game.running)flap();else if(!game||!game.running)salaJuegosStart();};
-    if(!keyboardBound){document.addEventListener('keydown',e=>{if(e.code!=='Space'||!$('sj-canvas')||!game||!game.running)return;const target=e.target; if(target&&(/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName)||target.isContentEditable))return;e.preventDefault();e.stopPropagation();if(!e.repeat)flap();},true);keyboardBound=true;} canvas.setAttribute('tabindex','0');
+    canvas.onmousedown=e=>{e.preventDefault();if(game&&game.running)flap();};canvas.style.cursor='pointer';
   }
   function drawIdle(){
     if(!ctx)return;
@@ -136,9 +135,8 @@
       sessionId=await window.rpc('sala_juegos_iniciar_partida',{p_ced:c.S.ced,p_clave:c.S.clave});
       game={running:true,finishing:false,score:0,vy:0,y:190,frame:0,spawnClock:0,pipes:[],lastTime:0};sound('start');
       const ov=$('sj-overlay');if(ov)ov.style.display='none';
-      setText('sj-message','¡A volar! Pulsa espacio, haz clic o toca para impulsarte.');
+      setText('sj-message','¡A volar! Haz clic con el botón izquierdo del mouse sobre el juego para impulsarte.');
       if(button){button.disabled=false;button.textContent='Partida en curso';button.blur();}
-      if(canvas){canvas.setAttribute('tabindex','0');canvas.focus({preventScroll:true});}
       cancelAnimationFrame(raf);loop();
     }catch(e){if(button){button.disabled=false;button.textContent='▶ Jugar';}alert(e.message||'No se pudo iniciar la partida.');}
   }
