@@ -1,0 +1,3 @@
+-- Ver migración completa aplicada a Supabase: create_mecanografia_game
+-- Tablas, funciones RPC, validación server-side de sesiones y ranking.
+-- El SQL ejecutado se encuentra desplegado en Supabase.
