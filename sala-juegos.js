@@ -95,7 +95,7 @@
       if(selectedBird && (userState.birds||[]).some(b=>b.id===selectedBird)) sel.value=selectedBird;
     }
     setText('sj-best',userState.record);setText('sj-last',userState.last_score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
-    setText('sj-message',`Cada vez que superes tu partida anterior ganas ${userState.points_per_record} puntos. Máximo diario: 100 puntos. Tu mejor puntaje: ${userState.record}.`);const progress=$('sj-level-progress');if(progress){progress.innerHTML='<b>Niveles</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:7px">'+(userState.levels||[]).map(l=>`<span class="tag">${l.unlocked?'🔓':'🔒'} ${esc(l.name)} · ${l.score} pts</span>`).join('')+'</div>';}
+    setText('sj-message',`Cada vez que superes tu partida anterior ganas ${userState.points_per_record} puntos. Máximo diario: 100 puntos. Tu mejor puntaje: ${userState.record}.`);const progress=$('sj-level-progress');if(progress){progress.innerHTML='<b>Desbloqueos de pájaros</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:7px">'+(userState.levels||[]).map(l=>`<span class="tag">${l.unlocked?'🔓':'🔒'} ${esc(l.name)} · ${l.score} pts</span>`).join('')+'</div>';}
   }
   function setText(id,value){const el=$(id);if(el)el.textContent=String(value??'');}
   function renderCanvas(){
@@ -149,7 +149,7 @@
     game.lastTime=timestamp;game.frame+=elapsed;
     const difficulty=Math.min(game.score,60);
     const speed=(2.75+Math.min(difficulty*.035,2.1))*(Number(window.__sjKenvueSelectedLevelData?.speed)||1);
-    const gap=(Number(window.__sjKenvueSelectedLevelData?.gap)||154)-Math.min(difficulty*.85,48);
+    const gap=Math.max(100,(Number(window.__sjKenvueSelectedLevelData?.gap)||154)-Math.min(difficulty*.85,48));
     game.vy+=.38*elapsed;game.y+=game.vy*elapsed;
     game.spawnClock+=elapsed;
     const spawnEvery=Math.max(72,Math.round(105*2.75/speed));
