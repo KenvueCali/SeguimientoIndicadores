@@ -5,6 +5,7 @@
   let userState=null, adminState=null, selectedBird=null;
   let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
   let keyboardBound=false, soundEnabled=true, audioCtx=null;
+  window.salaJuegosIsActive=()=>!!(game&&(game.running||game.finishing));
 
   function context(){ return window.getSalaJuegosContext ? window.getSalaJuegosContext() : null; }
   function userHtml(){
@@ -133,22 +134,30 @@
     const button=$('sj-start');if(button){button.disabled=true;button.textContent='Preparando…';}
     try{
       sessionId=await window.rpc('sala_juegos_iniciar_partida',{p_ced:c.S.ced,p_clave:c.S.clave});
-      game={running:true,score:0,vy:0,y:190,frame:0,pipes:[],lastPipe:0,ground:0};sound('start');
+      game={running:true,finishing:false,score:0,vy:0,y:190,frame:0,spawnClock:0,pipes:[],lastTime:0};sound('start');
       const ov=$('sj-overlay');if(ov)ov.style.display='none';
       setText('sj-message','¡A volar! Pulsa espacio, haz clic o toca para impulsarte.');
       if(button){button.disabled=false;button.textContent='Partida en curso';}
       cancelAnimationFrame(raf);loop();
     }catch(e){if(button){button.disabled=false;button.textContent='▶ Jugar';}alert(e.message||'No se pudo iniciar la partida.');}
   }
-  function loop(){
+  function loop(timestamp=0){
     if(!game||!game.running)return;
-    const w=canvas.width,h=canvas.height;game.frame++;
-    game.vy+=.38;game.y+=game.vy;
-    if(game.frame%105===1){
-      const gap=154, top=65+Math.random()*150;
+    const w=canvas.width,h=canvas.height;
+    const elapsed=game.lastTime?Math.min((timestamp-game.lastTime)/16.667,2):1;
+    game.lastTime=timestamp;game.frame+=elapsed;
+    const difficulty=Math.min(game.score,60);
+    const speed=2.75+Math.min(difficulty*.035,2.1);
+    const gap=154-Math.min(difficulty*.85,48);
+    game.vy+=.38*elapsed;game.y+=game.vy*elapsed;
+    game.spawnClock+=elapsed;
+    const spawnEvery=Math.max(72,Math.round(105*2.75/speed));
+    if(game.spawnClock>=spawnEvery){
+      game.spawnClock-=spawnEvery;
+      const top=65+Math.random()*Math.max(35,150-(difficulty*.35));
       game.pipes.push({x:w+10,top,bottom:top+gap,passed:false});
     }
-    game.pipes.forEach(p=>{p.x-=2.75;if(!p.passed&&p.x+66<180){p.passed=true;game.score++;sound('score');}});
+    game.pipes.forEach(p=>{p.x-=speed*elapsed;if(!p.passed&&p.x+66<180){p.passed=true;game.score++;sound('score');}});
     game.pipes=game.pipes.filter(p=>p.x>-75);
     drawFrame();
     let hit=game.y<18||game.y>360;
@@ -173,7 +182,7 @@
     ctx.fillStyle='#17384a';ctx.font='800 48px system-ui';ctx.textAlign='center';ctx.fillText(String(game.score),w/2,65);
   }
   async function endGame(){
-    game.running=false;cancelAnimationFrame(raf);sound('hit');
+    game.running=false;game.finishing=true;cancelAnimationFrame(raf);sound('hit');
     const score=game.score;const button=$('sj-start');if(button){button.disabled=true;button.textContent='Guardando…';}
     const ov=$('sj-overlay');if(ov){ov.style.display='flex';ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:330px"><div style="font-size:2rem">💥</div><b>¡Fin de la partida!</b><div style="font-size:1.1rem;margin:6px 0">Puntaje: '+score+'</div><div class="mute">Guardando tu resultado…</div></div>';}
     try{
@@ -186,11 +195,12 @@
       let message=result.first_session?'¡Puntaje de referencia guardado! En tu próxima partida intenta superar este resultado para ganar puntos.':result.beat_previous?(result.points_earned>0?'¡Superaste tu partida anterior! Ganaste +'+result.points_earned+' puntos.':'Superaste tu partida anterior, pero la recompensa está configurada en 0 puntos.'):'Esta vez no superaste tu partida anterior ('+result.previous_score+'). ¡Inténtalo de nuevo!';
       setText('sj-message',message);
       if(ov)ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:340px"><div style="font-size:2rem">'+(result.beat_previous?'🏆':'🐤')+'</div><b>'+(result.beat_previous?'¡Superaste tu partida anterior!':'¡Buen intento!')+'</b><div style="font-size:1.15rem;margin:6px 0">Puntaje: '+score+'</div><div>'+esc(message)+'</div></div>';
-      await loadUser();if(button){button.disabled=false;button.textContent='↻ Volver a jugar';}
+      await loadUser();game.finishing=false;if(button){button.disabled=false;button.textContent='↻ Volver a jugar';}
     }catch(e){
       setText('sj-message','No pudimos guardar la partida: '+(e.message||'error de conexión')+'. Actualiza la sección para verificar el resultado.');
       if(ov)ov.innerHTML='<div style="background:#fff;color:#8d2f20;padding:18px 24px;border-radius:16px"><b>No se pudo guardar el resultado</b><div>'+esc(e.message||'Error de conexión')+'</div></div>';
       if(button){button.disabled=false;button.textContent='Volver a intentar';}
+      if(game)game.finishing=false;
     }
   }
   function selectBird(id){const allowed=(userState?.birds||[]).some(b=>b.id===id);selectedBird=allowed?(id||null):null;chooseBird();setText('sj-bird-status',allowed?'Pájaro seleccionado.':'Usando el pájaro clásico.');}
