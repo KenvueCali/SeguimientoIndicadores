@@ -30,17 +30,46 @@
     userState=await rpc('mecanografia_usuario_estado',{p_ced:c.S.ced,p_clave:c.S.clave});
     const host=$('typing-game');if(host)host.outerHTML=userPanel();
   }
+  function ensureTypingStyles(){
+    if($('mg-typing-styles'))return;
+    const style=document.createElement('style');style.id='mg-typing-styles';
+    style.textContent=`
+      .mg-phrase-display{font-size:1.22rem;line-height:1.9;font-weight:750;letter-spacing:.01em;background:#f1f7fb;color:#334155;padding:18px;border-radius:12px;margin:12px 0;border:1px solid #dce8f1;white-space:pre-wrap;overflow-wrap:anywhere}
+      .mg-phrase-display .mg-pending{color:#64748b}
+      .mg-phrase-display .mg-correct{color:#126b43;background:#d9f7e7;border-radius:3px}
+      .mg-phrase-display .mg-wrong{color:#a51d2d;background:#ffe0e3;border-radius:3px;text-decoration:underline;text-decoration-color:#d33}
+      .mg-phrase-display .mg-caret{display:inline-block;width:2px;height:1.15em;vertical-align:-.18em;background:#174c72;margin:0 1px;animation:mgCaret 1s steps(2,start) infinite}
+      @keyframes mgCaret{to{visibility:hidden}}
+      @media(prefers-reduced-motion:reduce){.mg-phrase-display .mg-caret{animation:none}}
+    `;
+    document.head.appendChild(style);
+  }
+  function renderPhrase(phrase,typed){
+    const target=String(phrase??''),value=String(typed??'');let html='';
+    for(let i=0;i<target.length;i++){
+      if(value.length===i)html+='<span class="mg-caret" aria-hidden="true"></span>';
+      const ch=target[i],cls=i>=value.length?'mg-pending':(value[i]===ch?'mg-correct':'mg-wrong');
+      html+=`<span class="${cls}">${esc(ch)}</span>`;
+    }
+    if(value.length===target.length)html+='<span class="mg-caret" aria-hidden="true"></span>';
+    if(value.length>target.length)html+=`<span class="mg-wrong">${esc(value.slice(target.length))}</span>`;
+    return html;
+  }
+  function updatePhraseHighlight(phrase,typed){const el=$('mg-phrase-display');if(el)el.innerHTML=renderPhrase(phrase,typed);}
   function renderSession(data){
+    ensureTypingStyles();
     activeSession=data;
     const stage=$('mg-stage');if(!stage)return;
     stage.innerHTML=`
       <div class="row"><b>✍️ Escribe esta oración</b><span class="tag" id="mg-clock">00:00</span></div>
-      <div style="font-size:1.18rem;line-height:1.65;font-weight:700;background:#f1f7fb;padding:16px;border-radius:10px;margin:12px 0;user-select:none">${esc(data.phrase)}</div>
+      <div id="mg-phrase-display" class="mg-phrase-display" aria-label="Oración de referencia">${renderPhrase(data.phrase,'')}</div>
       <label for="mg-input">Tu respuesta</label>
       <textarea id="mg-input" rows="3" maxlength="1200" placeholder="Comienza a escribir aquí…" style="width:100%;font-size:1rem" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-      <div class="row" style="margin-top:10px"><span class="mute">${Number(data.words)} palabras · El tiempo inicia al abrir la sesión</span><button type="button" id="mg-submit" onclick="mecanografiaFinish()">Completar oración</button></div>
-      <p class="mute" style="margin:8px 0 0">Debes escribir la oración completa. Se aceptan diferencias entre mayúsculas y minúsculas y espacios repetidos, pero no palabras distintas.</p>`;
-    const input=$('mg-input');input?.focus();
+      <div class="row" style="margin-top:10px"><span class="mute">${Number(data.words)} palabras · El tiempo inicia al abrir la sesión</span><button type="button" id="mg-submit" onclick="mecanografiaFinish()">Enviar oración</button></div>
+      <p class="mute" style="margin:8px 0 0">Puedes enviar aunque esté incompleta. Solo recibirás puntos si escribes correctamente todas las palabras y los signos de puntuación.</p>`;
+    const input=$('mg-input');
+    input?.addEventListener('input',()=>updatePhraseHighlight(data.phrase,input.value));
+    input?.focus();
     const started=Date.parse(data.started_at)||Date.now();
     if(clock)clearInterval(clock);
     clock=setInterval(()=>{const el=$('mg-clock');if(!el)return;const n=Math.floor((Date.now()-started)/1000);el.textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');},250);
@@ -62,12 +91,17 @@
     try{
       const result=await rpc('mecanografia_finalizar_sesion',{p_ced:c.S.ced,p_clave:c.S.clave,p_sesion:activeSession.session_id,p_texto:input.value});
       if(clock)clearInterval(clock);clock=null;activeSession=null;
-      const label=result.speed==='rapida'?'Rápida':result.speed==='media'?'Media':'Lenta';
       const stage=$('mg-stage');
-      if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">🏆</div><h3 style="margin:4px 0">¡Sesión completada!</h3><div style="font-size:1.6rem;font-weight:800;color:#18734b">+${result.points_earned} puntos</div><p>Velocidad ${label} · ${Number(result.ppm).toFixed(1)} palabras por minuto</p><p class="mute">Sesión ${result.sessions_today} de ${userState.sessions_limit||30} · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
-      feedback('Los puntos de esta sesión ya fueron sumados al ranking.',false);
+      if(result.correct===false){
+        if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">📝</div><h3 style="margin:4px 0">Oración enviada</h3><div style="font-size:1.5rem;font-weight:800;color:#a33227">0 puntos</div><p>La oración quedó incompleta o contiene errores de ortografía o puntuación.</p><p class="mute">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
+        feedback('La oración se registró, pero no sumó puntos porque no coincide completamente con el texto.',true);
+      }else{
+        const label=result.speed==='rapida'?'Rápida':result.speed==='media'?'Media':'Lenta';
+        if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">🏆</div><h3 style="margin:4px 0">¡Oración correcta!</h3><div style="font-size:1.6rem;font-weight:800;color:#18734b">+${result.points_earned} puntos</div><p>Velocidad ${label} · ${Number(result.ppm).toFixed(1)} palabras por minuto</p><p class="mute">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
+        feedback('Los puntos de esta sesión ya fueron sumados al ranking.',false);
+      }
       await loadUser();
-    }catch(e){feedback(e.message,true);if(btn){btn.disabled=false;btn.textContent='Completar oración';}}
+    }catch(e){feedback(e.message,true);if(btn){btn.disabled=false;btn.textContent='Enviar oración';}}
   }
   function adminPanel(){
     const a=adminState||{},c=a.config||{},phrases=a.phrases||[];
