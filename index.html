@@ -3871,132 +3871,92 @@ async function resolverPropuestaMision(propId, aprobar){
   await load();
 }
 
+
+function setAdminMisionesVista(vista){
+  window.adminMisionesVista=vista;
+  drawAdmin();
+}
+function filtrarAdminMisiones(){
+  const q=norm((document.getElementById('admin-mision-buscar')||{}).value||'');
+  const dif=(document.getElementById('admin-mision-dificultad')||{}).value||'todas';
+  const est=(document.getElementById('admin-mision-estado')||{}).value||'todos';
+  document.querySelectorAll('[data-admin-mision-card]').forEach(el=>{
+    const search=norm(el.getAttribute('data-search')||'');
+    const d=el.getAttribute('data-dificultad')||'';
+    const s=el.getAttribute('data-estado')||'';
+    el.style.display=(!q||search.includes(q))&&(dif==='todas'||!d||d===dif)&&(est==='todos'||!s||s===est)?'':'none';
+  });
+}
+function estadoAdminMision(m){
+  const now=Date.now(), ini=m.fecha_inicio?new Date(m.fecha_inicio).getTime():0, fin=m.fecha_limite?new Date(m.fecha_limite).getTime():0;
+  if(ini&&ini>now)return 'programada';
+  if(fin&&fin<now)return 'vencida';
+  return 'activa';
+}
+function tarjetaAdminMision(m,usuariosList){
+  const pendientes=m.pendientes_validacion||[];
+  const completados=(m.completados||[]).map(c=>typeof c==='string'?c:(c.nombre||c.cedula||'Usuario'));
+  const estado=estadoAdminMision(m);
+  const labelEstado=estado==='programada'?'Programada':estado==='vencida'?'Vencida':'Activa';
+  const textoBusqueda=[m.id,m.titulo,m.descripcion,...pendientes.map(p=>p.nombre+' '+p.cedula),...completados].join(' ');
+  let html='<div class="card reto-card '+(m.obligatoria?'oblig-card':'')+'" data-admin-mision-card data-search="'+esc(textoBusqueda)+'" data-dificultad="'+esc(normalizarDificultadMision(m.dificultad))+'" data-estado="'+estado+'">';
+  html+='<div class="row"><div style="min-width:0"><div><span class="mute">Misión #'+Number(m.id)+'</span> <span class="tag '+(estado==='activa'?'aceptada':estado==='vencida'?'rechazada':'pendiente')+'">'+labelEstado+'</span></div><b>'+esc(m.titulo)+'</b> <span class="tag aprobada">+'+Number(m.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(m.dificultad))+'</span> <span class="tag badge-pill">'+esc(m.insignia_icono||'🏅')+' '+esc(m.insignia_nombre||'Insignia')+'</span> '+(m.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>')+'</div><button type="button" class="sec" style="color:var(--coral)" onclick="g(\\'admin_borrar_mision\\',{p_id:'+Number(m.id)+'})">Borrar</button></div>';
+  html+='<p class="mute" style="margin:6px 0">'+esc(m.descripcion||'Sin descripción')+'<br><b>'+esc(resumenAsignacion(m))+'</b> · '+esc(resumenVigencia(m.fecha_inicio,m.fecha_limite))+' · '+esc(tiempoRestante(m.fecha_limite,m.fecha_inicio))+'</p>';
+  html+='<div class="ind-meta"><span class="pill-ind">📥 '+pendientes.length+' por validar</span><span class="pill-ind">🏅 '+completados.length+' aprobadas</span></div>';
+  if(pendientes.length){
+    html+='<div style="margin-top:10px;padding:10px;background:var(--bg);border-radius:9px"><b>Entregas recibidas</b>';
+    html+=pendientes.map(p=>{
+      const u=resolverDatosUsuario(p.cedula,p.nombre);
+      const fecha=p.solicitada_en?new Date(p.solicitada_en).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+      return '<div class="sol-row"><div><b>'+esc(u.nombre)+'</b> <span class="mute">CC '+esc(u.cedula||'N/A')+'</span> '+equipoLabel(getEquipo(u.nombre,u.cedula))+'<div class="mute" style="font-size:.8rem">Enviada '+esc(fecha||'sin fecha')+'</div>'+(p.nota?'<div class="mute">Evidencia: '+esc(p.nota)+'</div>':'')+'</div><div class="row"><button type="button" onclick="aprobarMisionDirecto('+Number(m.id)+','+jsArg(u.cedula)+',true,'+jsArg(u.nombre)+')">Aprobar</button><button type="button" class="sec" style="color:var(--coral)" onclick="aprobarMisionDirecto('+Number(m.id)+','+jsArg(u.cedula)+',false,'+jsArg(u.nombre)+')">Rechazar</button></div></div>';
+    }).join('');
+    html+='</div>';
+  }
+  html+='<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Validación manual y personas completadas</summary><div style="padding-top:10px"><label for="m-usr-'+Number(m.id)+'">Seleccionar usuario para validar manualmente</label><div class="row"><select id="m-usr-'+Number(m.id)+'" style="margin:0;flex:1">'+usuariosList.map(u=>'<option value="'+esc(u.cedula)+'">'+esc(u.nombre)+' ('+esc(getEquipo(u.nombre,u.cedula))+')</option>').join('')+'</select><button type="button" '+(!usuariosList.length?'disabled':'')+' onclick="aprobarMision('+Number(m.id)+')">Validar y dar '+Number(m.puntos||0)+' pts</button></div>';
+  if(completados.length)html+='<p class="mute" style="margin:8px 0 0"><b>Ya aprobada para:</b> '+completados.map(n=>'<span class="tag aprobada">'+esc(n)+'</span>').join(' ')+'</p>';
+  html+='</div></details></div>';
+  return html;
+}
 function adminMisionesView(){
-  const propuestasPend = getPropuestasPendientesAdmin();
-  const pendientesList = getPendientesMisionesAdmin();
-  const usuariosList = (D && D.usuarios) ? D.usuarios : [];
-
-  const bandejaPropuestas = propuestasPend.length ? `<div class="card" style="border-left:5px solid var(--purple)">
-    <h3 style="margin-bottom:6px">📝 Misiones propuestas por aprobar (${propuestasPend.length})</h3>
-    <p class="mute" style="margin-top:0">Revisa las misiones creadas por el perfil Creador de misiones para aprobarlas y publicarlas o rechazarlas.</p>
-    ${propuestasPend.map(pr => `
-      <div class="sol-row">
-        <div>
-          <div class="sol-who">📝 Propuesta por ${esc(pr.creador_nombre || 'Creador')} <span class="mute">(CC ${esc(pr.creador_ced || 'N/A')})</span></div>
-          <div style="margin-top:3px"><b>${esc(pr.titulo)}</b> <span class="tag aprobada">+${pr.puntos} pts</span> <span class="tag">${esc(etiquetaDificultadMision(pr.dificultad))}</span> <span class="tag badge-pill>${esc(pr.insignia_icono)} ${esc(pr.insignia_nombre)}</span> ${pr.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>'}</div>
-          ${pr.descripcion ? `<div class="mute" style="margin-top:3px">${esc(pr.descripcion)}</div>` : ''}
-          <div class="mute" style="font-size:.82rem;margin-top:2px">${esc(resumenAsignacion(pr))} · ${esc(resumenVigencia(pr.fecha_inicio, pr.fecha_limite))} · <span data-start="${esc(pr.fecha_inicio||'')}" data-deadline="${esc(pr.fecha_limite||'')}">⏳ ${esc(tiempoRestante(pr.fecha_limite, pr.fecha_inicio))}</span></div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" onclick='resolverPropuestaMision(${jsArg(pr.prop_id)}, true)'>✔ Aprobar y publicar</button>
-          <button type="button" class="sec" style="color:var(--coral)" onclick='resolverPropuestaMision(${jsArg(pr.prop_id)}, false)'>Rechazar</button>
-        </div>
-      </div>
-    `).join('')}
-  </div>` : '';
-
-  const bandejaPendientes = `<div class="card" style="border-left:5px solid var(--gold)">
-    <h3 style="margin-bottom:6px">📥 Bandeja de solicitudes por persona (${pendientesList.length} enviadas a validación)</h3>
-    <p class="mute" style="margin-top:0">Cada fila identifica exactamente quién envió la solicitud para que puedas aprobar o rechazar a esa persona en específico.</p>
-    ${pendientesList.length ? pendientesList.map(item => {
-      const res = resolverDatosUsuario(item.cedula, item.nombre);
-      const fechaSol = item.solicitada_en ? new Date(item.solicitada_en).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
-      return `<div class="sol-row">
-        <div>
-          <div class="sol-who">👤 ${esc(res.nombre)} <span class="mute">(CC ${esc(res.cedula || 'N/A')})</span> ${equipoLabel(getEquipo(res.nombre, res.cedula))}</div>
-          <div style="margin-top:3px">Misión enviada: <b>"${esc(item.mision_titulo)}"</b> <span class="tag aprobada">+${item.mision_puntos} pts</span> <span class="tag badge-pill">${esc(item.insignia_icono)} ${esc(item.insignia_nombre)}</span></div>
-          ${item.nota ? `<div class="mute" style="margin-top:3px">Evidencia / nota: ${esc(item.nota)}</div>` : ''}
-          ${fechaSol ? `<div class="mute" style="font-size:.78rem;margin-top:2px">Enviada el: ${esc(fechaSol)}</div>` : ''}
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" onclick='aprobarMisionDirecto(${Number(item.mision_id)}, ${jsArg(res.cedula)}, true, ${jsArg(res.nombre)})'>✔ Aprobar a ${esc(corto(res.nombre))}</button>
-          <button type="button" class="sec" style="color:var(--coral)" onclick='aprobarMisionDirecto(${Number(item.mision_id)}, ${jsArg(res.cedula)}, false, ${jsArg(res.nombre)})'>Rechazar a ${esc(corto(res.nombre))}</button>
-        </div>
-      </div>`;
-    }).join('') : '<p class="mute" style="margin:0">Ningún usuario tiene misiones pendientes de aprobación en este momento.</p>'}
-  </div>`;
-
-  return `${nivelesAdminCard()}${bandejaPropuestas}${bandejaPendientes}
-  <div class="card">
-    <h3 style="margin-bottom:8px">Crear nueva misión o reto con insignia</h3>
-    <label for="m-tit" style="font-size:.85rem">Nombre de la misión</label>
-    <input id="m-tit" placeholder="Nombre de la misión (ej: Cero recontactos hoy)">
-    <label for="m-desc" style="font-size:.85rem">Descripción o reglas del reto</label>
-    <textarea id="m-desc" rows="2" placeholder="Descripción o reglas del reto"></textarea>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-      <div><label for="m-pts" style="font-size:.85rem">Puntos que otorga</label><input id="m-pts" type="number" placeholder="Ej: 10"></div>
-      <div><label for="m-ini" style="font-size:.85rem">Disponible desde (fecha y hora inicio)</label><input id="m-ini" type="datetime-local"></div>
-      <div><label for="m-lim" style="font-size:.85rem">Disponible hasta (fecha y hora fin)</label><input id="m-lim" type="datetime-local"></div>
-    </div>
-    <label for="m-dificultad" style="font-size:.85rem">Nivel de dificultad</label>
-    <select id="m-dificultad" required><option value="" selected disabled>Selecciona el nivel de dificultad</option><option value="facil">🟢 Fácil · Imagen actual</option><option value="medio">🟤 Medio · Bronce</option><option value="dificil">🏆 Difícil · Trofeo dorado</option><option value="extremo">💎 Extremo · Diamante</option></select>
-    <p class="mute" style="font-size:.8rem;margin-top:4px">El nivel determina el estilo visual de la imagen que se comparte al completar la misión.</p>
-    <div style="display:grid;grid-template-columns:110px 1fr;gap:8px">
-      <div><label for="m-ins-ico" style="font-size:.85rem">Ícono insignia</label><input id="m-ins-ico" value="🏅" maxlength="8"></div>
-      <div><label for="m-ins-nom" style="font-size:.85rem">Nombre de la insignia que gana el usuario</label><input id="m-ins-nom" placeholder="Ej: Maestro de Cero Recontactos (vacío = automático)"></div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center">
-      <div>
-        <label for="m-asig-tipo" style="font-size:.85rem">Asignar a</label>
-        <select id="m-asig-tipo" onchange="toggleSelectorAlgunos()">
-          <option value="todos">Todos los integrantes</option>
-          <option value="algunos">Solo algunos integrantes</option>
-        </select>
-      </div>
-      <div style="padding-top:14px">
-        <label for="m-oblig" class="chk-item">
-          <input id="m-oblig" type="checkbox">
-          <span><b>🔒 Misión obligatoria</b> (no se puede omitir)</span>
-        </label>
-      </div>
-    </div>
-    <div id="m-algunos-box" style="display:none">
-      <label style="font-size:.85rem">Selecciona a quiénes asignar esta misión:</label>
-      <div class="chk-list">
-        ${usuariosList.map(u => `
-          <label class="chk-item">
-            <input type="checkbox" class="m-asig-ced" value="${esc(u.cedula)}">
-            <span>${esc(u.nombre)} <span class="mute">(${getEquipo(u.nombre, u.cedula)})</span></span>
-          </label>
-        `).join('')}
-      </div>
-    </div>
-    <button type="button" onclick="crearMision()">Publicar misión e insignia</button>
-  </div>
-  <h2>Misiones activas y validación manual</h2>
-  ${MISIONES.length ? MISIONES.map(m => {
-    const marcadasPend = m.pendientes_validacion || [];
-    return `<div class="card reto-card ${m.obligatoria?'oblig-card':''}">
-      <div class="row">
-        <div>
-          <b>${esc(m.titulo)}</b>
-          <span class="tag aprobada" style="margin-left:6px">+${m.puntos} pts</span>
-          <span class="tag" style="margin-left:4px">${esc(etiquetaDificultadMision(m.dificultad))}</span>
-          <span class="tag badge-pill" style="margin-left:4px">${esc(m.insignia_icono)} ${esc(m.insignia_nombre)}</span>
-          ${m.obligatoria ? '<span class="tag oblig" style="margin-left:4px">🔒 Obligatoria</span>' : '<span class="tag" style="margin-left:4px">Opcional</span>'}
-        </div>
-        <button type="button" class="sec" style="color:var(--coral)" onclick="g('admin_borrar_mision',{p_id:${m.id}})">Borrar</button>
-      </div>
-      <p class="mute" style="margin:4px 0">${esc(m.descripcion||'')} · <b>${esc(resumenAsignacion(m))}</b> · ${esc(resumenVigencia(m.fecha_inicio, m.fecha_limite))} · <span data-start="${esc(m.fecha_inicio||'')}" data-deadline="${esc(m.fecha_limite||'')}">⏳ ${esc(tiempoRestante(m.fecha_limite, m.fecha_inicio))}</span></p>
-      ${marcadasPend.length ? `<div style="margin:6px 0 0;font-size:.88rem"><b>Enviada por:</b> ${marcadasPend.map(pv=>{
-        const res = resolverDatosUsuario(pv.cedula, pv.nombre);
-        return `<span class="tag pendiente" style="margin-right:6px;margin-top:4px">👤 ${esc(res.nombre)} (CC ${esc(res.cedula||'N/A')})
-          <button type="button" style="padding:1px 7px;font-size:.75rem;margin-left:4px" onclick='aprobarMisionDirecto(${Number(m.id)}, ${jsArg(res.cedula)}, true, ${jsArg(res.nombre)})'>✔ Aprobar</button>
-          <button type="button" class="sec" style="padding:1px 6px;font-size:.75rem;color:var(--coral);border:0" onclick='aprobarMisionDirecto(${Number(m.id)}, ${jsArg(res.cedula)}, false, ${jsArg(res.nombre)})'>×</button>
-        </span>`;
-      }).join('')}</div>` : ''}
-      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-        <label for="m-usr-${m.id}" style="font-size:.85rem">Validar cumplimiento manual:</label>
-        <div class="row">
-          <select id="m-usr-${m.id}" style="margin:0;flex:1">
-            ${usuariosList.map(u=>`<option value="${esc(u.cedula)}">${esc(u.nombre)} (${getEquipo(u.nombre, u.cedula)})</option>`).join('')}
-          </select>
-          <button type="button" onclick="aprobarMision(${m.id})">✔ Validar y dar ${m.puntos} pts</button>
-        </div>
-        ${(m.completados&&m.completados.length) ? `<p style="margin:8px 0 0;font-size:.88rem"><b>Validado y completado por:</b> ${m.completados.map(c=>`<span class="tag aprobada" style="margin-right:4px">${esc(c)}</span>`).join('')}</p>` : ''}
-      </div>
-    </div>`;
-  }).join('') : '<p class="mute">No hay misiones creadas aún.</p>'}`;
+  const propuestasPend=getPropuestasPendientesAdmin();
+  const propuestasHist=(MISIONES_PROPUESTAS||[]).filter(p=>p.estado!=='pendiente').sort((a,b)=>new Date(b.resuelta_en||b.creada_en||0)-new Date(a.resuelta_en||a.creada_en||0));
+  const pendientesList=getPendientesMisionesAdmin().sort((a,b)=>new Date(b.solicitada_en||0)-new Date(a.solicitada_en||0));
+  const usuariosList=(D&&D.usuarios)?D.usuarios:[];
+  const vista=window.adminMisionesVista||'revision';
+  const totalPend=propuestasPend.length+pendientesList.length;
+  let contenido='';
+  const buscador='<div class="card"><label for="admin-mision-buscar">Buscar por misión, persona o número de identificación</label><input id="admin-mision-buscar" placeholder="Escribe para filtrar..." oninput="filtrarAdminMisiones()"></div>';
+  if(vista==='revision'){
+    const propuestas=propuestasPend.length?propuestasPend.map(pr=>{
+      const fecha=pr.creada_en?new Date(pr.creada_en).toLocaleString('es',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+      const search=[pr.prop_id,pr.titulo,pr.creador_nombre,pr.creador_ced,pr.descripcion].join(' ');
+      return '<div class="sol-row" data-admin-mision-card data-search="'+esc(search)+'"><div><div class="sol-who">📝 Enviada por <b>'+esc(pr.creador_nombre||'Creador de misiones')+'</b> <span class="mute">CC '+esc(pr.creador_ced||'N/A')+'</span></div><div style="margin-top:4px"><span class="mute">Propuesta '+esc(pr.prop_id)+' · '+esc(fecha)+'</span></div><b>'+esc(pr.titulo)+'</b> <span class="tag aprobada">+'+Number(pr.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(pr.dificultad))+'</span> '+(pr.obligatoria?'<span class="tag oblig">Obligatoria</span>':'<span class="tag">Opcional</span>')+'<p class="mute" style="margin:4px 0">'+esc(pr.descripcion||'Sin descripción')+'</p><span class="mute">'+esc(resumenAsignacion(pr))+' · '+esc(resumenVigencia(pr.fecha_inicio,pr.fecha_limite))+'</span></div><div class="row"><button type="button" onclick="resolverPropuestaMision('+jsArg(pr.prop_id)+',true)">Aprobar y publicar</button><button type="button" class="sec" style="color:var(--coral)" onclick="resolverPropuestaMision('+jsArg(pr.prop_id)+',false)">Rechazar</button></div></div>';
+    }).join(''):'<p class="mute">No hay propuestas pendientes de aprobación.</p>';
+    const entregas=pendientesList.length?pendientesList.map(item=>{
+      const u=resolverDatosUsuario(item.cedula,item.nombre);
+      const fecha=item.solicitada_en?new Date(item.solicitada_en).toLocaleString('es',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+      const search=[item.mision_id,item.mision_titulo,u.nombre,u.cedula,item.nota].join(' ');
+      return '<div class="sol-row" data-admin-mision-card data-search="'+esc(search)+'"><div><div class="sol-who">📥 Entrega enviada por <b>'+esc(u.nombre)+'</b> <span class="mute">CC '+esc(u.cedula||'N/A')+'</span> '+equipoLabel(getEquipo(u.nombre,u.cedula))+'</div><div class="mute" style="font-size:.8rem">Misión #'+Number(item.mision_id)+' · Recibida '+esc(fecha||'sin fecha')+'</div><div style="margin-top:4px"><b>'+esc(item.mision_titulo)+'</b> <span class="tag aprobada">+'+Number(item.mision_puntos||0)+' pts</span> <span class="tag badge-pill">'+esc(item.insignia_icono||'🏅')+' '+esc(item.insignia_nombre||'Insignia')+'</span></div>'+(item.nota?'<div class="mute" style="margin-top:4px">Evidencia o comentario: '+esc(item.nota)+'</div>':'<div class="mute">No agregó comentario de evidencia.</div>')+'</div><div class="row"><button type="button" onclick="aprobarMisionDirecto('+Number(item.mision_id)+','+jsArg(u.cedula)+',true,'+jsArg(u.nombre)+')">Aprobar a '+esc(corto(u.nombre))+'</button><button type="button" class="sec" style="color:var(--coral)" onclick="aprobarMisionDirecto('+Number(item.mision_id)+','+jsArg(u.cedula)+',false,'+jsArg(u.nombre)+')">Rechazar</button></div></div>';
+    }).join(''):'<p class="mute">No hay entregas de usuarios pendientes de validar.</p>';
+    contenido=buscador+'<div class="card" style="border-left:5px solid var(--purple)"><div class="row"><div><h3 style="margin:0">📝 Propuestas creadas por el perfil Creador</h3><p class="mute" style="margin:4px 0 0">Revisa quién propuso cada misión antes de publicarla.</p></div><span class="tag pendiente">'+propuestasPend.length+' pendientes</span></div>'+propuestas+'</div><div class="card" style="border-left:5px solid var(--gold)"><div class="row"><div><h3 style="margin:0">📥 Entregas de usuarios por validar</h3><p class="mute" style="margin:4px 0 0">Cada entrega muestra claramente quién la envió, a qué misión corresponde y cuándo llegó.</p></div><span class="tag pendiente">'+pendientesList.length+' pendientes</span></div>'+entregas+'</div>';
+  }else if(vista==='catalogo'){
+    const cards=MISIONES.length?MISIONES.map(m=>tarjetaAdminMision(m,usuariosList)).join(''):'<div class="card"><p class="mute">Todavía no hay misiones creadas.</p></div>';
+    contenido=buscador+'<div class="card"><div class="row"><div><b>Filtrar el catálogo</b><p class="mute" style="margin:3px 0 0">Encuentra rápidamente una misión por nombre, persona o código.</p></div><div class="row"><select id="admin-mision-dificultad" style="margin:0" onchange="filtrarAdminMisiones()"><option value="todas">Todas las dificultades</option><option value="facil">Fácil</option><option value="medio">Medio</option><option value="dificil">Difícil</option><option value="extremo">Extremo</option></select><select id="admin-mision-estado" style="margin:0" onchange="filtrarAdminMisiones()"><option value="todos">Todos los estados</option><option value="activa">Activas</option><option value="programada">Programadas</option><option value="vencida">Vencidas</option></select></div></div></div>'+cards;
+  }else if(vista==='crear'){
+    contenido=nivelesAdminCard()+'<div class="card"><h3 style="margin-bottom:8px">Crear nueva misión o reto con insignia</h3><p class="mute">Completa los datos y revisa la dificultad y vigencia antes de publicarla.</p><label for="m-tit">Nombre de la misión</label><input id="m-tit" placeholder="Ej. Cero recontactos hoy"><label for="m-desc">Descripción o reglas del reto</label><textarea id="m-desc" rows="2" placeholder="Explica qué debe lograr el usuario"></textarea><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px"><div><label for="m-pts">Puntos que otorga</label><input id="m-pts" type="number" placeholder="Ej. 10"></div><div><label for="m-ini">Disponible desde</label><input id="m-ini" type="datetime-local"></div><div><label for="m-lim">Disponible hasta</label><input id="m-lim" type="datetime-local"></div></div><label for="m-dificultad">Nivel de dificultad</label><select id="m-dificultad" required><option value="" selected disabled>Selecciona el nivel de dificultad</option><option value="facil">🟢 Fácil</option><option value="medio">🟤 Medio</option><option value="dificil">🏆 Difícil</option><option value="extremo">💎 Extremo</option></select><p class="mute" style="font-size:.8rem">El nivel determina el estilo visual de la insignia que se comparte al completar la misión.</p><div style="display:grid;grid-template-columns:110px 1fr;gap:8px"><div><label for="m-ins-ico">Ícono insignia</label><input id="m-ins-ico" value="🏅" maxlength="8"></div><div><label for="m-ins-nom">Nombre de la insignia</label><input id="m-ins-nom" placeholder="Vacío = nombre automático"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center"><div><label for="m-asig-tipo">Asignar a</label><select id="m-asig-tipo" onchange="toggleSelectorAlgunos()"><option value="todos">Todos los integrantes</option><option value="algunos">Solo algunos integrantes</option></select></div><div style="padding-top:14px"><label for="m-oblig" class="chk-item"><input id="m-oblig" type="checkbox"><span><b>🔒 Misión obligatoria</b> (no se puede omitir)</span></label></div></div><div id="m-algunos-box" style="display:none"><label>Selecciona a quiénes asignar esta misión:</label><div class="chk-list">'+usuariosList.map(u=>'<label class="chk-item"><input type="checkbox" class="m-asig-ced" value="'+esc(u.cedula)+'"><span>'+esc(u.nombre)+' <span class="mute">('+esc(getEquipo(u.nombre,u.cedula))+')</span></span></label>').join('')+'</div></div><button type="button" onclick="crearMision()">Publicar misión e insignia</button></div>';
+  }else{
+    const histProps=propuestasHist.length?propuestasHist.map(pr=>{
+      const fecha=pr.resuelta_en||pr.creada_en;
+      const estado=pr.estado==='aprobada'?'Aprobada y publicada':'Rechazada';
+      return '<div class="sol-row" data-admin-mision-card data-search="'+esc([pr.prop_id,pr.titulo,pr.creador_nombre,pr.creador_ced].join(' '))+'"><div><b>'+esc(pr.titulo)+'</b> <span class="tag '+(pr.estado==='aprobada'?'aceptada':'rechazada')+'">'+estado+'</span><div class="mute">Propuesta '+esc(pr.prop_id)+' · enviada por '+esc(pr.creador_nombre||'Creador')+' (CC '+esc(pr.creador_ced||'N/A')+') · '+(fecha?new Date(fecha).toLocaleString('es'):'')+'</div></div></div>';
+    }).join(''):'<p class="mute">No hay propuestas resueltas en el historial.</p>';
+    const histCompletadas=MISIONES.flatMap(m=>(m.completados||[]).map(c=>({mision:m,persona:typeof c==='string'?c:(c.nombre||c.cedula||'Usuario'),fecha:typeof c==='object'?c.validada_en||c.completada_en:null}))).sort((a,b)=>new Date(b.fecha||0)-new Date(a.fecha||0));
+    const histUsers=histCompletadas.length?histCompletadas.map(x=>'<div class="sol-row" data-admin-mision-card data-search="'+esc([x.mision.titulo,x.persona,x.mision.id].join(' '))+'"><div><b>'+esc(x.persona)+'</b><div class="mute">Misión #'+Number(x.mision.id)+' · '+esc(x.mision.titulo)+' · '+(x.fecha?new Date(x.fecha).toLocaleString('es'):'validada')+'</div></div><span class="tag aceptada">Aprobada · +'+Number(x.mision.puntos||0)+' pts</span></div>').join(''):'<p class="mute">Todavía no hay entregas aprobadas para mostrar.</p>';
+    contenido=buscador+'<div class="card"><h3>📚 Propuestas resueltas</h3>'+histProps+'</div><div class="card"><h3>🏅 Misiones validadas</h3>'+histUsers+'</div>';
+  }
+  const tabs='<div class="tabs"><button type="button" class="'+(vista==='revision'?'on':'')+'" onclick="setAdminMisionesVista(\\'revision\\')">📥 Bandeja de revisión ('+totalPend+')</button><button type="button" class="'+(vista==='catalogo'?'on':'')+'" onclick="setAdminMisionesVista(\\'catalogo\\')">🗂️ Catálogo ('+MISIONES.length+')</button><button type="button" class="'+(vista==='crear'?'on':'')+'" onclick="setAdminMisionesVista(\\'crear\\')">➕ Crear misión</button><button type="button" class="'+(vista==='historial'?'on':'')+'" onclick="setAdminMisionesVista(\\'historial\\')">🕘 Historial</button></div>';
+  const resumen='<div class="stats"><div><b>'+propuestasPend.length+'</b><span>Propuestas por revisar</span></div><div><b>'+pendientesList.length+'</b><span>Entregas por validar</span></div><div><b>'+MISIONES.length+'</b><span>Misiones creadas</span></div><div><b>'+propuestasHist.length+'</b><span>Propuestas resueltas</span></div></div>';
+  return '<div class="card"><h2 style="margin-top:0">🗂️ Centro de gestión de misiones</h2><p class="mute">Administra cada etapa por separado: propuestas de creadores, entregas de usuarios, catálogo de misiones e historial. Cada solicitud queda identificada por persona, misión y fecha.</p></div>'+resumen+tabs+contenido;
 }
 
 async function crearMision(){
