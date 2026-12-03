@@ -48,7 +48,9 @@ begin
 
   v_elapsed := extract(epoch from (clock_timestamp()-v_game.iniciada_en));
   if v_elapsed < 2 then raise exception 'La partida terminó demasiado rápido'; end if;
-  if p_puntaje > greatest(0,floor((v_elapsed-1.1)/1.6)) then
+  -- El juego acelera y el intervalo de obstáculos puede llegar a 72 frames (1.2 segundos).
+  -- 1 segundo por punto es una tolerancia conservadora para todos los niveles configurables.
+  if p_puntaje > greatest(0,floor((v_elapsed-1.1)/1.0)) then
     raise exception 'El puntaje no corresponde con la duración de la partida';
   end if;
 
