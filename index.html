@@ -894,7 +894,7 @@ function esMisionParaUsuario(m){
 async function loadExtras(){
   await refrescarConfigCreadoresDesdeRemoto();
   if(S && S.a) await cargarPropuestasAdmin(); else if(S && S.creador) await cargarPropuestasCreador();
-  try{ NOVEDADES = await rpc('listar_novedades', S && S.a ? {p_admin:S.clave} : {}) || []; }catch(e){ NOVEDADES = []; }
+  try{ NOVEDADES = S && S.a ? (await rpc('admin_listar_novedades',{p_admin:S.clave})||[]) : (await rpc('listar_novedades',{})||[]); }catch(e){ NOVEDADES = []; }
   if(D && Array.isArray(D.incentivos)){
     D.incentivos = D.incentivos.map(enrichIncentivo);
   }
@@ -1971,7 +1971,7 @@ function editarNovedad(id,titulo,resumen,contenido,categoria,icono,estado,destac
   setTimeout(()=>{const el=document.getElementById('form-novedad');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},0);
 }
 function limpiarNovedad(){editNovedadId=null;drawAdmin();}
-async function cargarNovedades(){ try{NOVEDADES=await rpc('listar_novedades',S&&S.a?{p_admin:S.clave}:{})||[];}catch(e){console.warn('No se pudieron cargar las novedades',e);} }
+async function cargarNovedades(){ try{NOVEDADES=S&&S.a?(await rpc('admin_listar_novedades',{p_admin:S.clave})||[]):(await rpc('listar_novedades',{})||[]);}catch(e){console.warn('No se pudieron cargar las novedades',e);} }
 async function guardarNovedad(){
   const titulo=$('#n-tit')?.value.trim()||'', resumen=$('#n-res')?.value.trim()||'', contenido=$('#n-cont')?.value.trim()||'', categoria=$('#n-cat')?.value||'plataforma', icono=$('#n-ico')?.value.trim()||'📣', estado=$('#n-est')?.value||'publicada', destacado=!!$('#n-dest')?.checked;
   if(titulo.length<3){alert('Escribe un título de al menos 3 caracteres.');return;}
