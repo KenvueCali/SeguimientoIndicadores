@@ -30,7 +30,7 @@
     const host=$('sj-world-map');if(!host)return;
     const worlds=window.__sjKenvueWorlds||[],levels=getLevels();
     if(!worlds.length){host.innerHTML='<b>🌎 Tu recorrido Kenvue</b><p class="mute">No hay mundos activos disponibles.</p>';return;}
-    if(!selectedId||!levels.some(l=>l.id===selectedId&&l.unlocked)){
+    const current=levels.find(l=>l.id===selectedId);if(!selectedId||!current||!current.unlocked||current.completed){
       const next=levels.find(l=>l.unlocked&&!l.completed)||levels.find(l=>l.unlocked);selectedId=next?next.id:null;
     }
     window.__sjKenvueSelectedLevelId=selectedId;
