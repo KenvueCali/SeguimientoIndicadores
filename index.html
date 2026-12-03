@@ -889,8 +889,6 @@ function esMisionParaUsuario(m){
 }
 
 async function loadExtras(){
-  try{ NOVEDADES = S && S.a ? (await rpc('admin_listar_novedades',{p_admin:S.clave})||[]) : (await rpc('listar_novedades',{})||[]); }catch(e){ NOVEDADES=[]; }
-  try{ MISIONES_REVISION_HIST = S && S.a ? (await rpc('admin_listar_historial_misiones',{p_admin:S.clave})||[]) : []; }catch(e){ MISIONES_REVISION_HIST=[]; }
   await refrescarConfigCreadoresDesdeRemoto();
   if(S && S.a) await cargarPropuestasAdmin(); else if(S && S.creador) await cargarPropuestasCreador();
   try{ NOVEDADES = S && S.a ? (await rpc('admin_listar_novedades',{p_admin:S.clave})||[]) : (await rpc('listar_novedades',{})||[]); }catch(e){ NOVEDADES = []; }
