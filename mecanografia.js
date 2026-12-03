@@ -117,7 +117,9 @@
   function resetPhrase(){editPhraseId=null;const id=$('mg-phrase-id');if(id)id.value='';const t=$('mg-phrase-text');if(t)t.value='';const o=$('mg-phrase-order');if(o)o.value=String((adminState?.phrases||[]).length+1);}
   let selectedGame='flappybird';
   function showGame(game){
-    selectedGame=game==='typing'?'typing':'flappybird';
+    const nextGame=game==='typing'?'typing':'flappybird';
+    const changed=nextGame!==selectedGame;
+    selectedGame=nextGame;
     const bird=$('sj-game-flappybird'),typing=$('sj-game-typing');
     if(bird)bird.style.display=selectedGame==='flappybird'?'':'none';
     if(typing)typing.style.display=selectedGame==='typing'?'':'none';
@@ -129,7 +131,7 @@
       btn.style.border=active?'2px solid #174c72':'2px solid #c6d9e7';
       btn.style.boxShadow=active?'0 4px 12px rgba(23,76,114,.18)':'none';
     });
-    if(selectedGame==='typing')loadUser().catch(e=>feedback('No se pudo cargar el reto: '+e.message,true));
+    if(selectedGame==='typing'&&changed)loadUser().catch(e=>feedback('No se pudo cargar el reto: '+e.message,true));
   }
   const oldUserHtml=window.salaJuegosHtml;
   if(oldUserHtml)window.salaJuegosHtml=function(){
@@ -150,7 +152,7 @@
       <div id="sj-game-typing" style="display:none">${userPanel()}</div>`;
   };
   const oldUserInit=window.salaJuegosInit;
-  if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();try{await loadUser();}catch(e){feedback('No se pudo cargar el reto: '+e.message,true);}};
+  if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();};
   const oldAdminInit=window.salaJuegosAdminInit;
   if(oldAdminInit)window.salaJuegosAdminInit=async function(){await oldAdminInit();try{await loadAdmin();}catch(e){const h=$('sj-admin-content');if(h)h.insertAdjacentHTML('beforeend','<div class="card err">No se pudo cargar Mecanografía: '+esc(e.message)+'</div>');}};
   Object.assign(window,{mecanografiaStart:start,mecanografiaFinish:finish,mecanografiaAdminSaveConfig:saveConfig,mecanografiaAdminSavePhrase:savePhrase,mecanografiaAdminEditPhrase:editPhrase,mecanografiaAdminTogglePhrase:togglePhrase,mecanografiaAdminResetPhrase:resetPhrase,mecanografiaShowGame:showGame});
