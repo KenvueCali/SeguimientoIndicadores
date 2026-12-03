@@ -42,7 +42,7 @@
       (w.levels||[]).forEach(l=>{html+='<button type="button" class="'+(selectedId===l.id?'':'sec')+'" '+(!l.unlocked?'disabled':'')+' onclick="salaJuegosKenvueSelect(\''+l.id+'\')" style="text-align:left;white-space:normal;min-height:60px"><b>'+(l.completed?'✓ ':l.unlocked?'▶ ':'🔒 ')+esc(l.name)+'</b><small style="display:block;margin-top:3px">Récord objetivo: '+l.target+' · '+esc(l.difficulty)+'</small></button>';});
       html+='</div></section>';
     });
-    const chosen=getLevels().find(l=>l.id===selectedId);
+    const chosen=getLevels().find(l=>l.id===selectedId);window.__sjKenvueSelectedLevelData=chosen||null;
     html+='<p class="mute">Nivel seleccionado: <b>'+esc(chosen?.name||'Ninguno')+'</b>. Consigue el récord objetivo en una partida para completarlo.</p>';
     host.innerHTML=html;
     const btn=$('sj-start');if(btn&&!window.salaJuegosIsActive?.()){btn.disabled=!chosen;btn.textContent=chosen?'▶ Jugar · '+chosen.name:'Sin niveles disponibles';}
