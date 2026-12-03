@@ -102,7 +102,7 @@
     canvas=$('sj-canvas'); if(!canvas)return;
     ctx=canvas.getContext('2d'); drawIdle();
     canvas.onpointerdown=e=>{e.preventDefault();if(game&&game.running)flap();else if(!game||!game.running)salaJuegosStart();};
-    if(!keyboardBound){document.addEventListener('keydown',e=>{if(e.code==='Space'&&$('sj-canvas')&&game&&game.running){e.preventDefault();flap();}});keyboardBound=true;}
+    if(!keyboardBound){document.addEventListener('keydown',e=>{if(e.code!=='Space'||!$('sj-canvas')||!game||!game.running)return;const target=e.target; if(target&&(/INPUT|TEXTAREA|SELECT|BUTTON/.test(target.tagName)||target.isContentEditable))return;e.preventDefault();e.stopPropagation();if(!e.repeat)flap();},true);keyboardBound=true;} canvas.setAttribute('tabindex','0');
   }
   function drawIdle(){
     if(!ctx)return;
@@ -137,12 +137,13 @@
       game={running:true,finishing:false,score:0,vy:0,y:190,frame:0,spawnClock:0,pipes:[],lastTime:0};sound('start');
       const ov=$('sj-overlay');if(ov)ov.style.display='none';
       setText('sj-message','¡A volar! Pulsa espacio, haz clic o toca para impulsarte.');
-      if(button){button.disabled=false;button.textContent='Partida en curso';}
+      if(button){button.disabled=false;button.textContent='Partida en curso';button.blur();}
+      if(canvas){canvas.setAttribute('tabindex','0');canvas.focus({preventScroll:true});}
       cancelAnimationFrame(raf);loop();
     }catch(e){if(button){button.disabled=false;button.textContent='▶ Jugar';}alert(e.message||'No se pudo iniciar la partida.');}
   }
   function loop(timestamp=0){
-    if(!game||!game.running)return;
+    if(!game||!game.running||game.finishing)return;
     const w=canvas.width,h=canvas.height;
     const elapsed=game.lastTime?Math.min((timestamp-game.lastTime)/16.667,2):1;
     game.lastTime=timestamp;game.frame+=elapsed;
