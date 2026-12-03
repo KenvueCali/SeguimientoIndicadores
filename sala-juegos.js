@@ -70,7 +70,12 @@
       <h2 style="margin-top:0">🐦 Catálogo de pájaros</h2>
       <p class="mute">Sube imágenes oficiales para que todos los usuarios puedan escogerlas. Se optimizan automáticamente para el juego.</p>
       <label for="sj-admin-bird-name">Nombre del pájaro</label><input id="sj-admin-bird-name" maxlength="40" placeholder="Ej. Colibrí explorador">
-      <label for="sj-admin-bird-file">Imagen (PNG, JPG o WebP)</label><input id="sj-admin-bird-file" type="file" accept="image/png,image/jpeg,image/webp" onchange="salaJuegosAdminPreview(this.files[0])">
+      <label>Imagen del pájaro (PNG, JPG o WebP)</label>
+      <input id="sj-admin-bird-file" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="salaJuegosAdminPreview(this.files[0])">
+      <div id="sj-admin-bird-drop" role="button" tabindex="0" onclick="document.getElementById('sj-admin-bird-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('sj-admin-bird-file').click()}" ondragover="salaJuegosAdminDragOver(event)" ondragleave="salaJuegosAdminDragLeave(event)" ondrop="salaJuegosAdminDrop(event)" style="border:2px dashed var(--teal);border-radius:12px;padding:22px;text-align:center;background:rgba(14,143,131,.06);cursor:pointer;margin:6px 0">
+        <div style="font-size:2rem">📥</div><b>Arrastra y suelta aquí la imagen</b><div class="mute">Suelta un archivo de imagen directamente desde tu equipo</div><span class="tag" style="margin-top:8px">O haz clic para elegir un archivo</span>
+      </div>
+      <p class="mute" id="sj-admin-bird-file-name" style="margin:4px 0"></p>
       <label for="sj-admin-bird-level">Nivel que desbloquea este pájaro</label><select id="sj-admin-bird-level">${a.levels.filter(l=>l.active).map(l=>`<option value="${l.score}">${esc(l.name)} · ${l.score} puntos</option>`).join('')}</select>
       <div id="sj-admin-preview" style="display:none;margin:8px 0;padding:12px;background:var(--bg);border-radius:10px"><img id="sj-admin-preview-img" alt="Vista previa del pájaro" style="width:72px;height:72px;object-fit:contain"><span class="mute" style="margin-left:10px">Vista previa</span></div>
       <button type="button" onclick="salaJuegosAdminSaveBird()">Agregar al catálogo</button>
@@ -216,11 +221,50 @@
     try{await window.rpc('sala_juegos_admin_set_puntos',{p_admin:c.S.clave,p_puntos:n});await adminLoad();alert('Puntos por superar la partida anterior actualizados.');}
     catch(e){alert(e.message);}
   }
+  function compressImage(file){
+    return new Promise((resolve,reject)=>{
+      if(!file) return reject(new Error('Selecciona una imagen.'));
+      if(!/^image\\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('Formato no válido. Usa PNG, JPG o WebP.'));
+      if(file.size>12*1024*1024) return reject(new Error('La imagen supera 12 MB. Elige una imagen más ligera.'));
+      const reader=new FileReader();
+      reader.onerror=()=>reject(new Error('No se pudo leer el archivo.'));
+      reader.onload=()=>{
+        const image=new Image();
+        image.onerror=()=>reject(new Error('El archivo no contiene una imagen válida.'));
+        image.onload=()=>{
+          const max=640,scale=Math.min(1,max/Math.max(image.naturalWidth,image.naturalHeight));
+          const width=Math.max(1,Math.round(image.naturalWidth*scale)),height=Math.max(1,Math.round(image.naturalHeight*scale));
+          const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+          const context=canvas.getContext('2d');
+          if(!context) return reject(new Error('No fue posible preparar la imagen.'));
+          context.clearRect(0,0,width,height);context.drawImage(image,0,0,width,height);
+          try{resolve(canvas.toDataURL('image/webp',.82));}catch(e){reject(new Error('No se pudo optimizar la imagen.'));}
+        };
+        image.src=reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
   async function adminPreview(file){
     if(!file)return;
-    try{const data=await compressImage(file);const img=$('sj-admin-preview-img');if(img)img.src=data;const box=$('sj-admin-preview');if(box)box.style.display='flex';window._sjAdminImage=data;}
-    catch(e){alert(e.message);}
+    const status=$('sj-admin-bird-file-name');
+    try{
+      if(status)status.textContent='Procesando '+file.name+'…';
+      const data=await compressImage(file);
+      const img=$('sj-admin-preview-img');if(img)img.src=data;
+      const box=$('sj-admin-preview');if(box)box.style.display='flex';
+      window._sjAdminImage=data;
+      if(status)status.textContent='Imagen lista: '+file.name+' · '+Math.round(file.size/1024)+' KB';
+      const input=$('sj-admin-bird-file');if(input)input.value='';
+    }catch(e){
+      window._sjAdminImage=null;
+      if(status)status.textContent=e.message;
+      alert(e.message);
+    }
   }
+  function adminDragOver(event){event.preventDefault();event.stopPropagation();const zone=$('sj-admin-bird-drop');if(zone)zone.style.background='rgba(14,143,131,.18)';}
+  function adminDragLeave(event){event.preventDefault();const zone=$('sj-admin-bird-drop');if(zone)zone.style.background='rgba(14,143,131,.06)';}
+  function adminDrop(event){event.preventDefault();event.stopPropagation();adminDragLeave(event);const files=event.dataTransfer?.files;if(files&&files.length)adminPreview(files[0]);}
   async function saveBird(){
     const c=context(),name=$('sj-admin-bird-name')?.value.trim(),img=window._sjAdminImage;
     if(!name||name.length<2){alert('Escribe un nombre para el pájaro.');return;}
@@ -250,7 +294,7 @@
   window.salaJuegosSelectBird=selectBird;
   
   
-  window.salaJuegosAdminPreview=adminPreview;window.salaJuegosToggleSound=toggleSound;window.salaJuegosAdminSaveLevel=saveLevel;window.salaJuegosAdminEditLevel=editLevel;window.salaJuegosAdminToggleLevel=toggleLevel;window.salaJuegosAdminDeleteLevel=deleteLevel;
+  window.salaJuegosAdminPreview=adminPreview;window.salaJuegosAdminDragOver=adminDragOver;window.salaJuegosAdminDragLeave=adminDragLeave;window.salaJuegosAdminDrop=adminDrop;window.salaJuegosToggleSound=toggleSound;window.salaJuegosAdminSaveLevel=saveLevel;window.salaJuegosAdminEditLevel=editLevel;window.salaJuegosAdminToggleLevel=toggleLevel;window.salaJuegosAdminDeleteLevel=deleteLevel;
   window.salaJuegosAdminSaveBird=saveBird;
   window.salaJuegosSavePoints=savePoints;
   window.salaJuegosAdminToggleBird=toggleBird;
