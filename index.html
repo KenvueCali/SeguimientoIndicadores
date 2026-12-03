@@ -3366,6 +3366,38 @@ async function guardarPuntosIncreible(){
   drawAdmin();
 }
 
+async function asignarPuntosAdmin(){
+  const cedula = String($('#ap-usuario')?.value || '').trim();
+  const categoria = String($('#ap-categoria')?.value || '').trim();
+  const puntos = Number($('#ap-puntos')?.value);
+  const motivo = String($('#ap-motivo')?.value || '').trim();
+  const categorias = {
+    indicadores:'Indicadores',
+    misiones:'Misiones',
+    atenciones_increibles:'Atenciones increíbles',
+    sala_juegos:'Sala de juegos'
+  };
+  const usuario = ((D && D.usuarios) || []).find(u => String(u.cedula) === cedula);
+  if(!usuario){ alert('Selecciona un usuario válido.'); return; }
+  if(!Object.prototype.hasOwnProperty.call(categorias,categoria)){ alert('Selecciona una categoría válida.'); return; }
+  if(!Number.isSafeInteger(puntos) || puntos < 1 || puntos > 1000000){ alert('Ingresa una cantidad entera entre 1 y 1.000.000 puntos.'); return; }
+  if(motivo.length < 3 || motivo.length > 300){ alert('Escribe un motivo de entre 3 y 300 caracteres.'); return; }
+  if(!confirm(`¿Asignar ${puntos} puntos a ${usuario.nombre} en la categoría ${categorias[categoria]}?`)) return;
+  try{
+    await rpc('admin_asignar_puntos_usuario', {
+      p_admin:S.clave,
+      p_ced:cedula,
+      p_categoria:categoria,
+      p_puntos:puntos,
+      p_motivo:motivo
+    });
+    notify('🎉 Puntos asignados', `${puntos} puntos añadidos a ${usuario.nombre} · ${categorias[categoria]}.`, 'success');
+    await load();
+  }catch(e){
+    alert(e.message || 'No fue posible asignar los puntos.');
+  }
+}
+
 function editarPersona(ced, nombre){
   editUsrCed = ced;
   drawAdmin();
@@ -3621,7 +3653,7 @@ function campanaAdminHtml(){
   </div>`;
 }
 
-const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',nov:'Novedades',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',ind:'Indicadores',inc:'Incentivos',sala:'Sala de juegos'};
+const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',nov:'Novedades',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',pts:'Asignar puntos',ind:'Indicadores',inc:'Incentivos',sala:'Sala de juegos'};
 function drawAdmin(){
   const rkAll = getRankingConsolidado((D && D.ranking) ? D.ranking : []);
   const rkFiltrado = adminFiltroEq==='global'
@@ -3700,6 +3732,28 @@ function drawAdmin(){
         </div>
       </div>`;
     }).join(''),
+  pts:()=>`<div class="card" style="border-left:5px solid var(--gold)">
+    <h3 style="margin-bottom:6px">🎁 Asignar puntos manualmente</h3>
+    <p class="mute" style="margin-top:0">Selecciona un usuario, una categoría existente del ranking y la cantidad exacta. La asignación queda registrada y suma al ranking del mes actual.</p>
+    <label for="ap-usuario">Usuario</label>
+    <select id="ap-usuario">
+      <option value="">Selecciona un usuario</option>
+      ${usuariosList.filter(u => !(u.rol ? u.rol === 'creador' : esCreadorDesignado(u.cedula))).map(u => `<option value="${esc(u.cedula)}">${esc(u.nombre)} · ${esc(u.cedula)}</option>`).join('')}
+    </select>
+    <label for="ap-categoria">Categoría</label>
+    <select id="ap-categoria">
+      <option value="indicadores">📊 Indicadores</option>
+      <option value="misiones">🎯 Misiones</option>
+      <option value="atenciones_increibles">🌟 Atenciones increíbles</option>
+      <option value="sala_juegos">🎮 Sala de juegos</option>
+    </select>
+    <label for="ap-puntos">Cantidad de puntos</label>
+    <input id="ap-puntos" type="number" min="1" max="1000000" step="1" placeholder="Ej. 150">
+    <label for="ap-motivo">Motivo / justificación</label>
+    <textarea id="ap-motivo" rows="2" maxlength="300" placeholder="Describe por qué se asignan estos puntos"></textarea>
+    <button type="button" class="gold" onclick="asignarPuntosAdmin()">Asignar puntos</button>
+    <p class="mute" style="margin-bottom:0">Los perfiles de creador no participan en el ranking y no pueden recibir puntos. El ajuste no modifica las recompensas automáticas de juegos, misiones o indicadores.</p>
+  </div>`,
   ind:()=>`<div class="card">
     <h3 style="margin-bottom:8px">${editIndId ? 'Editar indicador #' + editIndId : 'Nuevo indicador'}</h3>
     <label for="in" style="font-size:.85rem">Nombre del indicador</label><input id="in" placeholder="Nombre del indicador">
