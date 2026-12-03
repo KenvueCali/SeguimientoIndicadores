@@ -44,18 +44,19 @@
     `;
     document.head.appendChild(style);
   }
-  function renderPhrase(phrase,typed){
+  function renderPhrase(phrase,typed,caretPosition){
     const target=String(phrase??''),value=String(typed??'');let html='';
+    const caret=Math.max(0,Math.min(Number.isInteger(caretPosition)?caretPosition:value.length,target.length));
     for(let i=0;i<target.length;i++){
-      if(value.length===i)html+='<span class="mg-caret" aria-hidden="true"></span>';
+      if(caret===i)html+='<span class="mg-caret" aria-hidden="true"></span>';
       const ch=target[i],typedChar=value[i],cls=i>=value.length?'mg-pending':(typedChar?.toLocaleLowerCase()===ch.toLocaleLowerCase()?'mg-correct':'mg-wrong');
       html+=`<span class="${cls}">${esc(ch)}</span>`;
     }
-    if(value.length===target.length)html+='<span class="mg-caret" aria-hidden="true"></span>';
+    if(caret===target.length)html+='<span class="mg-caret" aria-hidden="true"></span>';
     if(value.length>target.length)html+=`<span class="mg-wrong">${esc(value.slice(target.length))}</span>`;
     return html;
   }
-  function updatePhraseHighlight(phrase,typed){const el=$('mg-phrase-display');if(el)el.innerHTML=renderPhrase(phrase,typed);}
+  function updatePhraseHighlight(phrase,typed,caret){const el=$('mg-phrase-display');if(el)el.innerHTML=renderPhrase(phrase,typed,caret);}
   function renderSession(data){
     ensureTypingStyles();
     activeSession=data;
@@ -68,7 +69,11 @@
       <div class="row" style="margin-top:10px"><span class="mute">${Number(data.words)} palabras · El tiempo inicia al abrir la sesión</span><button type="button" id="mg-submit" onclick="mecanografiaFinish()">Enviar oración</button></div>
       <p class="mute" style="margin:8px 0 0">Puedes enviar aunque esté incompleta. Solo recibirás puntos si escribes correctamente todas las palabras y los signos de puntuación.</p>`;
     const input=$('mg-input');
-    input?.addEventListener('input',()=>updatePhraseHighlight(data.phrase,input.value));
+    const syncHighlight=()=>updatePhraseHighlight(data.phrase,input.value,input.selectionStart);
+    input?.addEventListener('input',syncHighlight);
+    input?.addEventListener('keyup',syncHighlight);
+    input?.addEventListener('click',syncHighlight);
+    input?.addEventListener('select',syncHighlight);
     input?.focus();
     const started=Date.parse(data.started_at)||Date.now();
     if(clock)clearInterval(clock);
