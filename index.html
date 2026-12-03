@@ -1959,15 +1959,15 @@ function adminNovedadesView(){
   '<label for="n-res">Resumen corto</label><input id="n-res" maxlength="220" placeholder="Cuenta en una frase qué cambió">'+
   '<label for="n-cont">Detalle para los usuarios</label><textarea id="n-cont" rows="4" placeholder="Explica qué se agregó, cómo funciona o qué deben tener en cuenta."></textarea>'+
   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="n-cat">Categoría</label><select id="n-cat"><option value="plataforma">Plataforma</option><option value="misiones">Misiones y retos</option><option value="exploradores">Exploradores LATAM</option><option value="juegos">Juegos</option><option value="incentivos">Incentivos</option><option value="ranking">Ranking</option><option value="eventos">Eventos</option><option value="otros">Otros</option></select></div><div><label for="n-ico">Ícono</label><input id="n-ico" value="📣" maxlength="8"></div></div>'+
-  '<div class="row" style="margin:4px 0 10px"><label class="chk-item" style="margin:0"><input id="n-dest" type="checkbox"><span>Destacar esta novedad</span></label><label for="n-est" style="min-width:150px">Estado<select id="n-est"><option value="publicada">Publicar ahora</option><option value="borrador">Guardar borrador</option></select></label></div>'+
+  '<div class="row" style="margin:4px 0 10px"><label class="chk-item" style="margin:0"><input id="n-dest" type="checkbox"><span>Destacar esta novedad</span></label><label for="n-est" style="min-width:150px">Estado<select id="n-est"><option value="publicada">Publicar ahora</option><option value="borrador">Guardar borrador</option><option value="archivada">Guardar archivada</option></select></label></div>'+
   '<button type="button" onclick="guardarNovedad()">'+(editNovedadId?'Guardar cambios':'Guardar novedad')+'</button><span id="n-msg" class="mute" style="margin-left:8px"></span></div><h3 style="margin:18px 0 8px">Historial de novedades</h3>'+novedadesFeedHtml(true);
 }
 function editarNovedad(id,titulo,resumen,contenido,categoria,icono,estado,destacado){
   editNovedadId=Number(id);
-  const values={'n-tit':titulo,'n-res':resumen,'n-cont':contenido,'n-cat':categoria,'n-ico':icono,'n-est':estado==='archivada'?'borrador':estado};
+  drawAdmin();
+  const values={'n-tit':titulo,'n-res':resumen,'n-cont':contenido,'n-cat':categoria,'n-ico':icono,'n-est':estado};
   Object.entries(values).forEach(([k,v])=>{const el=document.getElementById(k);if(el)el.value=v||'';});
   const chk=document.getElementById('n-dest');if(chk)chk.checked=!!destacado;
-  drawAdmin();
   setTimeout(()=>{const el=document.getElementById('form-novedad');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},0);
 }
 function limpiarNovedad(){editNovedadId=null;drawAdmin();}
@@ -3900,7 +3900,7 @@ function tarjetaAdminMision(m,usuariosList){
   const labelEstado=estado==='programada'?'Programada':estado==='vencida'?'Vencida':'Activa';
   const textoBusqueda=[m.id,m.titulo,m.descripcion,...pendientes.map(p=>p.nombre+' '+p.cedula),...completados].join(' ');
   let html='<div class="card reto-card '+(m.obligatoria?'oblig-card':'')+'" data-admin-mision-card data-search="'+esc(textoBusqueda)+'" data-dificultad="'+esc(normalizarDificultadMision(m.dificultad))+'" data-estado="'+estado+'">';
-  html+='<div class="row"><div style="min-width:0"><div><span class="mute">Misión #'+Number(m.id)+'</span> <span class="tag '+(estado==='activa'?'aceptada':estado==='vencida'?'rechazada':'pendiente')+'">'+labelEstado+'</span></div><b>'+esc(m.titulo)+'</b> <span class="tag aprobada">+'+Number(m.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(m.dificultad))+'</span> <span class="tag badge-pill">'+esc(m.insignia_icono||'🏅')+' '+esc(m.insignia_nombre||'Insignia')+'</span> '+(m.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>')+'</div><button type="button" class="sec" style="color:var(--coral)" onclick="g(\\'admin_borrar_mision\\',{p_id:'+Number(m.id)+'})">Borrar</button></div>';
+  html+='<div class="row"><div style="min-width:0"><div><span class="mute">Misión #'+Number(m.id)+'</span> <span class="tag '+(estado==='activa'?'aceptada':estado==='vencida'?'rechazada':'pendiente')+'">'+labelEstado+'</span></div><b>'+esc(m.titulo)+'</b> <span class="tag aprobada">+'+Number(m.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(m.dificultad))+'</span> <span class="tag badge-pill">'+esc(m.insignia_icono||'🏅')+' '+esc(m.insignia_nombre||'Insignia')+'</span> '+(m.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>')+'</div><button type="button" class="sec" style="color:var(--coral)" onclick="g(\'admin_borrar_mision\',{p_id:'+Number(m.id)+'})">Borrar</button></div>';
   html+='<p class="mute" style="margin:6px 0">'+esc(m.descripcion||'Sin descripción')+'<br><b>'+esc(resumenAsignacion(m))+'</b> · '+esc(resumenVigencia(m.fecha_inicio,m.fecha_limite))+' · '+esc(tiempoRestante(m.fecha_limite,m.fecha_inicio))+'</p>';
   html+='<div class="ind-meta"><span class="pill-ind">📥 '+pendientes.length+' por validar</span><span class="pill-ind">🏅 '+completados.length+' aprobadas</span></div>';
   if(pendientes.length){
@@ -3954,7 +3954,7 @@ function adminMisionesView(){
     const histUsers=histCompletadas.length?histCompletadas.map(x=>'<div class="sol-row" data-admin-mision-card data-search="'+esc([x.mision.titulo,x.persona,x.mision.id].join(' '))+'"><div><b>'+esc(x.persona)+'</b><div class="mute">Misión #'+Number(x.mision.id)+' · '+esc(x.mision.titulo)+' · '+(x.fecha?new Date(x.fecha).toLocaleString('es'):'validada')+'</div></div><span class="tag aceptada">Aprobada · +'+Number(x.mision.puntos||0)+' pts</span></div>').join(''):'<p class="mute">Todavía no hay entregas aprobadas para mostrar.</p>';
     contenido=buscador+'<div class="card"><h3>📚 Propuestas resueltas</h3>'+histProps+'</div><div class="card"><h3>🏅 Misiones validadas</h3>'+histUsers+'</div>';
   }
-  const tabs='<div class="tabs"><button type="button" class="'+(vista==='revision'?'on':'')+'" onclick="setAdminMisionesVista(\\'revision\\')">📥 Bandeja de revisión ('+totalPend+')</button><button type="button" class="'+(vista==='catalogo'?'on':'')+'" onclick="setAdminMisionesVista(\\'catalogo\\')">🗂️ Catálogo ('+MISIONES.length+')</button><button type="button" class="'+(vista==='crear'?'on':'')+'" onclick="setAdminMisionesVista(\\'crear\\')">➕ Crear misión</button><button type="button" class="'+(vista==='historial'?'on':'')+'" onclick="setAdminMisionesVista(\\'historial\\')">🕘 Historial</button></div>';
+  const tabs='<div class="tabs"><button type="button" class="'+(vista==='revision'?'on':'')+'" onclick="setAdminMisionesVista(\'revision\')">📥 Bandeja de revisión ('+totalPend+')</button><button type="button" class="'+(vista==='catalogo'?'on':'')+'" onclick="setAdminMisionesVista(\'catalogo\')">🗂️ Catálogo ('+MISIONES.length+')</button><button type="button" class="'+(vista==='crear'?'on':'')+'" onclick="setAdminMisionesVista(\'crear\')">➕ Crear misión</button><button type="button" class="'+(vista==='historial'?'on':'')+'" onclick="setAdminMisionesVista(\'historial\')">🕘 Historial</button></div>';
   const resumen='<div class="stats"><div><b>'+propuestasPend.length+'</b><span>Propuestas por revisar</span></div><div><b>'+pendientesList.length+'</b><span>Entregas por validar</span></div><div><b>'+MISIONES.length+'</b><span>Misiones creadas</span></div><div><b>'+propuestasHist.length+'</b><span>Propuestas resueltas</span></div></div>';
   return '<div class="card"><h2 style="margin-top:0">🗂️ Centro de gestión de misiones</h2><p class="mute">Administra cada etapa por separado: propuestas de creadores, entregas de usuarios, catálogo de misiones e historial. Cada solicitud queda identificada por persona, misión y fecha.</p></div>'+resumen+tabs+contenido;
 }
@@ -4592,7 +4592,7 @@ Object.assign(window, {
   nivelEdit, nivelAgregar, nivelQuitar, nivelesRestaurar, guardarNiveles,
   alternarRolCreador, guardarClaveCreador, yaTieneMisionValidada,
   setUserTab, setVistaRk, setVistaNeg,
-  guardarNovedad, editarNovedad, limpiarNovedad, cambiarEstadoNovedad,
+  guardarNovedad, editarNovedad, limpiarNovedad, cambiarEstadoNovedad, setAdminMisionesVista, filtrarAdminMisiones,
   toggleSelectorAlgunosCreador, enviarPropuestaMision, resolverPropuestaMision,
   aceptarMision, omitirMision, marcarMisionCompletada, copiarImagenLogro,
   reportarNegativo, postular,
