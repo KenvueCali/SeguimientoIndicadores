@@ -44,7 +44,7 @@
         <span class="mute">Controles: espacio, clic o toque</span>
         <button id="sj-start" type="button" onclick="salaJuegosStart()">▶ Jugar</button>
       </div>
-      <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos.</p>
+      <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos. Máximo: 100 puntos de recompensa al día.</p>
     </div>
     <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic, toca la pantalla o pulsa espacio para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
   }
@@ -95,7 +95,7 @@
       if(selectedBird && (userState.birds||[]).some(b=>b.id===selectedBird)) sel.value=selectedBird;
     }
     setText('sj-best',userState.record);setText('sj-last',userState.last_score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
-    setText('sj-message',`Cada vez que superes tu partida anterior ganas ${userState.points_per_record} puntos. Tu mejor puntaje: ${userState.record}.`);const progress=$('sj-level-progress');if(progress){progress.innerHTML='<b>Niveles</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:7px">'+(userState.levels||[]).map(l=>`<span class="tag">${l.unlocked?'🔓':'🔒'} ${esc(l.name)} · ${l.score} pts</span>`).join('')+'</div>';}
+    setText('sj-message',`Cada vez que superes tu partida anterior ganas ${userState.points_per_record} puntos. Máximo diario: 100 puntos. Tu mejor puntaje: ${userState.record}.`);const progress=$('sj-level-progress');if(progress){progress.innerHTML='<b>Niveles</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:7px">'+(userState.levels||[]).map(l=>`<span class="tag">${l.unlocked?'🔓':'🔒'} ${esc(l.name)} · ${l.score} pts</span>`).join('')+'</div>';}
   }
   function setText(id,value){const el=$(id);if(el)el.textContent=String(value??'');}
   function renderCanvas(){
@@ -194,6 +194,7 @@
       if(result.points_earned>0&&appContext?.D?.ranking){const own=appContext.D.ranking.find(x=>String(x.cedula)===String(c.S.ced));if(own){own.puntos=(Number(own.puntos)||0)+Number(result.points_earned);appContext.D.ranking.sort((a,b)=>(Number(b.puntos)||0)-(Number(a.puntos)||0)||String(a.nombre).localeCompare(String(b.nombre)));}}
       setText('sj-best',result.record);setText('sj-last',score);setText('sj-points',result.points_total);setText('sj-runs',result.sessions);
       let message=result.first_session?'¡Puntaje de referencia guardado! En tu próxima partida intenta superar este resultado para ganar puntos.':result.beat_previous?(result.points_earned>0?'¡Superaste tu partida anterior! Ganaste +'+result.points_earned+' puntos.':'Superaste tu partida anterior, pero la recompensa está configurada en 0 puntos.'):'Esta vez no superaste tu partida anterior ('+result.previous_score+'). ¡Inténtalo de nuevo!';
+      if(Number(result.daily_points_remaining)===0) message+=' Ya alcanzaste el máximo diario de 100 puntos de recompensa; puedes seguir jugando y mejorando tu récord.';
       setText('sj-message',message);
       if(ov)ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:340px"><div style="font-size:2rem">'+(result.beat_previous?'🏆':'🐤')+'</div><b>'+(result.beat_previous?'¡Superaste tu partida anterior!':'¡Buen intento!')+'</b><div style="font-size:1.15rem;margin:6px 0">Puntaje: '+score+'</div><div>'+esc(message)+'</div></div>';
       await loadUser();game.finishing=false;if(button){button.disabled=false;button.textContent='↻ Volver a jugar';}
