@@ -951,7 +951,9 @@ function buildSignature(d, h, mis, vals, props){
   const mSig = (mis||[]).map(m=>`${m.id}:${m.fecha_inicio||''}:${m.fecha_limite||''}:${m.estado_usuario||''}:${(m.pendientes_validacion||[]).map(x=>x.cedula).join(',')}:${(m.completados||[]).length}:${m.completada?1:0}`).join('|');
   const vSig = (vals||[]).map(v=>`${v.incentivo_id}:${v.cedula}:${v.estado}`).join('|');
   const pSig = (props||[]).map(x=>`${x.prop_id}:${x.estado}`).join('|');
-  return `${mesActualClave()}::${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}::${NIVELES.map(n=>n.min+n.nombre+n.icono).join(',')}`;
+  const nSig = (NOVEDADES||[]).map(n=>`${n.id}:${n.estado}:${n.actualizada_en||n.publicada_en||n.creada_en}`).join('|');
+  const histSig = (MISIONES_REVISION_HIST||[]).map(h=>`${h.mision_id}:${h.cedula}:${h.estado}:${h.validada_en||h.solicitada_en}`).join('|');
+  return `${mesActualClave()}::${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}::news:${nSig}::missionHistory:${histSig}::${NIVELES.map(n=>n.min+n.nombre+n.icono).join(',')}`;
 }
 
 function detectarYNotificarCambios(prevState, nextState){
