@@ -649,7 +649,7 @@ function notify(title, body, type='info', actionHtml='', dedupKey='', minGapMs=1
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=JSON.parse(sessionStorage.getItem('s')||'null'), D=null, H=null, F=null, G=null;
-let MISIONES=[], NEGATIVOS=[], VALIDACIONES_INC=[], NOVEDADES=[];
+let MISIONES=[], NEGATIVOS=[], VALIDACIONES_INC=[], NOVEDADES=[], MISIONES_REVISION_HIST=[];
 let editNovedadId=null;
 let MISIONES_PROPUESTAS = JSON.parse(localStorage.getItem('misiones_propuestas_local') || '[]');
 let OPCIONES_CONDUCTA = JSON.parse(localStorage.getItem('opciones_conducta_local') || '["Mal lenguaje","Actitud grosera","Comportamiento errado"]');
@@ -895,6 +895,7 @@ async function loadExtras(){
   await refrescarConfigCreadoresDesdeRemoto();
   if(S && S.a) await cargarPropuestasAdmin(); else if(S && S.creador) await cargarPropuestasCreador();
   try{ NOVEDADES = S && S.a ? (await rpc('admin_listar_novedades',{p_admin:S.clave})||[]) : (await rpc('listar_novedades',{})||[]); }catch(e){ NOVEDADES = []; }
+  try{ MISIONES_REVISION_HIST = S && S.a ? (await rpc('admin_listar_historial_misiones',{p_admin:S.clave})||[]) : []; }catch(e){ MISIONES_REVISION_HIST = []; }
   if(D && Array.isArray(D.incentivos)){
     D.incentivos = D.incentivos.map(enrichIncentivo);
   }
@@ -952,7 +953,8 @@ function buildSignature(d, h, mis, vals, props){
   const vSig = (vals||[]).map(v=>`${v.incentivo_id}:${v.cedula}:${v.estado}`).join('|');
   const pSig = (props||[]).map(x=>`${x.prop_id}:${x.estado}`).join('|');
   const nSig = (NOVEDADES||[]).map(n=>`${n.id}:${n.estado}:${n.actualizada_en||n.publicada_en||n.creada_en}`).join('|');
-  return `${mesActualClave()}::${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}::news:${nSig}::${NIVELES.map(n=>n.min+n.nombre+n.icono).join(',')}`;
+  const histSig = (MISIONES_REVISION_HIST||[]).map(h=>`${h.mision_id}:${h.cedula}:${h.estado}:${h.validada_en||h.solicitada_en}`).join('|');
+  return `${mesActualClave()}::${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}::news:${nSig}::missionHistory:${histSig}::${NIVELES.map(n=>n.min+n.nombre+n.icono).join(',')}`;
 }
 
 function detectarYNotificarCambios(prevState, nextState){
@@ -3950,9 +3952,8 @@ function adminMisionesView(){
       const estado=pr.estado==='aprobada'?'Aprobada y publicada':'Rechazada';
       return '<div class="sol-row" data-admin-mision-card data-search="'+esc([pr.prop_id,pr.titulo,pr.creador_nombre,pr.creador_ced].join(' '))+'"><div><b>'+esc(pr.titulo)+'</b> <span class="tag '+(pr.estado==='aprobada'?'aceptada':'rechazada')+'">'+estado+'</span><div class="mute">Propuesta '+esc(pr.prop_id)+' · enviada por '+esc(pr.creador_nombre||'Creador')+' (CC '+esc(pr.creador_ced||'N/A')+') · '+(fecha?new Date(fecha).toLocaleString('es'):'')+'</div></div></div>';
     }).join(''):'<p class="mute">No hay propuestas resueltas en el historial.</p>';
-    const histCompletadas=MISIONES.flatMap(m=>(m.completados||[]).map(c=>({mision:m,persona:typeof c==='string'?c:(c.nombre||c.cedula||'Usuario'),fecha:typeof c==='object'?c.validada_en||c.completada_en:null}))).sort((a,b)=>new Date(b.fecha||0)-new Date(a.fecha||0));
-    const histUsers=histCompletadas.length?histCompletadas.map(x=>'<div class="sol-row" data-admin-mision-card data-search="'+esc([x.mision.titulo,x.persona,x.mision.id].join(' '))+'"><div><b>'+esc(x.persona)+'</b><div class="mute">Misión #'+Number(x.mision.id)+' · '+esc(x.mision.titulo)+' · '+(x.fecha?new Date(x.fecha).toLocaleString('es'):'validada')+'</div></div><span class="tag aceptada">Aprobada · +'+Number(x.mision.puntos||0)+' pts</span></div>').join(''):'<p class="mute">Todavía no hay entregas aprobadas para mostrar.</p>';
-    contenido=buscador+'<div class="card"><h3>📚 Propuestas resueltas</h3>'+histProps+'</div><div class="card"><h3>🏅 Misiones validadas</h3>'+histUsers+'</div>';
+    const histUsers=(MISIONES_REVISION_HIST||[]).length?MISIONES_REVISION_HIST.map(x=>{const ok=x.estado==='aprobada';const enviada=x.solicitada_en?new Date(x.solicitada_en).toLocaleString('es'):'fecha no disponible';const validada=x.validada_en?new Date(x.validada_en).toLocaleString('es'):'sin fecha de validación';return '<div class="sol-row" data-admin-mision-card data-search="'+esc([x.mision_titulo,x.nombre,x.cedula,x.mision_id,x.estado].join(' '))+'"><div><b>'+esc(x.nombre||'Usuario')+'</b> <span class="mute">CC '+esc(x.cedula||'N/A')+'</span><div class="mute">Misión #'+Number(x.mision_id)+' · '+esc(x.mision_titulo||'Misión')+'</div><div class="mute" style="font-size:.8rem">Enviada: '+esc(enviada)+' · Revisada: '+esc(validada)+'</div>'+(x.evidencia_nota?'<div class="mute">Evidencia: '+esc(x.evidencia_nota)+'</div>':'')+'</div><span class="tag '+(ok?'aceptada':'rechazada')+'">'+(ok?'Aprobada':'Rechazada')+(ok?' · +'+Number(x.mision_puntos||0)+' pts':'')+'</span></div>';}).join(''):'<p class="mute">Todavía no hay entregas revisadas para mostrar.</p>';
+    contenido=buscador+'<div class="card"><h3>📚 Propuestas resueltas</h3>'+histProps+'</div><div class="card"><h3>🗃️ Entregas revisadas (aprobadas y rechazadas)</h3>'+histUsers+'</div>';
   }
   const tabs='<div class="tabs"><button type="button" class="'+(vista==='revision'?'on':'')+'" onclick="setAdminMisionesVista(\'revision\')">📥 Bandeja de revisión ('+totalPend+')</button><button type="button" class="'+(vista==='catalogo'?'on':'')+'" onclick="setAdminMisionesVista(\'catalogo\')">🗂️ Catálogo ('+MISIONES.length+')</button><button type="button" class="'+(vista==='crear'?'on':'')+'" onclick="setAdminMisionesVista(\'crear\')">➕ Crear misión</button><button type="button" class="'+(vista==='historial'?'on':'')+'" onclick="setAdminMisionesVista(\'historial\')">🕘 Historial</button></div>';
   const resumen='<div class="stats"><div><b>'+propuestasPend.length+'</b><span>Propuestas por revisar</span></div><div><b>'+pendientesList.length+'</b><span>Entregas por validar</span></div><div><b>'+MISIONES.length+'</b><span>Misiones creadas</span></div><div><b>'+propuestasHist.length+'</b><span>Propuestas resueltas</span></div></div>';
