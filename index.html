@@ -625,6 +625,7 @@ function playTone(type='info'){
 
 const recentNotifs = new Map();
 function notify(title, body, type='info', actionHtml='', dedupKey='', minGapMs=12000){
+  if(window.salaJuegosIsActive?.()) return;
   const key = dedupKey || `${title}::${body}`;
   const now = Date.now();
   const prev = recentNotifs.get(key) || 0;
@@ -1090,7 +1091,7 @@ function detectarYNotificarCambios(prevState, nextState){
 }
 
 async function syncState({ silent=false, allowNotif=true } = {}){
-  if(!S) return;
+  if(!S || window.salaJuegosIsActive?.()) return;
   const prevState = D ? {
     D: JSON.parse(JSON.stringify(D)),
     misiones: JSON.parse(JSON.stringify(MISIONES)),
@@ -1357,6 +1358,7 @@ function guardarAlertasMision(obj){
   try{ localStorage.setItem('misiones_alertas_v1', JSON.stringify(obj)); }catch(e){}
 }
 function revisarAlertasMisiones(){
+  if(window.salaJuegosIsActive?.()) return;
   if(!S || S.a || S.creador || !Array.isArray(MISIONES)) return;
   const now = Date.now();
   const vistas = leerAlertasMision();
@@ -1437,7 +1439,7 @@ document.addEventListener('visibilitychange', () => {
 function startPolling(){
   if(pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async ()=>{
-    if(!S) return;
+    if(!S || window.salaJuegosIsActive?.()) return;
     try{ await syncState({ silent: true, allowNotif: true }); }catch(e){}
   }, 6000);
 }
