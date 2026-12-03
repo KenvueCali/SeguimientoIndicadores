@@ -14,7 +14,7 @@
         <div><b id="mg-today">${Number(s.sessions_today)||0}</b><span>Sesiones de hoy</span></div>
         <div><b id="mg-left">${Number(s.sessions_remaining)||0}</b><span>Sesiones disponibles</span></div>
         <div><b id="mg-points">${Number(s.points_total)||0}</b><span>Puntos acumulados</span></div>
-        <div><b>30</b><span>Máximo diario inicial</span></div>
+        <div><b>30</b><span>Máximo diario</span></div>
       </div>
       <div id="mg-stage" style="margin-top:14px;padding:16px;border-radius:13px;background:#fff;border:1px solid #dce8f1">
         <div class="row"><b>¿Listo para escribir?</b><span class="tag" id="mg-counter">${Number(s.sessions_remaining)||0} sesiones restantes</span></div>
@@ -22,7 +22,7 @@
         <button type="button" id="mg-start" onclick="mecanografiaStart()" ${Number(s.sessions_remaining)<=0?'disabled':''}>▶ Iniciar sesión</button>
       </div>
       <p id="mg-feedback" class="mute" aria-live="polite" style="margin:10px 2px 0"></p>
-      <div class="mute" style="margin-top:12px;font-size:.85rem">Recompensas iniciales: rápida (35 PPM o más) = 10 puntos · media (20–34 PPM) = 5 puntos · lenta (menos de 20 PPM) = 1 punto.</div>
+      <div class="mute" style="margin-top:12px;font-size:.85rem">Recompensas: rápida (desde ${Number(s.fast_ppm)||35} PPM) = ${Number(s.fast_points??10)} puntos · media (desde ${Number(s.medium_ppm)||20} PPM) = ${Number(s.medium_points??5)} puntos · lenta = ${Number(s.slow_points??1)} punto(s).</div>
     </section>`;
   }
   async function loadUser(){
