@@ -82,7 +82,7 @@
         <div><label>Puntos rápida</label><input id="mg-fast-points" type="number" min="0" max="1000" value="${c.puntos_rapida??10}"></div>
         <div><label>Puntos media</label><input id="mg-medium-points" type="number" min="0" max="1000" value="${c.puntos_media??5}"></div>
         <div><label>Puntos lenta</label><input id="mg-slow-points" type="number" min="0" max="1000" value="${c.puntos_lenta??1}"></div>
-        <div><label>Sesiones por día</label><input id="mg-daily-limit" type="number" min="1" max="500" value="${c.sesiones_diarias??30}"></div>
+        
         <button type="button" onclick="mecanografiaAdminSaveConfig()">Guardar configuración</button>
       </div>
       <hr>
@@ -103,7 +103,7 @@
   }
   async function saveConfig(){
     const c=ctx(),v=id=>Number($(id)?.value);
-    try{await rpc('mecanografia_admin_config_guardar',{p_admin:c.S.clave,p_ppm_rapida:v('mg-fast-ppm'),p_ppm_media:v('mg-medium-ppm'),p_puntos_rapida:v('mg-fast-points'),p_puntos_media:v('mg-medium-points'),p_puntos_lenta:v('mg-slow-points'),p_sesiones_diarias:v('mg-daily-limit')});await loadAdmin();alert('Configuración del Reto de Mecanografía actualizada.');}
+    try{await rpc('mecanografia_admin_config_guardar',{p_admin:c.S.clave,p_ppm_rapida:v('mg-fast-ppm'),p_ppm_media:v('mg-medium-ppm'),p_puntos_rapida:v('mg-fast-points'),p_puntos_media:v('mg-medium-points'),p_puntos_lenta:v('mg-slow-points')});await loadAdmin();alert('Configuración del Reto de Mecanografía actualizada.');}
     catch(e){alert(e.message);}
   }
   async function savePhrase(){
