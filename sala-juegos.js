@@ -170,7 +170,7 @@
   }
   function drawFrame(){
     const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
-    ctx.fillStyle='#bdeaf0';ctx.fillRect(0,0,w,h);
+    if(window.__sjKenvueBackground&&window.__sjKenvueBackground.complete&&window.__sjKenvueBackground.naturalWidth){ctx.drawImage(window.__sjKenvueBackground,0,0,w,h);}else{ctx.fillStyle='#bdeaf0';ctx.fillRect(0,0,w,h);}
     ctx.fillStyle='#e9f8f6';for(let i=0;i<4;i++){const x=((i*205-game.frame*.35)%(w+100)+w+100)%(w+100);ctx.beginPath();ctx.arc(x,85+(i%2)*45,24,0,7);ctx.arc(x+25,82+(i%2)*45,30,0,7);ctx.arc(x+55,88+(i%2)*45,22,0,7);ctx.fill();}
     ctx.fillStyle='#98d19a';ctx.beginPath();ctx.moveTo(0,320);ctx.quadraticCurveTo(150,245,300,320);ctx.quadraticCurveTo(510,250,720,310);ctx.lineTo(720,420);ctx.lineTo(0,420);ctx.fill();
     game.pipes.forEach(p=>{
