@@ -6,7 +6,7 @@ create table if not exists public.mecanografia_config (
  puntos_rapida integer not null default 10 check(puntos_rapida>=0),
  puntos_media integer not null default 5 check(puntos_media>=0),
  puntos_lenta integer not null default 1 check(puntos_lenta>=0),
- sesiones_diarias integer not null default 30 check(sesiones_diarias=30),
+ sesiones_diarias integer not null default 30 check(sesiones_diarias between 1 and 500),
  actualizado_en timestamptz not null default now()
 );
 insert into public.mecanografia_config(id) values(true) on conflict(id) do nothing;
