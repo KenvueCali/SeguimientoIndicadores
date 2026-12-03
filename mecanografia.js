@@ -83,6 +83,17 @@
   function feedback(msg,error){
     const el=$('mg-feedback');if(el){el.textContent=msg;el.style.color=error?'#a33227':'#18734b';}
   }
+  function updateUserStats(result){
+    userState=userState||{};
+    userState.sessions_today=Number(result.sessions_today)||0;
+    userState.sessions_remaining=Number(result.sessions_remaining)||0;
+    userState.points_total=(Number(userState.points_total)||0)+(Number(result.points_earned)||0);
+    const today=$('mg-today'),left=$('mg-left'),points=$('mg-points'),counter=$('mg-counter');
+    if(today)today.textContent=String(userState.sessions_today);
+    if(left)left.textContent=String(userState.sessions_remaining);
+    if(points)points.textContent=String(userState.points_total);
+    if(counter)counter.textContent=userState.sessions_remaining+' sesiones restantes';
+  }
   async function finish(){
     if(!activeSession)return;
     const c=ctx(),input=$('mg-input'),btn=$('mg-submit');
@@ -100,7 +111,7 @@
         if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">🏆</div><h3 style="margin:4px 0">¡Oración correcta!</h3><div style="font-size:1.6rem;font-weight:800;color:#18734b">+${result.points_earned} puntos</div><p>Velocidad ${label} · ${Number(result.ppm).toFixed(1)} palabras por minuto</p><p class="mute">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
         feedback('Los puntos de esta sesión ya fueron sumados al ranking.',false);
       }
-      await loadUser();
+      updateUserStats(result);
     }catch(e){feedback(e.message,true);if(btn){btn.disabled=false;btn.textContent='Enviar oración';}}
   }
   function adminPanel(){
