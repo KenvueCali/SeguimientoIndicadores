@@ -48,7 +48,7 @@
     const target=String(phrase??''),value=String(typed??'');let html='';
     for(let i=0;i<target.length;i++){
       if(value.length===i)html+='<span class="mg-caret" aria-hidden="true"></span>';
-      const ch=target[i],cls=i>=value.length?'mg-pending':(value[i]===ch?'mg-correct':'mg-wrong');
+      const ch=target[i],typedChar=value[i],cls=i>=value.length?'mg-pending':(typedChar?.toLocaleLowerCase()===ch.toLocaleLowerCase()?'mg-correct':'mg-wrong');
       html+=`<span class="${cls}">${esc(ch)}</span>`;
     }
     if(value.length===target.length)html+='<span class="mg-caret" aria-hidden="true"></span>';
