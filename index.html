@@ -667,7 +667,14 @@ let pollTimer=null, clockTimer=null, misionAlertTimer=null, rtChannel=null, sync
 let rtConnected=false;
 
 async function rpc(fn,body){
-  const r=await fetch(`${URL_}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let rpcName=fn, rpcBody=body;
+  // Asegura que las partidas del mapa Kenvue queden asociadas al nivel seleccionado.
+  // Este respaldo vive en el RPC base y no depende del orden de carga del wrapper del juego.
+  if(fn==='sala_juegos_iniciar_partida' && window.__sjKenvueSelectedLevelId){
+    rpcName='sala_juegos_iniciar_nivel';
+    rpcBody={...body,p_nivel_id:window.__sjKenvueSelectedLevelId};
+  }
+  const r=await fetch(`${URL_}/rest/v1/rpc/${rpcName}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(rpcBody)});
   const tx=await r.text(); let j=null; try{j=tx?JSON.parse(tx):null}catch(e){j={message:tx}}
   if(!r.ok) throw new Error((j&&j.message)||'Error de conexión'); return j;
 }
