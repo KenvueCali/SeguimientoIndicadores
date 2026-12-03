@@ -41,7 +41,7 @@
       <div class="row" style="margin-top:10px"><span class="mute">${Number(data.words)} palabras · El tiempo inicia al abrir la sesión</span><button type="button" id="mg-submit" onclick="mecanografiaFinish()">Completar oración</button></div>
       <p class="mute" style="margin:8px 0 0">Debes escribir la oración completa. Se aceptan diferencias entre mayúsculas y minúsculas y espacios repetidos, pero no palabras distintas.</p>`;
     const input=$('mg-input');input?.focus();
-    const started=Date.now();
+    const started=Date.parse(data.started_at)||Date.now();
     if(clock)clearInterval(clock);
     clock=setInterval(()=>{const el=$('mg-clock');if(!el)return;const n=Math.floor((Date.now()-started)/1000);el.textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');},250);
   }
