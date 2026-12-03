@@ -646,7 +646,8 @@ function notify(title, body, type='info', actionHtml='', dedupKey='', minGapMs=1
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=JSON.parse(sessionStorage.getItem('s')||'null'), D=null, H=null, F=null, G=null;
-let MISIONES=[], NEGATIVOS=[], VALIDACIONES_INC=[];
+let MISIONES=[], NEGATIVOS=[], VALIDACIONES_INC=[], NOVEDADES=[], MISIONES_REVISION_HIST=[];
+let editNovedadId=null;
 let MISIONES_PROPUESTAS = JSON.parse(localStorage.getItem('misiones_propuestas_local') || '[]');
 let OPCIONES_CONDUCTA = JSON.parse(localStorage.getItem('opciones_conducta_local') || '["Mal lenguaje","Actitud grosera","Comportamiento errado"]');
 let MISIONES_LOCAL = JSON.parse(localStorage.getItem('misiones_estado_local') || '{}');
@@ -947,6 +948,619 @@ function buildSignature(d, h, mis, vals, props){
   const vSig = (vals||[]).map(v=>`${v.incentivo_id}:${v.cedula}:${v.estado}`).join('|');
   const pSig = (props||[]).map(x=>`${x.prop_id}:${x.estado}`).join('|');
   return `${mesActualClave()}::${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}::${NIVELES.map(n=>n.min+n.nombre+n.icono).join(',')}`;
+}
+
+function detectarYNotificarCambios(prevState, nextState){
+  if(!prevState || !S) return;
+
+  if(!S.a){
+    const prevMisIds = new Set((prevState.misiones || []).filter(esMisionParaUsuario).map(m => String(m.id)));
+    (nextState.misiones || []).filter(esMisionParaUsuario).forEach(m => {
+      if(!prevMisIds.has(String(m.id))){
+        notify(
+          '🚀 ¡Nueva misión publicada!',
+          `${m.titulo} (+${m.puntos} pts · ${m.insignia_icono} ${m.insignia_nombre})`,
+          'alert',
+          `<button type="button" class="gold" data-user-tab="misiones">Ver misión</button>`,
+          `mis-new-${m.id}`
+        );
+      }else if(!S.creador){
+        const oldM = (prevState.misiones || []).find(x => String(x.id) === String(m.id));
+        const fueAprobada = (!oldM || !oldM.completada) && !!m.completada;
+        const fueRechazada = (!oldM || oldM.estado_usuario !== 'rechazada') && m.estado_usuario === 'rechazada';
+        if(fueAprobada){
+          setEstadoLocalMision(m.id, 'aprobada');
+          lanzarConfeti();
+          notify(
+            '🏅 ¡Misión validada!',
+            `Ganaste +${m.puntos} pts y tu insignia ${m.insignia_icono} ${m.insignia_nombre}.`,
+            'success',
+            '',
+            `mis-val-${m.id}`
+          );
+        }else if(fueRechazada){
+          setEstadoLocalMision(m.id, 'rechazada');
+          notify(
+            '❌ Misión rechazada',
+            `Tu solicitud en "${m.titulo}" fue rechazada y la misión quedó cerrada.`,
+            'warn',
+            '',
+            `mis-rej-${m.id}`
+          );
+        }
+      }
+    });
+
+    if(S.creador){
+      const oldProps = {};
+      (prevState.props || []).forEach(x => oldProps[x.prop_id] = x.estado);
+      (nextState.props || []).forEach(x => {
+        if(oldProps[x.prop_id] === 'pendiente' && x.estado !== 'pendiente'){
+          if(x.estado === 'aprobada'){
+            notify('✅ Misión aprobada por el admin', `"${x.titulo}" ya fue publicada para los usuarios.`, 'success', '', `prop-ok-${x.prop_id}`);
+          }else if(x.estado === 'rechazada'){
+            notify('❌ Misión rechazada por el admin', `"${x.titulo}" fue rechazada.`, 'warn', '', `prop-no-${x.prop_id}`);
+          }
+        }
+      });
+    }
+
+    if(!S.creador){
+      const oldMap = {};
+      ((prevState.D && prevState.D.postulaciones) || []).forEach(p => oldMap[p.id] = p.estado);
+      ((nextState.D && nextState.D.postulaciones) || []).forEach(p => {
+        if(oldMap[p.id] && oldMap[p.id] === 'pendiente' && p.estado !== 'pendiente'){
+          if(p.estado === 'aprobada'){
+            notify('🎉 ¡Postulación aprobada!', `Tu caso ${p.numero_caso||''} ganó +${p.puntos} puntos.`, 'success', '', `post-ok-${p.id}`);
+          }else{
+            notify('💬 Respuesta a tu postulación', `Tienes nuevo feedback en el caso ${p.numero_caso||''}.`, 'info', '', `post-fb-${p.id}`);
+          }
+        }
+      });
+    }
+  }else{
+    const prevPropIds = new Set((prevState.props || []).filter(x => x.estado === 'pendiente').map(x => String(x.prop_id)));
+    (nextState.props || []).filter(x => x.estado === 'pendiente').forEach(x => {
+      if(!prevPropIds.has(String(x.prop_id))){
+        notify(
+          `📝 Misión propuesta por ${x.creador_nombre || 'Creador'}`,
+          `"${x.titulo}" (+${x.puntos} pts) espera tu aprobación.`,
+          'alert',
+          `<button type="button" class="gold" onclick="bellOpen=true;tab='mis';drawAdmin()">Revisar misión</button>`,
+          `adm-prop-${x.prop_id}`,
+          20000
+        );
+      }
+    });
+
+    const prevPendIds = new Set(((prevState.D && prevState.D.pendientes) || []).map(p => String(p.id)));
+    ((nextState.D && nextState.D.pendientes) || []).forEach(p => {
+      if(!prevPendIds.has(String(p.id))){
+        const res = resolverDatosUsuario(p.cedula, p.nombre);
+        notify(
+          `🌟 Postulación de ${res.nombre}`,
+          `CC ${res.cedula || 'N/A'} · Caso ${p.caso || 'sin número'}.`,
+          'alert',
+          `<button type="button" class="gold" onclick="bellOpen=true;drawAdmin()">Abrir campana</button>`,
+          `adm-post-${p.id}`,
+          20000
+        );
+      }
+    });
+
+    const prevMisPend = new Set();
+    (prevState.misiones || []).forEach(m => (m.pendientes_validacion || []).forEach(pv => {
+      const res = resolverDatosUsuario(pv.cedula, pv.nombre);
+      prevMisPend.add(`${m.id}:${res.cedula || norm(res.nombre)}`);
+    }));
+    (nextState.misiones || []).forEach(m => (m.pendientes_validacion || []).forEach(pv => {
+      const res = resolverDatosUsuario(pv.cedula, pv.nombre);
+      const key = `${m.id}:${res.cedula || norm(res.nombre)}`;
+      if(!prevMisPend.has(key)){
+        notify(
+          `🚀 Solicitud de ${res.nombre}`,
+          `CC ${res.cedula || 'N/A'} marcó "${m.titulo}" para validación del líder.`,
+          'alert',
+          `<button type="button" class="gold" onclick="bellOpen=true;drawAdmin()">Validar en campana</button>`,
+          `adm-mis-${m.id}-${res.cedula || norm(res.nombre)}`,
+          20000
+        );
+      }
+    }));
+
+    const prevValPend = new Set((prevState.vals || []).filter(v => v.estado === 'pendiente').map(v => `${v.incentivo_id}:${v.cedula}`));
+    (nextState.vals || []).filter(v => v.estado === 'pendiente').forEach(v => {
+      if(!prevValPend.has(`${v.incentivo_id}:${v.cedula}`)){
+        const res = resolverDatosUsuario(v.cedula, v.nombre);
+        notify(
+          `🎯 Corte de ${res.nombre}`,
+          `CC ${res.cedula || 'N/A'} solicitó validar "${v.incentivo_nombre || 'Incentivo'}".`,
+          'alert',
+          `<button type="button" class="gold" onclick="bellOpen=true;drawAdmin()">Validar en campana</button>`,
+          `adm-inc-${v.incentivo_id}-${v.cedula}`,
+          20000
+        );
+      }
+    });
+  }
+}
+
+async function syncState({ silent=false, allowNotif=true } = {}){
+  if(!S) return;
+  const prevState = D ? {
+    D: JSON.parse(JSON.stringify(D)),
+    misiones: JSON.parse(JSON.stringify(MISIONES)),
+    vals: JSON.parse(JSON.stringify(VALIDACIONES_INC)),
+    props: JSON.parse(JSON.stringify(MISIONES_PROPUESTAS))
+  } : null;
+
+  let nextD = S.a
+    ? await rpc('admin_panel', {p_admin: S.clave})
+    : await rpc('mi_panel', {p_ced: S.ced, p_clave: S.clave});
+  nextD = await enriquecerAvatares(nextD);
+
+  let nextH = null;
+  if(!S.a){
+    try{ nextH = await rpc('mi_historial', {p_ced: S.ced, p_clave: S.clave}); }catch(e){}
+  }
+
+  let nextF = F, nextG = G;
+  if(S.a && !silent){
+    try{ nextF = await rpc('admin_fechas', {p_admin: S.clave}); }catch(e){}
+    try{ nextG = await rpc('admin_detalle', {p_admin: S.clave}); }catch(e){}
+  }
+
+  D = nextD;
+  if(nextH !== null) H = nextH;
+  if(nextF !== null) F = nextF;
+  if(nextG !== null) G = nextG;
+  aplicarCorteMensual();
+
+  await loadExtras();
+
+  const nextState = { D, misiones: MISIONES, vals: VALIDACIONES_INC, props: MISIONES_PROPUESTAS };
+  const sig = buildSignature(D, H, MISIONES, VALIDACIONES_INC, MISIONES_PROPUESTAS);
+
+  if(prevState && sig !== lastSignature){
+    if(allowNotif){
+      detectarYNotificarCambios(prevState, nextState);
+    }
+    if(S.a){
+      try{
+        F = await rpc('admin_fechas', {p_admin: S.clave});
+        G = await rpc('admin_detalle', {p_admin: S.clave});
+      }catch(e){}
+      aplicarCorteMensual();
+    }
+    draw();
+  }else if(!prevState){
+    draw();
+  }
+
+  lastSignature = sig;
+}
+
+function scheduleRealtimeSync(allowNotif=true){
+  if(syncDebounce) clearTimeout(syncDebounce);
+  syncDebounce = setTimeout(async ()=>{
+    try{
+      await syncState({ silent: false, allowNotif });
+    }catch(e){}
+  }, 180);
+}
+
+function broadcastEvent(eventName, payload){
+  try{
+    if(rtChannel){
+      rtChannel.send({
+        type: 'broadcast',
+        event: eventName,
+        payload: { ...payload, at: Date.now() }
+      });
+    }
+  }catch(e){}
+}
+
+function setupRealtime(){
+  cleanupRealtime();
+  rtChannel = sb.channel('operacion-realtime-v1', {
+    config: { broadcast: { ack: false } }
+  });
+
+  rtChannel.on('broadcast', { event: 'rol_creador_actualizado' }, ({ payload }) => {
+    if(!payload) return;
+    if(Array.isArray(payload.creadores)){
+      guardarCreadoresLocal(payload.creadores);
+    }else if(payload.cedula){
+      const c = String(payload.cedula);
+      guardarCreadoresLocal(payload.es_creador ? [...CREADORES_CEDULAS, c] : CREADORES_CEDULAS.filter(x => x !== c));
+    }
+    if(typeof payload.clave === 'string' && payload.clave.trim()){
+      guardarClaveCreadorLocal(payload.clave);
+    }
+    if(S && S.a){
+      drawAdmin();
+    }else if(S && !S.a && payload.cedula && String(payload.cedula) === String(S.ced) && payload.es_creador === false){
+      out();
+    }
+  });
+
+  rtChannel.on('broadcast', { event: 'mision_propuesta' }, ({ payload }) => {
+    if(!payload || !payload.prop_id) return;
+    const existe = MISIONES_PROPUESTAS.some(x => String(x.prop_id) === String(payload.prop_id));
+    if(!existe){
+      MISIONES_PROPUESTAS = [payload, ...MISIONES_PROPUESTAS];
+      guardarPropuestasLocal();
+    }
+    if(S && S.a){
+      notify(
+        `📝 Misión propuesta por ${payload.creador_nombre || 'Creador'}`,
+        `"${payload.titulo}" (+${payload.puntos} pts) espera tu aprobación.`,
+        'alert',
+        `<button type="button" class="gold" onclick="bellOpen=true;tab='mis';drawAdmin()">Revisar misión</button>`,
+        `evt-prop-${payload.prop_id}`,
+        20000
+      );
+      drawAdmin();
+    }
+  });
+
+  rtChannel.on('broadcast', { event: 'propuesta_mision_resuelta' }, ({ payload }) => {
+    if(!payload || !payload.prop_id) return;
+    MISIONES_PROPUESTAS = MISIONES_PROPUESTAS.map(x =>
+      String(x.prop_id) === String(payload.prop_id)
+        ? { ...x, estado: payload.aprobada ? 'aprobada' : 'rechazada' }
+        : x
+    );
+    guardarPropuestasLocal();
+    if(S && !S.a && S.creador && String(payload.creador_ced || '') === String(S.ced)){
+      notify(
+        payload.aprobada ? '✅ Misión aprobada por el admin' : '❌ Misión rechazada por el admin',
+        payload.aprobada ? `"${payload.titulo}" fue aprobada y publicada.` : `"${payload.titulo}" fue rechazada.`,
+        payload.aprobada ? 'success' : 'warn',
+        '',
+        `evt-pres-${payload.prop_id}`
+      );
+    }
+    scheduleRealtimeSync(false);
+  });
+
+  rtChannel.on('broadcast', { event: 'niveles_actualizados' }, ({ payload }) => {
+    const l = normalizarNiveles(payload && payload.niveles);
+    if(!l) return;
+    NIVELES = l;
+    localStorage.setItem('niveles_insignias', JSON.stringify(l));
+    if(S && !S.a) scheduleRealtimeSync(false);
+  });
+
+  rtChannel.on('broadcast', { event: 'mision_publicada' }, ({ payload }) => {
+    if(!S || S.a) return;
+    if(payload && payload.asignacion_tipo === 'algunos'){
+      const ids = (payload.asignados_cedulas || []).map(String);
+      if(!ids.includes(String(S.ced))) return;
+    }
+    notify(
+      '🚀 ¡Nueva misión publicada!',
+      `${payload?.titulo || 'Nueva misión'} (+${payload?.puntos || 0} pts · ${payload?.insignia_icono || '🏅'} ${payload?.insignia_nombre || ''})`,
+      'alert',
+      `<button type="button" class="gold" data-user-tab="misiones">Ir a Misiones</button>`,
+      `evt-mis-${norm(payload?.titulo || '')}`
+    );
+    scheduleRealtimeSync(false);
+  });
+
+  rtChannel.on('broadcast', { event: 'postulacion_enviada' }, ({ payload }) => {
+    if(!S || !S.a) return;
+    const res = resolverDatosUsuario(payload?.cedula, payload?.nombre);
+    notify(
+      `🌟 Postulación de ${res.nombre}`,
+      `CC ${res.cedula || 'N/A'} · Caso ${payload?.caso || 'sin número'}.`,
+      'alert',
+      `<button type="button" class="gold" onclick="bellOpen=true;drawAdmin()">Ver en campana</button>`,
+      `evt-post-${res.cedula}-${payload?.caso || ''}`,
+      20000
+    );
+    scheduleRealtimeSync(false);
+  });
+
+  rtChannel.on('broadcast', { event: 'reto_completado' }, ({ payload }) => {
+    if(!S || !S.a) return;
+    const res = resolverDatosUsuario(payload?.cedula, payload?.nombre);
+    const mId = payload?.mision_id;
+    const mTit = payload?.mision_titulo || 'una misión';
+    if(mId && res.cedula){
+      guardarPendienteLocalMision(mId, res.cedula, res.nombre, payload?.nota || '', payload?.solicitada_en || new Date().toISOString());
+      MISIONES = enrichMisiones(MISIONES);
+      drawAdmin();
+    }
+    notify(
+      `🚀 Solicitud de ${res.nombre}`,
+      `CC ${res.cedula || 'N/A'} marcó "${mTit}" para validación del líder.`,
+      'alert',
+      `<button type="button" class="gold" onclick="bellOpen=true;drawAdmin()">Validar en campana</button>`,
+      `evt-reto-${res.cedula}-${mId || ''}`,
+      20000
+    );
+    scheduleRealtimeSync(false);
+  });
+
+  rtChannel.on('broadcast', { event: 'corte_incentivo_enviado' }, ({ payload }) => {
+    if(!S || !S.a) return;
+    const res = resolverDatosUsuario(payload?.cedula, payload?.nombre);
+    notify(
+      `🎯 Corte de ${res.nombre}`,
+      `CC ${res.cedula || 'N/A'} solicitó validar "${payload?.incentivo || 'un incentivo'}".`,
+      'alert',
+      `<button type="button" class="gold" onclick="bellOpen=true;drawAdmin()">Validar en campana</button>`,
+      `evt-corte-${res.cedula}-${payload?.incentivo || ''}`,
+      20000
+    );
+    scheduleRealtimeSync(false);
+  });
+
+  rtChannel.on('broadcast', { event: 'validacion_resuelta' }, ({ payload }) => {
+    if(!S || S.a) return;
+    if(payload?.cedula && String(payload.cedula) !== String(S.ced)) return;
+    if(payload?.mision_id){
+      setEstadoLocalMision(payload.mision_id, payload.aprobada ? 'aprobada' : 'rechazada');
+    }
+    notify(
+      payload?.aprobada ? '✅ ¡Validación aprobada!' : '❌ Misión rechazada',
+      payload?.mensaje || (payload?.aprobada ? 'El administrador aprobó tu misión.' : 'El administrador rechazó tu solicitud y cerró la misión.'),
+      payload?.aprobada ? 'success' : 'warn',
+      '',
+      `evt-val-${payload?.cedula || S.ced}-${payload?.mision_id || ''}-${payload?.aprobada ? '1' : '0'}`
+    );
+    scheduleRealtimeSync(false);
+  });
+
+  const tablas = ['misiones', 'postulaciones', 'misiones_usuarios', 'validaciones_incentivos', 'resultados_diarios', 'negativos'];
+  tablas.forEach(tabla => {
+    rtChannel.on('postgres_changes', { event: '*', schema: 'public', table: tabla }, () => {
+      scheduleRealtimeSync(true);
+    });
+  });
+
+  rtChannel.subscribe((status) => {
+    rtConnected = status === 'SUBSCRIBED';
+    const pill = document.getElementById('rt-status-pill');
+    if(pill){
+      pill.innerHTML = `<span class="live-dot"></span>${rtConnected ? 'Tiempo real activo' : 'Conectando...'}`;
+    }
+  });
+}
+
+function cleanupRealtime(){
+  if(syncDebounce){ clearTimeout(syncDebounce); syncDebounce = null; }
+  if(rtChannel){
+    sb.removeChannel(rtChannel);
+    rtChannel = null;
+  }
+  rtConnected = false;
+}
+
+// ===== Alertas de misiones: habilitación y última hora =====
+// Se guardan por usuario + misión + fechas, así cada alerta suena una sola vez
+// (y si el creador cambia las fechas de la misión, la alerta vuelve a aplicar).
+const ALERTA_ANTES_CIERRE_MS = 60 * 60 * 1000;   // 1 hora
+let misionAlertPrimerTick = true;
+function leerAlertasMision(){
+  try{ return JSON.parse(localStorage.getItem('misiones_alertas_v1') || '{}') || {}; }catch(e){ return {}; }
+}
+function guardarAlertasMision(obj){
+  const limite = Date.now() - 30*24*3600*1000;
+  Object.keys(obj).forEach(k => { if(obj[k] < limite) delete obj[k]; });
+  try{ localStorage.setItem('misiones_alertas_v1', JSON.stringify(obj)); }catch(e){}
+}
+function revisarAlertasMisiones(){
+  if(!S || S.a || S.creador || !Array.isArray(MISIONES)) return;
+  const now = Date.now();
+  const vistas = leerAlertasMision();
+  let cambio = false;
+  const mark = k => { vistas[k] = now; cambio = true; };
+
+  getMisionesVisiblesUsuario().forEach(m => {
+    const ini = m.fecha_inicio ? new Date(m.fecha_inicio).getTime() : null;
+    const fin = m.fecha_limite ? new Date(m.fecha_limite).getTime() : null;
+    if((ini && isNaN(ini)) || (fin && isNaN(fin))) return;
+
+    const completada = !!m._yaValidada || m._est === 'aprobada' || !!m.completada;
+    const rechazada = m._est === 'rechazada';
+    const pendienteVal = m._est === 'pendiente';      // ya la envió a validación
+    if(completada || rechazada || pendienteVal) return;
+
+    const base = `${S.ced}|${m.id}`;
+    const kEspera = `${base}|espera|${m.fecha_inicio || ''}`;
+    const kAbre   = `${base}|abre|${m.fecha_inicio || ''}`;
+    const kCierre = `${base}|cierre|${m.fecha_limite || ''}`;
+    const noIniciada = !!(ini && ini > now);
+    const vencida = !!(fin && fin <= now);
+
+    // Aún no abre: se recuerda que el usuario la vio "en espera"
+    if(noIniciada){
+      if(!vistas[kEspera]) mark(kEspera);
+      return;
+    }
+    if(vencida) return;
+
+    // 1) Misión recién habilitada
+    if(ini && !vistas[kAbre]){
+      const estabaEnEspera = !!vistas[kEspera];
+      const abrioHace24h = (now - ini) <= 24*3600*1000;
+      mark(kAbre);
+      // Alerta si la vio en espera, o si abrió mientras el usuario no estaba (al entrar)
+      if(estabaEnEspera || (misionAlertPrimerTick && abrioHace24h)){
+        notify(
+          '🔓 ¡Misión habilitada!',
+          `"${m.titulo}" ya está disponible (+${m.puntos || 0} pts · ${m.insignia_icono || '🏅'} ${m.insignia_nombre || ''}).` + (fin ? ` Cierra el ${fmtFechaCorta(m.fecha_limite)}.` : ''),
+          'mision-abre',
+          `<button type="button" class="gold" data-user-tab="misiones">Ir a la misión</button>`,
+          `mis-abre-${kAbre}`, 1000
+        );
+      }
+    }
+
+    // 2) Última hora antes del cierre
+    if(fin && (fin - now) <= ALERTA_ANTES_CIERRE_MS && !vistas[kCierre]){
+      mark(kCierre);
+      const mins = Math.max(1, Math.round((fin - now) / 60000));
+      notify(
+        '⏰ ¡Última hora para tu misión!',
+        `"${m.titulo}" cierra en ${mins >= 60 ? '1 hora' : mins + ' min'} y aún no la has completado.`,
+        'mision-cierre',
+        `<button type="button" class="gold" data-user-tab="misiones">Completar ahora</button>`,
+        `mis-cierre-${kCierre}`, 1000
+      );
+    }
+  });
+
+  misionAlertPrimerTick = false;
+  if(cambio) guardarAlertasMision(vistas);
+}
+function startMisionAlerts(){
+  if(misionAlertTimer) clearInterval(misionAlertTimer);
+  misionAlertPrimerTick = true;
+  revisarAlertasMisiones();
+  misionAlertTimer = setInterval(revisarAlertasMisiones, 10000);
+}
+function stopMisionAlerts(){
+  if(misionAlertTimer){ clearInterval(misionAlertTimer); misionAlertTimer = null; }
+}
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden) revisarAlertasMisiones();
+});
+
+function startPolling(){
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async ()=>{
+    if(!S) return;
+    try{ await syncState({ silent: true, allowNotif: true }); }catch(e){}
+  }, 6000);
+}
+
+function startClockTick(){
+  if(clockTimer) clearInterval(clockTimer);
+  clockTimer = setInterval(()=>{
+    let redrawNeeded = false;
+    document.querySelectorAll('[data-deadline]').forEach(el=>{
+      const ini = el.getAttribute('data-start') || '';
+      const dl = el.getAttribute('data-deadline') || '';
+      const now = new Date();
+      if((ini && new Date(ini) > now) || (dl && new Date(dl) < now)){
+        redrawNeeded = true;
+      }else{
+        el.textContent = '⏳ ' + tiempoRestante(dl, ini);
+      }
+    });
+    if(redrawNeeded && S && !S.a){
+      draw();
+    }
+  }, 30000);
+}
+
+async function loginCreador(){
+  const ced = $('#c').value.trim();
+  const clave = $('#k').value;
+  if(!ced || !clave){
+    login('Ingresa tu cédula y tu clave de creador de misiones.');
+    return;
+  }
+  S = { ced, clave, quiereCreador: 1 };
+  load();
+}
+
+async function load(){
+  try{
+    if(S.a){
+      D = await rpc('admin_panel',{p_admin:S.clave});
+      D = await enriquecerAvatares(D);
+      try{F=await rpc('admin_fechas',{p_admin:S.clave})}catch(e){F=null}
+      try{G=await rpc('admin_detalle',{p_admin:S.clave})}catch(e){G=null}
+    }else{
+      D = await rpc('mi_panel',{p_ced:S.ced,p_clave:S.clave});
+      D = await enriquecerAvatares(D);
+      S.creador = (D && D.rol === 'creador') ? 1 : 0;
+      if(S.quiereCreador && !S.creador){
+        throw new Error('Esta cuenta no tiene perfil de creador de misiones. Pídele al administrador que te lo asigne.');
+      }
+      delete S.quiereCreador;
+      try{H=await rpc('mi_historial',{p_ced:S.ced,p_clave:S.clave})}catch(e){H=null}
+    }
+    aplicarCorteMensual();
+    await loadExtras();
+    lastSignature = buildSignature(D, H, MISIONES, VALIDACIONES_INC, MISIONES_PROPUESTAS);
+    sessionStorage.setItem('s',JSON.stringify(S));
+    draw();
+    setupRealtime();
+    startPolling();
+    startClockTick();
+    startMisionAlerts();
+  }catch(e){S=null;sessionStorage.removeItem('s');login(e.message)}
+}
+async function loadExtras(){
+  await refrescarConfigCreadoresDesdeRemoto();
+  if(S && S.a) await cargarPropuestasAdmin(); else if(S && S.creador) await cargarPropuestasCreador();
+  try{ NOVEDADES = S && S.a ? (await rpc('admin_listar_novedades',{p_admin:S.clave})||[]) : (await rpc('listar_novedades',{})||[]); }catch(e){ NOVEDADES = []; }
+  try{ MISIONES_REVISION_HIST = S && S.a ? (await rpc('admin_listar_historial_misiones',{p_admin:S.clave})||[]) : []; }catch(e){ MISIONES_REVISION_HIST = []; }
+  if(D && Array.isArray(D.incentivos)){
+    D.incentivos = D.incentivos.map(enrichIncentivo);
+  }
+  try{
+    const cedQuery = S.a ? null : S.ced;
+    const rawM = await rpc('listar_misiones', S.a ? {p_admin:S.clave, p_ced:null} : {p_admin:null, p_ced:cedQuery}) || [];
+    MISIONES = enrichMisiones(rawM);
+  }catch(e){ MISIONES = enrichMisiones([]); }
+  try{
+    NEGATIVOS = await rpc('listar_negativos', {}) || [];
+  }catch(e){ NEGATIVOS = []; }
+  try{
+    const cedQuery = S.a ? null : S.ced;
+    const vals = await rpc('listar_validaciones_incentivos', S.a ? {p_admin:S.clave, p_ced:null} : {p_admin:null, p_ced:cedQuery});
+    if(Array.isArray(vals)) VALIDACIONES_INC = vals;
+  }catch(e){}
+  try{
+    const ops = await rpc('listar_opciones_conducta', {});
+    if(Array.isArray(ops) && ops.length){
+      OPCIONES_CONDUCTA = ops;
+      localStorage.setItem('opciones_conducta_local', JSON.stringify(OPCIONES_CONDUCTA));
+    }
+  }catch(e){}
+  try{
+    const eqRows = await rpc('listar_equipos', {}) || [];
+    const freshMap = {};
+    eqRows.forEach(r => {
+      if(r.cedula && r.equipo) freshMap['ced:' + String(r.cedula)] = r.equipo;
+      if(r.nombre && r.equipo) freshMap['nom:' + norm(r.nombre)] = r.equipo;
+    });
+    ASIGNACIONES_EQ = { ...ASIGNACIONES_EQ, ...freshMap };
+    localStorage.setItem('eq_map', JSON.stringify(ASIGNACIONES_EQ));
+  }catch(e){}
+  if(nivelesRpcDisponible){
+    try{
+      const lst = normalizarNiveles(await rpc('obtener_niveles_insignias', {}));
+      if(lst){ NIVELES = lst; localStorage.setItem('niveles_insignias', JSON.stringify(lst)); }
+    }catch(e){ nivelesRpcDisponible = false; }
+  }
+  try{
+    const cfg = await rpc('obtener_config_ranking', {});
+    if(cfg && typeof cfg.puntos_atencion_increible === 'number'){
+      PTS_INCREIBLE = cfg.puntos_atencion_increible;
+      localStorage.setItem('pts_increible', String(PTS_INCREIBLE));
+    }
+  }catch(e){}
+}
+
+function buildSignature(d, h, mis, vals, props){
+  const posts = ((d && d.postulaciones) || []).map(p=>`${p.id}:${p.estado}`).join('|');
+  const pend = ((d && d.pendientes) || []).map(p=>`${p.id}`).join(',');
+  const upd = h && h.actualizado ? h.actualizado : '';
+  const rk = ((d && d.ranking) || []).map(r=>`${r.nombre}:${r.puntos}:${r.avatar_id||''}`).join('|') + `::avatar:${(d && d.avatar_id)||''}`;
+  const mSig = (mis||[]).map(m=>`${m.id}:${m.fecha_inicio||''}:${m.fecha_limite||''}:${m.estado_usuario||''}:${(m.pendientes_validacion||[]).map(x=>x.cedula).join(',')}:${(m.completados||[]).length}:${m.completada?1:0}`).join('|');
+  const vSig = (vals||[]).map(v=>`${v.incentivo_id}:${v.cedula}:${v.estado}`).join('|');
+  const pSig = (props||[]).map(x=>`${x.prop_id}:${x.estado}`).join('|');
+  const nSig = (NOVEDADES||[]).map(n=>`${n.id}:${n.estado}:${n.actualizada_en||n.publicada_en||n.creada_en}`).join('|');
+  const histSig = (MISIONES_REVISION_HIST||[]).map(h=>`${h.mision_id}:${h.cedula}:${h.estado}:${h.validada_en||h.solicitada_en}`).join('|');
+  return `${mesActualClave()}::${upd}::${posts}::${pend}::${rk}::${mSig}::${vSig}::${pSig}::news:${nSig}::missionHistory:${histSig}::${NIVELES.map(n=>n.min+n.nombre+n.icono).join(',')}`;
 }
 
 function detectarYNotificarCambios(prevState, nextState){
@@ -2560,6 +3174,7 @@ function drawUser(){
     <button type="button" data-user-tab="dashboard" class="${userTab==='dashboard'?'on':''}">📈 Mi Dashboard</button>
     <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
     <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
+    <button type="button" data-user-tab="novedades" class="${userTab==='novedades'?'on':''}">📰 Novedades${getNovedadesNoLeidas()?` <span class="bell-badge">${getNovedadesNoLeidas()}</span>`:''}</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
     ${!S.creador?'<button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
     ${!S.creador?'<button type="button" data-user-tab="juegos" class="'+(userTab==='juegos'?'on':'')+'">🎮 Sala de juegos</button>':''}
@@ -2584,6 +3199,9 @@ function drawUser(){
         <button type="button" class="sec" data-user-tab="resultados">← Volver al resumen</button>
       </div>
     </div>` + dias();
+  }else if(userTab === 'novedades'){
+    marcarNovedadesLeidas();
+    cuerpoUser = `<div class="card"><h2 style="margin-top:0">📰 Novedades y actualizaciones</h2><p class="mute">Aquí puedes enterarte de lo que ha cambiado en la plataforma: nuevas funciones, misiones, juegos, eventos, incentivos y mejoras.</p></div>` + novedadesFeedHtml(false);
   }else if(userTab === 'misiones'){
     cuerpoUser = (S.creador ? panelCreadorMisionesHtml() : '')
       + bloqueInsignias
@@ -3602,7 +4220,7 @@ function campanaAdminHtml(){
   </div>`;
 }
 
-const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',ind:'Indicadores',inc:'Incentivos',sala:'Sala de juegos'};
+const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',nov:'Novedades',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',ind:'Indicadores',inc:'Incentivos',sala:'Sala de juegos'};
 function drawAdmin(){
   const rkAll = getRankingConsolidado((D && D.ranking) ? D.ranking : []);
   const rkFiltrado = adminFiltroEq==='global'
@@ -3637,6 +4255,7 @@ function drawAdmin(){
     <button type="button" onclick='evaluar(${Number(p.id)}, true, ${jsArg(res.cedula)}, ${jsArg(p.caso||'')})'>Aprobar a ${esc(corto(res.nombre))} (+${PTS_INCREIBLE} pts)</button> <button type="button" class="sec" onclick='evaluar(${Number(p.id)}, false, ${jsArg(res.cedula)}, ${jsArg(p.caso||'')})'>Enviar feedback a ${esc(corto(res.nombre))}</button></div>`;
     }).join('')||'<p class="mute">No hay postulaciones pendientes.</p>'}`,
   mis:()=>adminMisionesView(),
+  nov:()=>adminNovedadesView(),
   neg:()=>adminNegativosView(),
   dia:()=>`<div class="card"><label for="fe">Fecha</label><input id="fe" type="date" value="${new Date().toISOString().slice(0,10)}" oninput="avisoFecha()"><p id="aw" class="err" style="min-height:0"></p>
     <p class="mute">Una línea por registro: <code>cédula,indicador,1</code> (opcionales: <code>,promotores,detractores</code>).<br>Indicadores: ${indicadoresList.map(i=>esc(i.nombre)).join(', ')||'(crea uno primero)'}</p>
@@ -3777,7 +4396,145 @@ async function resolverPropuestaMision(propId, aprobar){
   await load();
 }
 
+function novedadesReadKey(){ return 'novedades_leidas_' + String((S && S.ced) || 'anon'); }
+function getNovedadesNoLeidas(){ let ids=[]; try{ids=JSON.parse(localStorage.getItem(novedadesReadKey())||'[]');}catch(e){} const leidas=new Set((ids||[]).map(String)); return (NOVEDADES||[]).filter(n=>n.estado==='publicada'&&!leidas.has(String(n.id))).length; }
+function marcarNovedadesLeidas(){ let ids=[]; try{ids=JSON.parse(localStorage.getItem(novedadesReadKey())||'[]');}catch(e){} const all=[...new Set([...(ids||[]).map(String),...(NOVEDADES||[]).filter(n=>n.estado==='publicada').map(n=>String(n.id))])]; localStorage.setItem(novedadesReadKey(),JSON.stringify(all)); }
+function etiquetaCategoriaNovedad(cat){ return ({plataforma:'Plataforma',misiones:'Misiones y retos',exploradores:'Exploradores LATAM',juegos:'Juegos',incentivos:'Incentivos',ranking:'Ranking',eventos:'Eventos',otros:'Otros'})[cat]||'Actualización'; }
+function novedadesFeedHtml(admin=false){
+  const items=(NOVEDADES||[]).filter(n=>admin||n.estado==='publicada');
+  if(!items.length) return '<div class="card"><p class="mute" style="margin:0">Todavía no hay novedades publicadas. Aquí aparecerán los cambios, nuevas funciones, eventos y misiones.</p></div>';
+  return items.map(n=>{
+    const fecha=n.publicada_en||n.creada_en||n.actualizada_en;
+    const fechaTxt=fecha?new Date(fecha).toLocaleString('es',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    const estado=n.estado==='publicada'?'Publicada':n.estado==='borrador'?'Borrador':'Archivada';
+    let html='<article class="card" style="border-left:4px solid '+(n.destacado?'var(--gold)':'var(--teal)')+'"><div class="row" style="align-items:flex-start"><div style="display:flex;gap:10px;align-items:flex-start;min-width:0;flex:1"><span style="font-size:1.8rem;line-height:1.2">'+esc(n.icono||'📣')+'</span><div style="min-width:0;flex:1"><div class="row" style="justify-content:flex-start;gap:6px"><b>'+esc(n.titulo)+'</b>'+(n.destacado?'<span class="tag aprobada">Destacada</span>':'')+(admin?'<span class="tag">'+estado+'</span>':'')+'</div><div class="mute" style="font-size:.8rem;margin:3px 0 7px">'+esc(etiquetaCategoriaNovedad(n.categoria))+(fechaTxt?' · '+esc(fechaTxt):'')+'</div>'+(n.resumen?'<p style="margin:0 0 6px">'+esc(n.resumen)+'</p>':'')+(n.contenido?'<div class="mute" style="white-space:pre-line">'+esc(n.contenido)+'</div>':'')+'</div></div></div>';
+    if(admin){
+      html+='<div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="sec" onclick=\'editarNovedad('+Number(n.id)+','+jsArg(n.titulo||'')+','+jsArg(n.resumen||'')+','+jsArg(n.contenido||'')+','+jsArg(n.categoria||'plataforma')+','+jsArg(n.icono||'📣')+','+jsArg(n.estado||'publicada')+','+(n.destacado?'true':'false')+')\'>Editar</button>';
+      if(n.estado==='publicada') html+='<button type="button" class="sec" onclick="cambiarEstadoNovedad('+Number(n.id)+',\'archivada\')">Archivar</button>';
+      else html+='<button type="button" onclick="cambiarEstadoNovedad('+Number(n.id)+',\'publicada\')">Publicar</button>';
+      if(n.estado==='borrador') html+='<button type="button" class="sec" onclick="cambiarEstadoNovedad('+Number(n.id)+',\'archivada\')">Archivar</button>';
+      html+='</div>';
+    }
+    return html+'</article>';
+  }).join('');
+}
+function adminNovedadesView(){
+  const publicadas=(NOVEDADES||[]).filter(n=>n.estado==='publicada').length;
+  const borradores=(NOVEDADES||[]).filter(n=>n.estado==='borrador').length;
+  return '<div class="card"><div class="row"><div><h2 style="margin:0">📰 Centro de novedades</h2><p class="mute" style="margin:4px 0 0">Publica cambios de la plataforma, nuevos juegos, mejoras, eventos y anuncios. Los usuarios los verán en su apartado Novedades.</p></div><div class="stats" style="grid-template-columns:repeat(2,minmax(85px,1fr));margin:0;max-width:230px"><div><b>'+publicadas+'</b><span>Publicadas</span></div><div><b>'+borradores+'</b><span>Borradores</span></div></div></div></div>'+
+  '<div class="card" id="form-novedad"><div class="row"><h3 style="margin:0">'+(editNovedadId?'Editar novedad':'Crear una novedad')+'</h3><button type="button" class="sec" onclick="limpiarNovedad()">Limpiar</button></div>'+
+  '<label for="n-tit">Título</label><input id="n-tit" maxlength="120" placeholder="Ej. Nuevo espacio de Exploradores LATAM">'+
+  '<label for="n-res">Resumen corto</label><input id="n-res" maxlength="220" placeholder="Cuenta en una frase qué cambió">'+
+  '<label for="n-cont">Detalle para los usuarios</label><textarea id="n-cont" rows="4" placeholder="Explica qué se agregó, cómo funciona o qué deben tener en cuenta."></textarea>'+
+  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="n-cat">Categoría</label><select id="n-cat"><option value="plataforma">Plataforma</option><option value="misiones">Misiones y retos</option><option value="exploradores">Exploradores LATAM</option><option value="juegos">Juegos</option><option value="incentivos">Incentivos</option><option value="ranking">Ranking</option><option value="eventos">Eventos</option><option value="otros">Otros</option></select></div><div><label for="n-ico">Ícono</label><input id="n-ico" value="📣" maxlength="8"></div></div>'+
+  '<div class="row" style="margin:4px 0 10px"><label class="chk-item" style="margin:0"><input id="n-dest" type="checkbox"><span>Destacar esta novedad</span></label><label for="n-est" style="min-width:150px">Estado<select id="n-est"><option value="publicada">Publicar ahora</option><option value="borrador">Guardar borrador</option><option value="archivada">Guardar archivada</option></select></label></div>'+
+  '<button type="button" onclick="guardarNovedad()">'+(editNovedadId?'Guardar cambios':'Guardar novedad')+'</button><span id="n-msg" class="mute" style="margin-left:8px"></span></div><h3 style="margin:18px 0 8px">Historial de novedades</h3>'+novedadesFeedHtml(true);
+}
+function editarNovedad(id,titulo,resumen,contenido,categoria,icono,estado,destacado){
+  editNovedadId=Number(id);
+  drawAdmin();
+  const values={'n-tit':titulo,'n-res':resumen,'n-cont':contenido,'n-cat':categoria,'n-ico':icono,'n-est':estado};
+  Object.entries(values).forEach(([k,v])=>{const el=document.getElementById(k);if(el)el.value=v||'';});
+  const chk=document.getElementById('n-dest');if(chk)chk.checked=!!destacado;
+  setTimeout(()=>{const el=document.getElementById('form-novedad');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},0);
+}
+function limpiarNovedad(){editNovedadId=null;drawAdmin();}
+async function cargarNovedades(){ try{NOVEDADES=S&&S.a?(await rpc('admin_listar_novedades',{p_admin:S.clave})||[]):(await rpc('listar_novedades',{})||[]);}catch(e){console.warn('No se pudieron cargar las novedades',e);} }
+async function guardarNovedad(){
+  const titulo=$('#n-tit')?.value.trim()||'', resumen=$('#n-res')?.value.trim()||'', contenido=$('#n-cont')?.value.trim()||'', categoria=$('#n-cat')?.value||'plataforma', icono=$('#n-ico')?.value.trim()||'📣', estado=$('#n-est')?.value||'publicada', destacado=!!$('#n-dest')?.checked;
+  if(titulo.length<3){alert('Escribe un título de al menos 3 caracteres.');return;}
+  try{await rpc('admin_guardar_novedad',{p_admin:S.clave,p_id:editNovedadId,p_titulo:titulo,p_resumen:resumen,p_contenido:contenido,p_categoria:categoria,p_icono:icono,p_estado:estado,p_destacado:destacado});editNovedadId=null;await cargarNovedades();drawAdmin();notify('📰 Novedad guardada',estado==='publicada'?'La actualización ya está visible para los usuarios.':'El borrador quedó guardado.','success');}catch(e){alert('No se pudo guardar la novedad: '+e.message);}
+}
+async function cambiarEstadoNovedad(id,estado){
+  try{await rpc('admin_cambiar_estado_novedad',{p_admin:S.clave,p_id:Number(id),p_estado:estado});await cargarNovedades();drawAdmin();notify(estado==='publicada'?'Novedad publicada':'Novedad archivada',estado==='publicada'?'Ya aparece en el centro de novedades de los usuarios.':'Se retiró de la vista pública.','success');}catch(e){alert(e.message);}
+}
+function setAdminMisionesVista(vista){
+  window.adminMisionesVista=vista;
+  drawAdmin();
+}
+function filtrarAdminMisiones(){
+  const q=norm((document.getElementById('admin-mision-buscar')||{}).value||'');
+  const dif=(document.getElementById('admin-mision-dificultad')||{}).value||'todas';
+  const est=(document.getElementById('admin-mision-estado')||{}).value||'todos';
+  document.querySelectorAll('[data-admin-mision-card]').forEach(el=>{
+    const search=norm(el.getAttribute('data-search')||'');
+    const d=el.getAttribute('data-dificultad')||'';
+    const s=el.getAttribute('data-estado')||'';
+    el.style.display=(!q||search.includes(q))&&(dif==='todas'||!d||d===dif)&&(est==='todos'||!s||s===est)?'':'none';
+  });
+}
+function estadoAdminMision(m){
+  const now=Date.now(), ini=m.fecha_inicio?new Date(m.fecha_inicio).getTime():0, fin=m.fecha_limite?new Date(m.fecha_limite).getTime():0;
+  if(ini&&ini>now)return 'programada';
+  if(fin&&fin<now)return 'vencida';
+  return 'activa';
+}
+function tarjetaAdminMision(m,usuariosList){
+  const pendientes=m.pendientes_validacion||[];
+  const completados=(m.completados||[]).map(c=>typeof c==='string'?c:(c.nombre||c.cedula||'Usuario'));
+  const estado=estadoAdminMision(m);
+  const labelEstado=estado==='programada'?'Programada':estado==='vencida'?'Vencida':'Activa';
+  const textoBusqueda=[m.id,m.titulo,m.descripcion,...pendientes.map(p=>p.nombre+' '+p.cedula),...completados].join(' ');
+  let html='<div class="card reto-card '+(m.obligatoria?'oblig-card':'')+'" data-admin-mision-card data-search="'+esc(textoBusqueda)+'" data-dificultad="'+esc(normalizarDificultadMision(m.dificultad))+'" data-estado="'+estado+'">';
+  html+='<div class="row"><div style="min-width:0"><div><span class="mute">Misión #'+Number(m.id)+'</span> <span class="tag '+(estado==='activa'?'aceptada':estado==='vencida'?'rechazada':'pendiente')+'">'+labelEstado+'</span></div><b>'+esc(m.titulo)+'</b> <span class="tag aprobada">+'+Number(m.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(m.dificultad))+'</span> <span class="tag badge-pill">'+esc(m.insignia_icono||'🏅')+' '+esc(m.insignia_nombre||'Insignia')+'</span> '+(m.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>')+'</div><button type="button" class="sec" style="color:var(--coral)" onclick="g(\'admin_borrar_mision\',{p_id:'+Number(m.id)+'})">Borrar</button></div>';
+  html+='<p class="mute" style="margin:6px 0">'+esc(m.descripcion||'Sin descripción')+'<br><b>'+esc(resumenAsignacion(m))+'</b> · '+esc(resumenVigencia(m.fecha_inicio,m.fecha_limite))+' · '+esc(tiempoRestante(m.fecha_limite,m.fecha_inicio))+'</p>';
+  html+='<div class="ind-meta"><span class="pill-ind">📥 '+pendientes.length+' por validar</span><span class="pill-ind">🏅 '+completados.length+' aprobadas</span></div>';
+  if(pendientes.length){
+    html+='<div style="margin-top:10px;padding:10px;background:var(--bg);border-radius:9px"><b>Entregas recibidas</b>';
+    html+=pendientes.map(p=>{
+      const u=resolverDatosUsuario(p.cedula,p.nombre);
+      const fecha=p.solicitada_en?new Date(p.solicitada_en).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+      return '<div class="sol-row"><div><b>'+esc(u.nombre)+'</b> <span class="mute">CC '+esc(u.cedula||'N/A')+'</span> '+equipoLabel(getEquipo(u.nombre,u.cedula))+'<div class="mute" style="font-size:.8rem">Enviada '+esc(fecha||'sin fecha')+'</div>'+(p.nota?'<div class="mute">Evidencia: '+esc(p.nota)+'</div>':'')+'</div><div class="row"><button type="button" onclick=\'aprobarMisionDirecto('+Number(m.id)+','+jsArg(u.cedula)+',true,'+jsArg(u.nombre)+')\'>Aprobar</button><button type="button" class="sec" style="color:var(--coral)" onclick=\'aprobarMisionDirecto('+Number(m.id)+','+jsArg(u.cedula)+',false,'+jsArg(u.nombre)+')\'>Rechazar</button></div></div>';
+    }).join('');
+    html+='</div>';
+  }
+  html+='<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Validación manual y personas completadas</summary><div style="padding-top:10px"><label for="m-usr-'+Number(m.id)+'">Seleccionar usuario para validar manualmente</label><div class="row"><select id="m-usr-'+Number(m.id)+'" style="margin:0;flex:1">'+usuariosList.map(u=>'<option value="'+esc(u.cedula)+'">'+esc(u.nombre)+' ('+esc(getEquipo(u.nombre,u.cedula))+')</option>').join('')+'</select><button type="button" '+(!usuariosList.length?'disabled':'')+' onclick="aprobarMision('+Number(m.id)+')">Validar y dar '+Number(m.puntos||0)+' pts</button></div>';
+  if(completados.length)html+='<p class="mute" style="margin:8px 0 0"><b>Ya aprobada para:</b> '+completados.map(n=>'<span class="tag aprobada">'+esc(n)+'</span>').join(' ')+'</p>';
+  html+='</div></details></div>';
+  return html;
+}
 function adminMisionesView(){
+  const propuestasPend=getPropuestasPendientesAdmin();
+  const propuestasHist=(MISIONES_PROPUESTAS||[]).filter(p=>p.estado!=='pendiente').sort((a,b)=>new Date(b.resuelta_en||b.creada_en||0)-new Date(a.resuelta_en||a.creada_en||0));
+  const pendientesList=getPendientesMisionesAdmin().sort((a,b)=>new Date(b.solicitada_en||0)-new Date(a.solicitada_en||0));
+  const usuariosList=(D&&D.usuarios)?D.usuarios:[];
+  const vista=window.adminMisionesVista||'revision';
+  const totalPend=propuestasPend.length+pendientesList.length;
+  let contenido='';
+  const buscador='<div class="card"><label for="admin-mision-buscar">Buscar por misión, persona o número de identificación</label><input id="admin-mision-buscar" placeholder="Escribe para filtrar..." oninput="filtrarAdminMisiones()"></div>';
+  if(vista==='revision'){
+    const propuestas=propuestasPend.length?propuestasPend.map(pr=>{
+      const fecha=pr.creada_en?new Date(pr.creada_en).toLocaleString('es',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+      const search=[pr.prop_id,pr.titulo,pr.creador_nombre,pr.creador_ced,pr.descripcion].join(' ');
+      return '<div class="sol-row" data-admin-mision-card data-search="'+esc(search)+'"><div><div class="sol-who">📝 Enviada por <b>'+esc(pr.creador_nombre||'Creador de misiones')+'</b> <span class="mute">CC '+esc(pr.creador_ced||'N/A')+'</span></div><div style="margin-top:4px"><span class="mute">Propuesta '+esc(pr.prop_id)+' · '+esc(fecha)+'</span></div><b>'+esc(pr.titulo)+'</b> <span class="tag aprobada">+'+Number(pr.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(pr.dificultad))+'</span> '+(pr.obligatoria?'<span class="tag oblig">Obligatoria</span>':'<span class="tag">Opcional</span>')+'<p class="mute" style="margin:4px 0">'+esc(pr.descripcion||'Sin descripción')+'</p><span class="mute">'+esc(resumenAsignacion(pr))+' · '+esc(resumenVigencia(pr.fecha_inicio,pr.fecha_limite))+'</span></div><div class="row"><button type="button" onclick=\'resolverPropuestaMision('+jsArg(pr.prop_id)+',true)\'>Aprobar y publicar</button><button type="button" class="sec" style="color:var(--coral)" onclick=\'resolverPropuestaMision('+jsArg(pr.prop_id)+',false)\'>Rechazar</button></div></div>';
+    }).join(''):'<p class="mute">No hay propuestas pendientes de aprobación.</p>';
+    const entregas=pendientesList.length?pendientesList.map(item=>{
+      const u=resolverDatosUsuario(item.cedula,item.nombre);
+      const fecha=item.solicitada_en?new Date(item.solicitada_en).toLocaleString('es',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+      const search=[item.mision_id,item.mision_titulo,u.nombre,u.cedula,item.nota].join(' ');
+      return '<div class="sol-row" data-admin-mision-card data-search="'+esc(search)+'"><div><div class="sol-who">📥 Entrega enviada por <b>'+esc(u.nombre)+'</b> <span class="mute">CC '+esc(u.cedula||'N/A')+'</span> '+equipoLabel(getEquipo(u.nombre,u.cedula))+'</div><div class="mute" style="font-size:.8rem">Misión #'+Number(item.mision_id)+' · Recibida '+esc(fecha||'sin fecha')+'</div><div style="margin-top:4px"><b>'+esc(item.mision_titulo)+'</b> <span class="tag aprobada">+'+Number(item.mision_puntos||0)+' pts</span> <span class="tag badge-pill">'+esc(item.insignia_icono||'🏅')+' '+esc(item.insignia_nombre||'Insignia')+'</span></div>'+(item.nota?'<div class="mute" style="margin-top:4px">Evidencia o comentario: '+esc(item.nota)+'</div>':'<div class="mute">No agregó comentario de evidencia.</div>')+'</div><div class="row"><button type="button" onclick=\'aprobarMisionDirecto('+Number(item.mision_id)+','+jsArg(u.cedula)+',true,'+jsArg(u.nombre)+')\'>Aprobar a '+esc(corto(u.nombre))+'</button><button type="button" class="sec" style="color:var(--coral)" onclick=\'aprobarMisionDirecto('+Number(item.mision_id)+','+jsArg(u.cedula)+',false,'+jsArg(u.nombre)+')\'>Rechazar</button></div></div>';
+    }).join(''):'<p class="mute">No hay entregas de usuarios pendientes de validar.</p>';
+    contenido=buscador+'<div class="card" style="border-left:5px solid var(--purple)"><div class="row"><div><h3 style="margin:0">📝 Propuestas creadas por el perfil Creador</h3><p class="mute" style="margin:4px 0 0">Revisa quién propuso cada misión antes de publicarla.</p></div><span class="tag pendiente">'+propuestasPend.length+' pendientes</span></div>'+propuestas+'</div><div class="card" style="border-left:5px solid var(--gold)"><div class="row"><div><h3 style="margin:0">📥 Entregas de usuarios por validar</h3><p class="mute" style="margin:4px 0 0">Cada entrega muestra claramente quién la envió, a qué misión corresponde y cuándo llegó.</p></div><span class="tag pendiente">'+pendientesList.length+' pendientes</span></div>'+entregas+'</div>';
+  }else if(vista==='catalogo'){
+    const cards=MISIONES.length?MISIONES.map(m=>tarjetaAdminMision(m,usuariosList)).join(''):'<div class="card"><p class="mute">Todavía no hay misiones creadas.</p></div>';
+    contenido=buscador+'<div class="card"><div class="row"><div><b>Filtrar el catálogo</b><p class="mute" style="margin:3px 0 0">Encuentra rápidamente una misión por nombre, persona o código.</p></div><div class="row"><select id="admin-mision-dificultad" style="margin:0" onchange="filtrarAdminMisiones()"><option value="todas">Todas las dificultades</option><option value="facil">Fácil</option><option value="medio">Medio</option><option value="dificil">Difícil</option><option value="extremo">Extremo</option></select><select id="admin-mision-estado" style="margin:0" onchange="filtrarAdminMisiones()"><option value="todos">Todos los estados</option><option value="activa">Activas</option><option value="programada">Programadas</option><option value="vencida">Vencidas</option></select></div></div></div>'+cards;
+  }else if(vista==='crear'){
+    contenido=nivelesAdminCard()+'<div class="card"><h3 style="margin-bottom:8px">Crear nueva misión o reto con insignia</h3><p class="mute">Completa los datos y revisa la dificultad y vigencia antes de publicarla.</p><label for="m-tit">Nombre de la misión</label><input id="m-tit" placeholder="Ej. Cero recontactos hoy"><label for="m-desc">Descripción o reglas del reto</label><textarea id="m-desc" rows="2" placeholder="Explica qué debe lograr el usuario"></textarea><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px"><div><label for="m-pts">Puntos que otorga</label><input id="m-pts" type="number" placeholder="Ej. 10"></div><div><label for="m-ini">Disponible desde</label><input id="m-ini" type="datetime-local"></div><div><label for="m-lim">Disponible hasta</label><input id="m-lim" type="datetime-local"></div></div><label for="m-dificultad">Nivel de dificultad</label><select id="m-dificultad" required><option value="" selected disabled>Selecciona el nivel de dificultad</option><option value="facil">🟢 Fácil</option><option value="medio">🟤 Medio</option><option value="dificil">🏆 Difícil</option><option value="extremo">💎 Extremo</option></select><p class="mute" style="font-size:.8rem">El nivel determina el estilo visual de la insignia que se comparte al completar la misión.</p><div style="display:grid;grid-template-columns:110px 1fr;gap:8px"><div><label for="m-ins-ico">Ícono insignia</label><input id="m-ins-ico" value="🏅" maxlength="8"></div><div><label for="m-ins-nom">Nombre de la insignia</label><input id="m-ins-nom" placeholder="Vacío = nombre automático"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center"><div><label for="m-asig-tipo">Asignar a</label><select id="m-asig-tipo" onchange="toggleSelectorAlgunos()"><option value="todos">Todos los integrantes</option><option value="algunos">Solo algunos integrantes</option></select></div><div style="padding-top:14px"><label for="m-oblig" class="chk-item"><input id="m-oblig" type="checkbox"><span><b>🔒 Misión obligatoria</b> (no se puede omitir)</span></label></div></div><div id="m-algunos-box" style="display:none"><label>Selecciona a quiénes asignar esta misión:</label><div class="chk-list">'+usuariosList.map(u=>'<label class="chk-item"><input type="checkbox" class="m-asig-ced" value="'+esc(u.cedula)+'"><span>'+esc(u.nombre)+' <span class="mute">('+esc(getEquipo(u.nombre,u.cedula))+')</span></span></label>').join('')+'</div></div><button type="button" onclick="crearMision()">Publicar misión e insignia</button></div>';
+  }else{
+    const histProps=propuestasHist.length?propuestasHist.map(pr=>{
+      const fecha=pr.resuelta_en||pr.creada_en;
+      const estado=pr.estado==='aprobada'?'Aprobada y publicada':'Rechazada';
+      return '<div class="sol-row" data-admin-mision-card data-search="'+esc([pr.prop_id,pr.titulo,pr.creador_nombre,pr.creador_ced].join(' '))+'"><div><b>'+esc(pr.titulo)+'</b> <span class="tag '+(pr.estado==='aprobada'?'aceptada':'rechazada')+'">'+estado+'</span><div class="mute">Propuesta '+esc(pr.prop_id)+' · enviada por '+esc(pr.creador_nombre||'Creador')+' (CC '+esc(pr.creador_ced||'N/A')+') · '+(fecha?new Date(fecha).toLocaleString('es'):'')+'</div></div></div>';
+    }).join(''):'<p class="mute">No hay propuestas resueltas en el historial.</p>';
+    const histUsers=(MISIONES_REVISION_HIST||[]).length?MISIONES_REVISION_HIST.map(x=>{const ok=x.estado==='aprobada';const enviada=x.solicitada_en?new Date(x.solicitada_en).toLocaleString('es'):'fecha no disponible';const validada=x.validada_en?new Date(x.validada_en).toLocaleString('es'):'sin fecha de validación';return '<div class="sol-row" data-admin-mision-card data-search="'+esc([x.mision_titulo,x.nombre,x.cedula,x.mision_id,x.estado].join(' '))+'"><div><b>'+esc(x.nombre||'Usuario')+'</b> <span class="mute">CC '+esc(x.cedula||'N/A')+'</span><div class="mute">Misión #'+Number(x.mision_id)+' · '+esc(x.mision_titulo||'Misión')+'</div><div class="mute" style="font-size:.8rem">Enviada: '+esc(enviada)+' · Revisada: '+esc(validada)+'</div>'+(x.evidencia_nota?'<div class="mute">Evidencia: '+esc(x.evidencia_nota)+'</div>':'')+'</div><span class="tag '+(ok?'aceptada':'rechazada')+'">'+(ok?'Aprobada':'Rechazada')+(ok?' · +'+Number(x.mision_puntos||0)+' pts':'')+'</span></div>';}).join(''):'<p class="mute">Todavía no hay entregas revisadas para mostrar.</p>';
+    contenido=buscador+'<div class="card"><h3>📚 Propuestas resueltas</h3>'+histProps+'</div><div class="card"><h3>🗃️ Entregas revisadas (aprobadas y rechazadas)</h3>'+histUsers+'</div>';
+  }
+  const tabs='<div class="tabs"><button type="button" class="'+(vista==='revision'?'on':'')+'" onclick="setAdminMisionesVista(\'revision\')">📥 Bandeja de revisión ('+totalPend+')</button><button type="button" class="'+(vista==='catalogo'?'on':'')+'" onclick="setAdminMisionesVista(\'catalogo\')">🗂️ Catálogo ('+MISIONES.length+')</button><button type="button" class="'+(vista==='crear'?'on':'')+'" onclick="setAdminMisionesVista(\'crear\')">➕ Crear misión</button><button type="button" class="'+(vista==='historial'?'on':'')+'" onclick="setAdminMisionesVista(\'historial\')">🕘 Historial</button></div>';
+  const resumen='<div class="stats"><div><b>'+propuestasPend.length+'</b><span>Propuestas por revisar</span></div><div><b>'+pendientesList.length+'</b><span>Entregas por validar</span></div><div><b>'+MISIONES.length+'</b><span>Misiones creadas</span></div><div><b>'+propuestasHist.length+'</b><span>Propuestas resueltas</span></div></div>';
+  return '<div class="card"><h2 style="margin-top:0">🗂️ Centro de gestión de misiones</h2><p class="mute">Administra cada etapa por separado: propuestas de creadores, entregas de usuarios, catálogo de misiones e historial. Cada solicitud queda identificada por persona, misión y fecha.</p></div>'+resumen+tabs+contenido;
+}
+
+
   const propuestasPend = getPropuestasPendientesAdmin();
   const pendientesList = getPendientesMisionesAdmin();
   const usuariosList = (D && D.usuarios) ? D.usuarios : [];
@@ -4373,6 +5130,7 @@ Object.assign(window, {
   nivelEdit, nivelAgregar, nivelQuitar, nivelesRestaurar, guardarNiveles,
   alternarRolCreador, guardarClaveCreador, yaTieneMisionValidada,
   setUserTab, setVistaRk, setVistaNeg,
+  guardarNovedad, editarNovedad, limpiarNovedad, cambiarEstadoNovedad, setAdminMisionesVista, filtrarAdminMisiones,
   toggleSelectorAlgunosCreador, enviarPropuestaMision, resolverPropuestaMision,
   aceptarMision, omitirMision, marcarMisionCompletada, copiarImagenLogro,
   reportarNegativo, postular,
