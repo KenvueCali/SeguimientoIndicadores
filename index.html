@@ -942,55 +942,6 @@ async function loadExtras(){
     }
   }catch(e){}
 }
-  await refrescarConfigCreadoresDesdeRemoto();
-  if(S && S.a) await cargarPropuestasAdmin(); else if(S && S.creador) await cargarPropuestasCreador();
-  if(D && Array.isArray(D.incentivos)){
-    D.incentivos = D.incentivos.map(enrichIncentivo);
-  }
-  try{
-    const cedQuery = S.a ? null : S.ced;
-    const rawM = await rpc('listar_misiones', S.a ? {p_admin:S.clave, p_ced:null} : {p_admin:null, p_ced:cedQuery}) || [];
-    MISIONES = enrichMisiones(rawM);
-  }catch(e){ MISIONES = enrichMisiones([]); }
-  try{
-    NEGATIVOS = await rpc('listar_negativos', {}) || [];
-  }catch(e){ NEGATIVOS = []; }
-  try{
-    const cedQuery = S.a ? null : S.ced;
-    const vals = await rpc('listar_validaciones_incentivos', S.a ? {p_admin:S.clave, p_ced:null} : {p_admin:null, p_ced:cedQuery});
-    if(Array.isArray(vals)) VALIDACIONES_INC = vals;
-  }catch(e){}
-  try{
-    const ops = await rpc('listar_opciones_conducta', {});
-    if(Array.isArray(ops) && ops.length){
-      OPCIONES_CONDUCTA = ops;
-      localStorage.setItem('opciones_conducta_local', JSON.stringify(OPCIONES_CONDUCTA));
-    }
-  }catch(e){}
-  try{
-    const eqRows = await rpc('listar_equipos', {}) || [];
-    const freshMap = {};
-    eqRows.forEach(r => {
-      if(r.cedula && r.equipo) freshMap['ced:' + String(r.cedula)] = r.equipo;
-      if(r.nombre && r.equipo) freshMap['nom:' + norm(r.nombre)] = r.equipo;
-    });
-    ASIGNACIONES_EQ = { ...ASIGNACIONES_EQ, ...freshMap };
-    localStorage.setItem('eq_map', JSON.stringify(ASIGNACIONES_EQ));
-  }catch(e){}
-  if(nivelesRpcDisponible){
-    try{
-      const lst = normalizarNiveles(await rpc('obtener_niveles_insignias', {}));
-      if(lst){ NIVELES = lst; localStorage.setItem('niveles_insignias', JSON.stringify(lst)); }
-    }catch(e){ nivelesRpcDisponible = false; }
-  }
-  try{
-    const cfg = await rpc('obtener_config_ranking', {});
-    if(cfg && typeof cfg.puntos_atencion_increible === 'number'){
-      PTS_INCREIBLE = cfg.puntos_atencion_increible;
-      localStorage.setItem('pts_increible', String(PTS_INCREIBLE));
-    }
-  }catch(e){}
-}
 
 function buildSignature(d, h, mis, vals, props){
   const posts = ((d && d.postulaciones) || []).map(p=>`${p.id}:${p.estado}`).join('|');
