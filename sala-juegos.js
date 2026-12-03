@@ -224,7 +224,7 @@
   function compressImage(file){
     return new Promise((resolve,reject)=>{
       if(!file) return reject(new Error('Selecciona una imagen.'));
-      if(!/^image\\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('Formato no válido. Usa PNG, JPG o WebP.'));
+      if(!/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('Formato no válido. Usa PNG, JPG o WebP.'));
       if(file.size>12*1024*1024) return reject(new Error('La imagen supera 12 MB. Elige una imagen más ligera.'));
       const reader=new FileReader();
       reader.onerror=()=>reject(new Error('No se pudo leer el archivo.'));
