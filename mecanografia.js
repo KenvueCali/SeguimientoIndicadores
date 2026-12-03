@@ -1,0 +1,125 @@
+/* Reto de Mecanografía · extensión de Sala de juegos */
+(function(){
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let userState=null, activeSession=null, clock=null, adminState=null, editPhraseId=null;
+  const ctx=()=>window.getSalaJuegosContext?.();
+  const rpc=(name,args)=>window.rpc(name,args);
+  function userPanel(){
+    const s=userState||{};
+    return `
+    <section class="card" id="typing-game" style="border:1px solid #b9d8ed;background:linear-gradient(145deg,#f2f9ff,#fff)">
+      <div class="row" style="align-items:center"><div><div class="mute">SALA DE JUEGOS · JUEGO 02</div><h2 style="margin:4px 0;color:#174c72">⌨️ Reto de Mecanografía</h2><p class="mute" style="margin:0">Escribe la oración lo más rápido y correctamente que puedas.</p></div><div style="font-size:2.5rem">⚡</div></div>
+      <div class="stats" style="margin-top:14px">
+        <div><b id="mg-today">${Number(s.sessions_today)||0}</b><span>Sesiones de hoy</span></div>
+        <div><b id="mg-left">${Number(s.sessions_remaining)||0}</b><span>Sesiones disponibles</span></div>
+        <div><b id="mg-points">${Number(s.points_total)||0}</b><span>Puntos acumulados</span></div>
+        <div><b>30</b><span>Máximo diario inicial</span></div>
+      </div>
+      <div id="mg-stage" style="margin-top:14px;padding:16px;border-radius:13px;background:#fff;border:1px solid #dce8f1">
+        <div class="row"><b>¿Listo para escribir?</b><span class="tag" id="mg-counter">${Number(s.sessions_remaining)||0} sesiones restantes</span></div>
+        <p class="mute">Cada oración completada cuenta como una sesión. La velocidad se calcula automáticamente y los puntos se suman al ranking.</p>
+        <button type="button" id="mg-start" onclick="mecanografiaStart()" ${Number(s.sessions_remaining)<=0?'disabled':''}>▶ Iniciar sesión</button>
+      </div>
+      <p id="mg-feedback" class="mute" aria-live="polite" style="margin:10px 2px 0"></p>
+      <div class="mute" style="margin-top:12px;font-size:.85rem">Recompensas iniciales: rápida (35 PPM o más) = 10 puntos · media (20–34 PPM) = 5 puntos · lenta (menos de 20 PPM) = 1 punto.</div>
+    </section>`;
+  }
+  async function loadUser(){
+    const c=ctx();if(!c?.S?.ced)return;
+    userState=await rpc('mecanografia_usuario_estado',{p_ced:c.S.ced,p_clave:c.S.clave});
+    const host=$('typing-game');if(host)host.outerHTML=userPanel();
+  }
+  function renderSession(data){
+    activeSession=data;
+    const stage=$('mg-stage');if(!stage)return;
+    stage.innerHTML=`
+      <div class="row"><b>✍️ Escribe esta oración</b><span class="tag" id="mg-clock">00:00</span></div>
+      <div style="font-size:1.18rem;line-height:1.65;font-weight:700;background:#f1f7fb;padding:16px;border-radius:10px;margin:12px 0;user-select:none">${esc(data.phrase)}</div>
+      <label for="mg-input">Tu respuesta</label>
+      <textarea id="mg-input" rows="3" maxlength="1200" placeholder="Comienza a escribir aquí…" style="width:100%;font-size:1rem" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="row" style="margin-top:10px"><span class="mute">${Number(data.words)} palabras · El tiempo inicia al abrir la sesión</span><button type="button" id="mg-submit" onclick="mecanografiaFinish()">Completar oración</button></div>
+      <p class="mute" style="margin:8px 0 0">Debes escribir la oración completa. Se aceptan diferencias entre mayúsculas y minúsculas y espacios repetidos, pero no palabras distintas.</p>`;
+    const input=$('mg-input');input?.focus();
+    const started=Date.now();
+    if(clock)clearInterval(clock);
+    clock=setInterval(()=>{const el=$('mg-clock');if(!el)return;const n=Math.floor((Date.now()-started)/1000);el.textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');},250);
+  }
+  async function start(){
+    const c=ctx(),btn=$('mg-start');if(!c?.S?.ced)return;
+    if(btn){btn.disabled=true;btn.textContent='Preparando oración…';}
+    try{const data=await rpc('mecanografia_iniciar_sesion',{p_ced:c.S.ced,p_clave:c.S.clave});renderSession(data);}
+    catch(e){if(btn){btn.disabled=false;btn.textContent='▶ Iniciar sesión';}feedback(e.message,true);await loadUser();}
+  }
+  function feedback(msg,error){
+    const el=$('mg-feedback');if(el){el.textContent=msg;el.style.color=error?'#a33227':'#18734b';}
+  }
+  async function finish(){
+    if(!activeSession)return;
+    const c=ctx(),input=$('mg-input'),btn=$('mg-submit');
+    if(!input?.value.trim()){feedback('Escribe la oración antes de completarla.',true);input?.focus();return;}
+    if(btn){btn.disabled=true;btn.textContent='Validando…';}
+    try{
+      const result=await rpc('mecanografia_finalizar_sesion',{p_ced:c.S.ced,p_clave:c.S.clave,p_sesion:activeSession.session_id,p_texto:input.value});
+      if(clock)clearInterval(clock);clock=null;activeSession=null;
+      const label=result.speed==='rapida'?'Rápida':result.speed==='media'?'Media':'Lenta';
+      const stage=$('mg-stage');
+      if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">🏆</div><h3 style="margin:4px 0">¡Sesión completada!</h3><div style="font-size:1.6rem;font-weight:800;color:#18734b">+${result.points_earned} puntos</div><p>Velocidad ${label} · ${Number(result.ppm).toFixed(1)} palabras por minuto</p><p class="mute">Sesión ${result.sessions_today} de ${userState.sessions_limit||30} · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
+      feedback('Los puntos de esta sesión ya fueron sumados al ranking.',false);
+      await loadUser();
+    }catch(e){feedback(e.message,true);if(btn){btn.disabled=false;btn.textContent='Completar oración';}}
+  }
+  function adminPanel(){
+    const a=adminState||{},c=a.config||{},phrases=a.phrases||[];
+    return `
+    <section class="card" id="mg-admin-panel" style="border:1px solid #b9d8ed">
+      <h2 style="margin-top:0">⌨️ Administración · Reto de Mecanografía</h2>
+      <p class="mute">Crea y administra las oraciones, define el orden y ajusta los rangos de velocidad, los puntos y el límite diario de sesiones.</p>
+      <h3>Configuración de velocidad y recompensas</h3>
+      <div class="row" style="align-items:flex-end;flex-wrap:wrap">
+        <div><label>Rápida desde (PPM)</label><input id="mg-fast-ppm" type="number" min="2" value="${c.ppm_rapida??35}"></div>
+        <div><label>Media desde (PPM)</label><input id="mg-medium-ppm" type="number" min="1" value="${c.ppm_media??20}"></div>
+        <div><label>Puntos rápida</label><input id="mg-fast-points" type="number" min="0" max="1000" value="${c.puntos_rapida??10}"></div>
+        <div><label>Puntos media</label><input id="mg-medium-points" type="number" min="0" max="1000" value="${c.puntos_media??5}"></div>
+        <div><label>Puntos lenta</label><input id="mg-slow-points" type="number" min="0" max="1000" value="${c.puntos_lenta??1}"></div>
+        <div><label>Sesiones por día</label><input id="mg-daily-limit" type="number" min="1" max="500" value="${c.sesiones_diarias??30}"></div>
+        <button type="button" onclick="mecanografiaAdminSaveConfig()">Guardar configuración</button>
+      </div>
+      <hr>
+      <h3>${editPhraseId?'Editar oración':'Agregar oración'}</h3>
+      <input id="mg-phrase-id" type="hidden" value="${editPhraseId||''}">
+      <label>Oración (máximo 1.000 caracteres)</label><textarea id="mg-phrase-text" rows="3" maxlength="1000" placeholder="Escribe aquí la oración que verán los usuarios…"></textarea>
+      <div class="row" style="align-items:flex-end"><div><label>Orden</label><input id="mg-phrase-order" type="number" min="1" value="${phrases.length+1}"></div><button type="button" onclick="mecanografiaAdminSavePhrase()">Guardar oración</button><button type="button" class="sec" onclick="mecanografiaAdminResetPhrase()">Limpiar</button></div>
+      <hr><b>Oraciones registradas (${phrases.length})</b>
+      ${phrases.length?phrases.map(p=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row"><b>Orden ${p.order} · ${p.active?'Activa':'Inactiva'}</b><span class="row"><button type="button" class="sec" onclick="mecanografiaAdminEditPhrase('${p.id}')">Editar</button><button type="button" class="sec" onclick="mecanografiaAdminTogglePhrase('${p.id}',${!p.active})">${p.active?'Desactivar':'Activar'}</button></span></div><div class="mute" style="white-space:pre-wrap">${esc(p.phrase)}</div></div>`).join(''):'<p class="mute">Aún no hay oraciones. Agrega al menos una para habilitar el juego.</p>'}
+    </section>`;
+  }
+  async function loadAdmin(){
+    const c=ctx();if(!c?.S?.a)return;
+    adminState=await rpc('mecanografia_admin_estado',{p_admin:c.S.clave});
+    const host=$('sj-admin-content');if(!host)return;
+    const old=$('mg-admin-panel');if(old)old.outerHTML=adminPanel();else host.insertAdjacentHTML('beforeend',adminPanel());
+    if(editPhraseId){const p=(adminState.phrases||[]).find(x=>x.id===editPhraseId);if(p){$('mg-phrase-id').value=p.id;$('mg-phrase-text').value=p.phrase;$('mg-phrase-order').value=p.order;}}
+  }
+  async function saveConfig(){
+    const c=ctx(),v=id=>Number($(id)?.value);
+    try{await rpc('mecanografia_admin_config_guardar',{p_admin:c.S.clave,p_ppm_rapida:v('mg-fast-ppm'),p_ppm_media:v('mg-medium-ppm'),p_puntos_rapida:v('mg-fast-points'),p_puntos_media:v('mg-medium-points'),p_puntos_lenta:v('mg-slow-points'),p_sesiones_diarias:v('mg-daily-limit')});await loadAdmin();alert('Configuración del Reto de Mecanografía actualizada.');}
+    catch(e){alert(e.message);}
+  }
+  async function savePhrase(){
+    const c=ctx(),id=$('mg-phrase-id')?.value||null,phrase=$('mg-phrase-text')?.value||'',order=Number($('mg-phrase-order')?.value);
+    if(!phrase.trim()){alert('Escribe una oración.');return;}
+    try{await rpc('mecanografia_admin_frase_guardar',{p_admin:c.S.clave,p_id:id,p_frase:phrase,p_orden:order,p_activa:true});editPhraseId=null;await loadAdmin();alert('Oración guardada.');}
+    catch(e){alert(e.message);}
+  }
+  function editPhrase(id){const p=(adminState?.phrases||[]).find(x=>x.id===id);if(!p)return;editPhraseId=id;$('mg-phrase-id').value=id;$('mg-phrase-text').value=p.phrase;$('mg-phrase-order').value=p.order;$('mg-phrase-text').focus();}
+  async function togglePhrase(id,active){const p=(adminState?.phrases||[]).find(x=>x.id===id);if(!p)return;const c=ctx();try{await rpc('mecanografia_admin_frase_guardar',{p_admin:c.S.clave,p_id:id,p_frase:p.phrase,p_orden:p.order,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
+  function resetPhrase(){editPhraseId=null;const id=$('mg-phrase-id');if(id)id.value='';const t=$('mg-phrase-text');if(t)t.value='';const o=$('mg-phrase-order');if(o)o.value=String((adminState?.phrases||[]).length+1);}
+  const oldUserHtml=window.salaJuegosHtml;
+  if(oldUserHtml)window.salaJuegosHtml=function(){return oldUserHtml()+userPanel();};
+  const oldUserInit=window.salaJuegosInit;
+  if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();try{await loadUser();}catch(e){feedback('No se pudo cargar el reto: '+e.message,true);}};
+  const oldAdminInit=window.salaJuegosAdminInit;
+  if(oldAdminInit)window.salaJuegosAdminInit=async function(){await oldAdminInit();try{await loadAdmin();}catch(e){const h=$('sj-admin-content');if(h)h.insertAdjacentHTML('beforeend','<div class="card err">No se pudo cargar Mecanografía: '+esc(e.message)+'</div>');}};
+  Object.assign(window,{mecanografiaStart:start,mecanografiaFinish:finish,mecanografiaAdminSaveConfig:saveConfig,mecanografiaAdminSavePhrase:savePhrase,mecanografiaAdminEditPhrase:editPhrase,mecanografiaAdminTogglePhrase:togglePhrase,mecanografiaAdminResetPhrase:resetPhrase});
+})();
