@@ -61,7 +61,7 @@
       <div class="row" style="align-items:flex-end"><div style="width:180px"><label for="sj-admin-points">Puntos por superar partida anterior</label><input id="sj-admin-points" type="number" min="0" max="1000" value="${Number(a.points_per_record)||0}"></div><button type="button" onclick="salaJuegosSavePoints()">Guardar puntos</button></div>
       <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
       <p class="mute">Bono único que recibe cada usuario al completar todos los niveles activos de Flappy Bird. Se entrega una sola vez, incluso si repite niveles.</p>
-      <div class="row" style="align-items:flex-end"><div style="width:220px"><label for="sj-admin-completion-bonus">Puntos por completar todos los niveles</label><input id="sj-admin-completion-bonus" type="number" min="0" max="100000" step="1" value="${Number(a.completion_bonus_points??500)}"></div><button type="button" onclick="salaJuegosSaveCompletionBonus()">Guardar bono de finalización</button></div>
+      <div class="row" style="align-items:flex-end"><div style="width:220px"><label for="sj-admin-completion-bonus">Puntos por completar todos los niveles</label><input id="sj-admin-completion-bonus" type="number" min="0" max="100000" step="1" inputmode="numeric" value="${Number(a.completion_bonus_points??500)}"></div><button type="button" onclick="salaJuegosSaveCompletionBonus()">Guardar bono de finalización</button></div><small id="sj-admin-completion-bonus-status" class="mute" role="status" aria-live="polite">Valor configurado: ${Number(a.completion_bonus_points??500)} puntos. Puedes cambiarlo y guardar.</small>
     </div>
     <div class="card">
       <h2 style="margin-top:0">🗺️ Niveles y desbloqueos</h2>
@@ -185,12 +185,12 @@
     game.pipes.forEach(p=>{p.x-=speed*elapsed;if(!p.passed&&p.x+73<180){p.passed=true;game.score++;sound('score');}});
     game.pipes=game.pipes.filter(p=>p.x>-75);
     drawFrame();
-    // Colisión muy permisiva: solo cuenta el núcleo central del pájaro y de las tuberías.
-    const birdHalf=10,birdLeft=180-birdHalf,birdRight=180+birdHalf,birdTop=game.y-birdHalf,birdBottom=game.y+birdHalf;
+    // Hitboxes extra reducidas: el dibujo del pájaro y los tubos no representa toda el área de colisión.
+    const birdHalf=4,birdLeft=180-birdHalf,birdRight=180+birdHalf,birdTop=game.y-birdHalf,birdBottom=game.y+birdHalf;
     let hit=birdTop<0||birdBottom>380;
     const overlaps=(left,right,top,bottom)=>birdRight>left&&birdLeft<right&&birdBottom>top&&birdTop<bottom;
     for(const p of game.pipes){
-      const capHeight=18,pipeLeft=p.x+12,pipeRight=p.x+54,bodyLeft=p.x+18,bodyRight=p.x+48;
+      const capHeight=18,pipeLeft=p.x+24,pipeRight=p.x+42,bodyLeft=p.x+27,bodyRight=p.x+39;
       const topBody=overlaps(bodyLeft,bodyRight,4,Math.max(4,p.top-capHeight+4));
       const topRim=overlaps(pipeLeft,pipeRight,Math.max(4,p.top-capHeight+4),p.top-7);
       const bottomRim=overlaps(pipeLeft,pipeRight,p.bottom+7,p.bottom+capHeight-4);
@@ -316,10 +316,29 @@
     catch(e){alert(e.message);}
   }
   async function saveCompletionBonus(){
-    const c=context(),n=Number($('sj-admin-completion-bonus')?.value);
-    if(!Number.isInteger(n)||n<0||n>100000){alert('El bono debe ser un número entero entre 0 y 100000.');return;}
-    try{await window.rpc('sala_juegos_admin_set_bono_finalizacion',{p_admin:c.S.clave,p_puntos:n});await adminLoad();alert('Bono por completar todos los niveles actualizado.');}
-    catch(e){alert(e.message);}
+    const c=context(),input=$('sj-admin-completion-bonus');
+    if(!c?.S?.a||!c.S.clave){alert('No se pudo validar la sesión de administrador.');return;}
+    if(!input){alert('No se encontró el campo del bono. Recarga la sección de administración e inténtalo de nuevo.');return;}
+    const n=Number(input.value);
+    if(!Number.isInteger(n)||n<0||n>100000){alert('El bono debe ser un número entero entre 0 y 100000.');input.focus();return;}
+    const button=input.closest('.row')?.querySelector('button');
+    const status=$('sj-admin-completion-bonus-status');
+    if(button){button.disabled=true;button.textContent='Guardando…';}
+    if(status)status.textContent='Guardando configuración…';
+    try{
+      await window.rpc('sala_juegos_admin_set_bono_finalizacion',{p_admin:c.S.clave,p_puntos:n});
+      adminState={...(adminState||{}),completion_bonus_points:n};
+      input.value=String(n);
+      if(status)status.textContent='Guardado correctamente. Cada usuario que complete todos los niveles activos recibirá '+n+' puntos (una sola vez).';
+      if(button)button.textContent='Guardado';
+    }catch(e){
+      const message=e?.message||'No fue posible guardar el bono.';
+      if(status)status.textContent='Error al guardar: '+message;
+      alert(message);
+      if(button)button.textContent='Reintentar guardado';
+    }finally{
+      if(button)button.disabled=false;
+    }
   }
   function compressImage(file){
     return new Promise((resolve,reject)=>{
