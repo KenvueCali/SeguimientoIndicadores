@@ -4,7 +4,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let userState=null, userStateCed=null, adminState=null, selectedBird=null;
   let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
-  let soundEnabled=true, audioCtx=null;
+  let soundEnabled=true, audioCtx=null, pipeTopImage=null, pipeBottomImage=null;
   window.salaJuegosIsActive=()=>!!(game&&(game.running||game.finishing));
 
   function context(){ return window.getSalaJuegosContext ? window.getSalaJuegosContext() : null; }
@@ -67,6 +67,14 @@
       ${a.levels.map(l=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span><b>${esc(l.name)}</b> · ${l.score} puntos · ${l.active?'Activo':'Inactivo'}</span><span class="row" style="gap:6px"><button class="sec" type="button" onclick="salaJuegosAdminEditLevel('${l.id}')">Editar</button><button class="sec" type="button" onclick="salaJuegosAdminToggleLevel('${l.id}',${!l.active})">${l.active?'Desactivar':'Activar'}</button>${Number(l.score)>0?`<button class="sec" type="button" onclick="salaJuegosAdminDeleteLevel('${l.id}')">Eliminar</button>`:''}</span></div>`).join('')}
     </div>
     <div class="card">
+      <h2 style="margin-top:0">🧱 Personalización de tuberías</h2>
+      <p class="mute">Carga dos imágenes oficiales: una para el obstáculo superior y otra para el inferior. Recomendamos PNG con fondo transparente. Se aplican a todos los jugadores sin cambiar colisiones, dificultad, récords ni progreso.</p>
+      <div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap">
+        <div style="flex:1;min-width:220px"><label for="sj-pipe-top-file">Imagen del tubo superior</label><input id="sj-pipe-top-file" type="file" accept="image/png,image/jpeg,image/webp" onchange="salaJuegosAdminPipePreview('top',this.files[0])"><div id="sj-pipe-top-preview" style="min-height:110px;margin-top:8px;padding:8px;border:1px dashed var(--line);border-radius:10px;text-align:center"><img alt="Vista previa tubo superior" style="max-height:100px;max-width:100%;object-fit:contain" src="${a.pipes?.top||''}" onerror="this.style.display='none'"></div></div>
+        <div style="flex:1;min-width:220px"><label for="sj-pipe-bottom-file">Imagen del tubo inferior</label><input id="sj-pipe-bottom-file" type="file" accept="image/png,image/jpeg,image/webp" onchange="salaJuegosAdminPipePreview('bottom',this.files[0])"><div id="sj-pipe-bottom-preview" style="min-height:110px;margin-top:8px;padding:8px;border:1px dashed var(--line);border-radius:10px;text-align:center"><img alt="Vista previa tubo inferior" style="max-height:100px;max-width:100%;object-fit:contain" src="${a.pipes?.bottom||''}" onerror="this.style.display='none'"></div></div>
+      </div><div class="row" style="margin-top:10px"><button type="button" onclick="salaJuegosAdminSavePipes()">Guardar diseño de tuberías</button><span class="mute" id="sj-pipes-status">El diseño publicado se mostrará a todos los usuarios.</span></div>
+    </div>
+    <div class="card">
       <h2 style="margin-top:0">🐦 Catálogo de pájaros</h2>
       <p class="mute">Sube imágenes oficiales para que todos los usuarios puedan escogerlas. Se optimizan automáticamente para el juego.</p>
       <label for="sj-admin-bird-name">Nombre del pájaro</label><input id="sj-admin-bird-name" maxlength="40" placeholder="Ej. Colibrí explorador">
@@ -98,6 +106,7 @@
     userState=await window.rpc('sala_juegos_usuario',{p_ced:c.S.ced,p_clave:c.S.clave});
     userStateCed=String(c.S.ced);
     userState.record=Math.max(0,Number(userState.record??userState.mejor_puntaje)||0,previousRecord);
+    loadPipeImages(userState.pipes||{});
     const sel=$('sj-bird-select');
     if(sel){
       sel.innerHTML='<option value="">Pájaro clásico</option>'+(userState.birds||[]).map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');
@@ -120,6 +129,11 @@
     if(target&&(/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)||target.isContentEditable))return;
     e.preventDefault();flap();
   });
+  function loadPipeImages(config){
+    pipeTopImage=null;pipeBottomImage=null;
+    const load=(src,which)=>{if(!src)return;const img=new Image();img.onload=()=>{if(which==='top')pipeTopImage=img;else pipeBottomImage=img;if(game&&game.running)drawFrame();};img.src=src;};
+    load(config.top,'top');load(config.bottom,'bottom');
+  }
   function drawIdle(){
     if(!ctx)return;
     const w=canvas.width,h=canvas.height;
@@ -189,9 +203,10 @@
     ctx.fillStyle='#e9f8f6';for(let i=0;i<4;i++){const x=((i*205-game.frame*.35)%(w+100)+w+100)%(w+100);ctx.beginPath();ctx.arc(x,85+(i%2)*45,24,0,7);ctx.arc(x+25,82+(i%2)*45,30,0,7);ctx.arc(x+55,88+(i%2)*45,22,0,7);ctx.fill();}
     ctx.fillStyle='#98d19a';ctx.beginPath();ctx.moveTo(0,320);ctx.quadraticCurveTo(150,245,300,320);ctx.quadraticCurveTo(510,250,720,310);ctx.lineTo(720,420);ctx.lineTo(0,420);ctx.fill();
     game.pipes.forEach(p=>{
-      ctx.fillStyle='#269b59';ctx.fillRect(p.x,0,66,p.top-18);ctx.fillRect(p.x-7,p.top-18,80,18);
-      ctx.fillRect(p.x,p.bottom+18,66,420-p.bottom);ctx.fillRect(p.x-7,p.bottom,80,18);
-      ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(p.x+9,0,8,p.top-18);ctx.fillRect(p.x+9,p.bottom+18,8,420-p.bottom);
+      if(pipeTopImage&&pipeTopImage.complete&&pipeTopImage.naturalWidth){ctx.drawImage(pipeTopImage,p.x-7,0,80,Math.max(1,p.top));}
+      else{ctx.fillStyle='#269b59';ctx.fillRect(p.x,0,66,p.top-18);ctx.fillRect(p.x-7,p.top-18,80,18);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(p.x+9,0,8,p.top-18);}
+      if(pipeBottomImage&&pipeBottomImage.complete&&pipeBottomImage.naturalWidth){ctx.drawImage(pipeBottomImage,p.x-7,p.bottom,80,Math.max(1,420-p.bottom));}
+      else{ctx.fillStyle='#269b59';ctx.fillRect(p.x,p.bottom+18,66,420-p.bottom);ctx.fillRect(p.x-7,p.bottom,80,18);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(p.x+9,p.bottom+18,8,420-p.bottom);}
     });
     ctx.fillStyle='#d8c17c';ctx.fillRect(0,380,w,40);ctx.fillStyle='#b7a15d';for(let x=0;x<w;x+=28)ctx.fillRect(x,380,14,4);
     drawBird(180,game.y,Math.min(.55,Math.max(-.45,game.vy*.06)));
@@ -229,6 +244,31 @@
     const c=context();if(!c?.S?.a)return;
     adminState=await window.rpc('sala_juegos_admin_estado',{p_admin:c.S.clave});
     const el=$('sj-admin-content');if(el)el.innerHTML=adminContent();
+  }
+  async function adminPipePreview(which,file){
+    if(!file)return;
+    try{
+      const data=await compressImage(file);
+      if(!window._sjPipeImages)window._sjPipeImages={};
+      window._sjPipeImages[which]=data;
+      const box=$(which==='top'?'sj-pipe-top-preview':'sj-pipe-bottom-preview');
+      if(box)box.innerHTML='<img alt="Vista previa de tubería" src="'+data+'" style="max-height:100px;max-width:100%;object-fit:contain">';
+      const status=$('sj-pipes-status');if(status)status.textContent='Imagen preparada.';
+    }catch(e){alert(e.message);}
+  }
+  async function savePipes(){
+    const c=context(),current=adminState?.pipes||{};
+    const top=window._sjPipeImages?.top||current.top||null;
+    const bottom=window._sjPipeImages?.bottom||current.bottom||null;
+    if(!top||!bottom){alert('Carga las imágenes del tubo superior y del tubo inferior antes de guardar.');return;}
+    const status=$('sj-pipes-status');if(status)status.textContent='Guardando diseño…';
+    try{
+      await window.rpc('sala_juegos_admin_guardar_tubos',{p_admin:c.S.clave,p_imagen_superior:top,p_imagen_inferior:bottom});
+      window._sjPipeImages={};
+      await adminLoad();
+      const msg=$('sj-pipes-status');if(msg)msg.textContent='Diseño guardado y publicado para todos los usuarios.';
+      alert('Diseño de tuberías guardado.');
+    }catch(e){if(status)status.textContent='No se pudo guardar el diseño.';alert(e.message||'No se pudo guardar el diseño.');}
   }
   async function savePoints(){
     const c=context(),n=Number($('sj-admin-points')?.value);
@@ -311,6 +351,7 @@
   
   window.salaJuegosAdminPreview=adminPreview;window.salaJuegosAdminDragOver=adminDragOver;window.salaJuegosAdminDragLeave=adminDragLeave;window.salaJuegosAdminDrop=adminDrop;window.salaJuegosToggleSound=toggleSound;window.salaJuegosAdminSaveLevel=saveLevel;window.salaJuegosAdminEditLevel=editLevel;window.salaJuegosAdminToggleLevel=toggleLevel;window.salaJuegosAdminDeleteLevel=deleteLevel;
   window.salaJuegosAdminSaveBird=saveBird;
+  window.salaJuegosAdminPipePreview=adminPipePreview;window.salaJuegosAdminSavePipes=savePipes;
   window.salaJuegosSavePoints=savePoints;
   window.salaJuegosAdminToggleBird=toggleBird;
   window.salaJuegosAdminDeleteBird=deleteBird;
