@@ -182,13 +182,16 @@
     game.pipes.forEach(p=>{p.x-=speed*elapsed;if(!p.passed&&p.x+73<180){p.passed=true;game.score++;sound('score');}});
     game.pipes=game.pipes.filter(p=>p.x>-75);
     drawFrame();
-    const birdHalf=18;
-    let hit=game.y-birdHalf<0||game.y+birdHalf>380;
+    const birdHalf=18,birdLeft=180-birdHalf,birdRight=180+birdHalf,birdTop=game.y-birdHalf,birdBottom=game.y+birdHalf;
+    let hit=birdTop<0||birdBottom>380;
+    const overlaps=(left,right,top,bottom)=>birdRight>left&&birdLeft<right&&birdBottom>top&&birdTop<bottom;
     for(const p of game.pipes){
-      const pipeLeft=p.x-7,pipeRight=p.x+73;
-      const overlapsX=180+birdHalf>pipeLeft&&180-birdHalf<pipeRight;
-      const overlapsY=game.y-birdHalf<p.top||game.y+birdHalf>p.bottom;
-      if(overlapsX&&overlapsY)hit=true;
+      const capHeight=18,pipeLeft=p.x-7,pipeRight=p.x+73,bodyLeft=p.x,bodyRight=p.x+66;
+      const topBody=overlaps(bodyLeft,bodyRight,0,Math.max(0,p.top-capHeight));
+      const topRim=overlaps(pipeLeft,pipeRight,Math.max(0,p.top-capHeight),p.top);
+      const bottomRim=overlaps(pipeLeft,pipeRight,p.bottom,p.bottom+capHeight);
+      const bottomBody=overlaps(bodyLeft,bodyRight,p.bottom+capHeight,380);
+      if(topBody||topRim||bottomRim||bottomBody)hit=true;
     }
     if(hit){endGame();return;}
     raf=requestAnimationFrame(loop);
@@ -199,7 +202,7 @@
     if(!img||!img.complete||!img.naturalWidth||!img.naturalHeight||height<=0)return false;
     const sw=img.naturalWidth,sh=img.naturalHeight;
     const scaleX=width/sw;
-    const capSource=Math.min(Math.round(sh*.14),Math.max(1,Math.round(sh*.28)));
+    const capSource=Math.max(1,Math.round(sh*.085));
     const capDest=capSource*scaleX;
     if(height<=capDest){
       const cropH=Math.max(1,Math.min(sh,height/scaleX));
@@ -227,10 +230,10 @@
     game.pipes.forEach(p=>{
       const pipeX=p.x-7,pipeWidth=80;
       if(!drawPipeImage(levelPipeTop,pipeX,0,pipeWidth,p.top,'top')){
-        ctx.fillStyle='#269b59';ctx.fillRect(pipeX,0,pipeWidth,Math.max(0,p.top-18));ctx.fillRect(pipeX,p.top-18,pipeWidth,18);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(pipeX+16,0,8,Math.max(0,p.top-18));
+        ctx.fillStyle='#269b59';ctx.fillRect(p.x,0,66,Math.max(0,p.top-18));ctx.fillRect(pipeX,p.top-18,pipeWidth,18);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(p.x+9,0,8,Math.max(0,p.top-18));
       }
       if(!drawPipeImage(levelPipeBottom,pipeX,p.bottom,pipeWidth,Math.max(0,420-p.bottom),'bottom')){
-        ctx.fillStyle='#269b59';ctx.fillRect(pipeX,p.bottom,pipeWidth,18);ctx.fillRect(pipeX,p.bottom+18,pipeWidth,Math.max(0,420-p.bottom-18));ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(pipeX+16,p.bottom+18,8,Math.max(0,420-p.bottom-18));
+        ctx.fillStyle='#269b59';ctx.fillRect(pipeX,p.bottom,pipeWidth,18);ctx.fillRect(p.x,p.bottom+18,66,Math.max(0,420-p.bottom-18));ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(p.x+9,p.bottom+18,8,Math.max(0,420-p.bottom-18));
       }
     });
     ctx.fillStyle='#d8c17c';ctx.fillRect(0,380,w,40);ctx.fillStyle='#b7a15d';for(let x=0;x<w;x+=28)ctx.fillRect(x,380,14,4);
