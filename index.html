@@ -649,6 +649,7 @@ function notify(title, body, type='info', actionHtml='', dedupKey='', minGapMs=1
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=JSON.parse(sessionStorage.getItem('s')||'null'), D=null, H=null, F=null, G=null;
+let FIRMA_DIPLOMA='';
 let MISIONES=[], NEGATIVOS=[], VALIDACIONES_INC=[], NOVEDADES=[], MISIONES_REVISION_HIST=[];
 let editNovedadId=null;
 let MISIONES_PROPUESTAS = JSON.parse(localStorage.getItem('misiones_propuestas_local') || '[]');
@@ -899,6 +900,7 @@ function esMisionParaUsuario(m){
 }
 
 async function loadExtras(){
+  try{ FIRMA_DIPLOMA = await rpc('obtener_firma_diploma',{}) || ''; }catch(e){ FIRMA_DIPLOMA = ''; }
   await refrescarConfigCreadoresDesdeRemoto();
   if(S && S.a) await cargarPropuestasAdmin(); else if(S && S.creador) await cargarPropuestasCreador();
   try{ NOVEDADES = S && S.a ? (await rpc('admin_listar_novedades',{p_admin:S.clave})||[]) : (await rpc('listar_novedades',{})||[]); }catch(e){ NOVEDADES = []; }
@@ -2557,9 +2559,10 @@ async function generarDiplomaIncentivo(nombre, incentivo, premio, periodo, fecha
     ctx.fillStyle='#52615B';ctx.font='24px Arial';
     const fecha=fechaAprobacion?new Date(fechaAprobacion).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'}):new Date().toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'});
     ctx.fillText('Periodo: '+String(periodo||'')+'   ·   Fecha: '+fecha,800,900);
-    ctx.strokeStyle='#0B665B';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(570,965);ctx.lineTo(1030,965);ctx.stroke();
-    ctx.fillStyle='#173F3A';ctx.font='italic 34px Georgia';ctx.fillText('Administración Kenvue',800,1008);
-    ctx.fillStyle='#68736D';ctx.font='18px Arial';ctx.fillText('Reconocimiento generado desde la plataforma de incentivos',800,1040);
+    if(FIRMA_DIPLOMA){await new Promise((resolve,reject)=>{const firmaImg=new Image();firmaImg.onload=()=>{ctx.drawImage(firmaImg,680,925,240,68);resolve();};firmaImg.onerror=reject;firmaImg.src=FIRMA_DIPLOMA;});}
+    ctx.strokeStyle='#0B665B';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(570,995);ctx.lineTo(1030,995);ctx.stroke();
+    ctx.fillStyle='#173F3A';ctx.font='bold 30px Arial';ctx.fillText('Liderazgo Foundever',800,1032);
+    ctx.fillStyle='#68736D';ctx.font='18px Arial';ctx.fillText('Reconocimiento generado desde la plataforma de incentivos',800,1060);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if(!blob) throw new Error('No fue posible crear la imagen');
     const file=new File([blob],'diploma-kenvue.png',{type:'image/png'});
@@ -3493,10 +3496,20 @@ async function cambiarEquipoPersona(ced, nombre){
   drawAdmin();
 }
 
+let firmaTrazoActivo=false;
+function firmaDiplomaPunto(ev){const c=document.getElementById('firma-diploma-canvas');if(!c)return null;const r=c.getBoundingClientRect();return{x:(ev.clientX-r.left)*(c.width/r.width),y:(ev.clientY-r.top)*(c.height/r.height)};}
+function iniciarFirmaDiploma(ev){const c=document.getElementById('firma-diploma-canvas');if(!c)return;const p=firmaDiplomaPunto(ev),ctx=c.getContext('2d');firmaTrazoActivo=true;try{c.setPointerCapture(ev.pointerId);}catch(e){}ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineWidth=4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#173F3A';ev.preventDefault();}
+function dibujarFirmaDiploma(ev){if(!firmaTrazoActivo)return;const c=document.getElementById('firma-diploma-canvas');if(!c)return;const p=firmaDiplomaPunto(ev),ctx=c.getContext('2d');ctx.lineTo(p.x,p.y);ctx.stroke();ev.preventDefault();}
+function terminarFirmaDiploma(){firmaTrazoActivo=false;}
+function limpiarFirmaDiploma(){const c=document.getElementById('firma-diploma-canvas');if(c)c.getContext('2d').clearRect(0,0,c.width,c.height);}
+async function guardarFirmaDiploma(){const c=document.getElementById('firma-diploma-canvas');if(!c||!S||!S.a)return;const firma=c.toDataURL('image/png');if(!firma||firma.length<1500){alert('Dibuja tu firma antes de guardarla.');return;}try{await rpc('admin_guardar_firma_diploma',{p_admin:S.clave,p_firma:firma});FIRMA_DIPLOMA=firma;notify('Firma guardada','La firma manuscrita se aplicará a los diplomas de todos los ganadores.','success');drawAdmin();}catch(e){alert('No se pudo guardar la firma: '+e.message);}}
+
 function adminIncentivosView(){
   const pendientesVal = getPendientesIncentivosAdmin();
   const aprobadasVal = (VALIDACIONES_INC || []).filter(v => v.estado === 'aprobada');
   const opcionesInd = ((D && D.indicadores) || []).map(i => i.nombre);
+
+  const firmaAdmin = `<div class="card"><h3>✍️ Firma manuscrita para los diplomas</h3><p class="mute">Dibuja la firma del responsable con el mouse o la pantalla táctil. Se guardará como configuración y aparecerá en los diplomas de todos los usuarios.</p>${FIRMA_DIPLOMA ? `<div style="margin:8px 0"><span class="mute">Firma actualmente guardada:</span><br><img src="${FIRMA_DIPLOMA}" alt="Firma guardada" style="max-width:240px;max-height:76px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px"></div>` : '<p class="mute">Aún no hay una firma guardada. Mientras tanto, los diplomas mostrarán “Liderazgo Foundever”.</p>'}<canvas id="firma-diploma-canvas" width="900" height="210" style="display:block;width:100%;max-width:700px;height:165px;background:#fff;border:1px dashed #9aa9a3;border-radius:10px;touch-action:none;cursor:crosshair" onpointerdown="iniciarFirmaDiploma(event)" onpointermove="dibujarFirmaDiploma(event)" onpointerup="terminarFirmaDiploma()" onpointercancel="terminarFirmaDiploma()" onpointerleave="terminarFirmaDiploma()"></canvas><div class="row" style="justify-content:flex-start;margin-top:8px"><button type="button" class="sec" onclick="limpiarFirmaDiploma()">Limpiar</button><button type="button" onclick="guardarFirmaDiploma()">Guardar firma</button></div><p class="mute" style="margin-bottom:0">La firma se conserva para los próximos diplomas hasta que el administrador la cambie.</p></div>`;
 
   const bandejaValidacion = `<div class="card" style="border-left:5px solid var(--purple)">
     <h3 style="margin-bottom:6px">🕵️ Validación de cierre o corte de indicador por líder (${pendientesVal.length} pendientes)</h3>
@@ -3533,7 +3546,7 @@ function adminIncentivosView(){
     ${aprobadasVal.length ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b>🎓 Diplomas de ganadores aprobados</b><p class="mute" style="margin:4px 0 8px">La fotografía se usa solo en este navegador para crear la imagen; no se almacena ni se envía al servidor.</p>${aprobadasVal.map(a=>{const r=resolverDatosUsuario(a.cedula,a.nombre);const ir=((D&&D.incentivos)||[]).find(x=>String(x.id)===String(a.incentivo_id));const inc=ir?enrichIncentivo(ir):{};const id=String(a.incentivo_id)+'-'+String(a.cedula);return `<div class="val-box" style="margin:8px 0"><b>${esc(r.nombre)}</b> · ${esc(inc.nombre||a.incentivo_nombre||'Incentivo')}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:7px"><input id="foto-diploma-${esc(id)}" type="file" accept="image/*" style="max-width:260px"><button type="button" onclick='generarDiplomaAdmin(${Number(a.incentivo_id)},${jsArg(String(a.cedula))},${jsArg(r.nombre)},${jsArg(inc.nombre||a.incentivo_nombre||'Incentivo')},${jsArg(inc.premio||a.premio||'Reconocimiento')},${jsArg(inc.mes||D.mes)},${jsArg(a.resuelta_en||'')})'>Crear diploma con foto</button></div></div>`;}).join('')}</div>` : ''}
   </div>`;
 
-  return `${bandejaValidacion}
+  return `${firmaAdmin}${bandejaValidacion}
   <div class="card">
     <h3 style="margin-bottom:8px">${editIncId ? 'Editar incentivo #' + editIncId : 'Nuevo incentivo (por puntos o por indicador)'}</h3>
     <p class="mute">Mes actual (${esc(D.mes)}).</p>
