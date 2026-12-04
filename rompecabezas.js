@@ -8,7 +8,7 @@
   function styles(){
     if($('rp-styles'))return;
     const s=document.createElement('style');s.id='rp-styles';
-    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:2px;width:100%;max-width:900px;margin:0 auto;background:#d5dee8;padding:3px;border-radius:8px;touch-action:manipulation}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.65);min-width:0;min-height:0;padding:0;cursor:pointer;aspect-ratio:1;position:relative}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.5);background-color:#fff}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:7px;margin-top:12px}.rp-piece{padding:0;border:2px solid transparent;border-radius:5px;aspect-ratio:1;min-width:0;cursor:grab;background-repeat:no-repeat;box-shadow:0 2px 5px rgba(0,0,0,.16)}.rp-piece.selected{border-color:var(--gold);box-shadow:0 0 0 3px rgba(224,165,38,.24)}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}}';
+    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:2px;width:100%;max-width:900px;margin:0 auto;background:#d5dee8;padding:3px;border-radius:8px;touch-action:manipulation}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.65);min-width:0;min-height:0;padding:0;cursor:pointer;position:relative}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.5);background-color:#fff}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:7px;margin-top:12px}.rp-piece{padding:0;border:2px solid transparent;border-radius:5px;min-width:0;cursor:grab;background-repeat:no-repeat;box-shadow:0 2px 5px rgba(0,0,0,.16)}.rp-piece.selected{border-color:var(--gold);box-shadow:0 0 0 3px rgba(224,165,38,.24)}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}}';
     document.head.appendChild(s);
   }
   async function loadUser(){
@@ -54,7 +54,7 @@
   function pieceStyle(id){
     const n=game.side,row=Math.floor(id/n),col=id%n;
     const xp=n===1?0:col*100/(n-1),yp=n===1?0:row*100/(n-1);
-    return 'background-image:url('+game.image.src+');background-size:'+n*100+'% '+n*100+'%;background-position:'+xp+'% '+yp+'%;';
+    return 'background-image:url('+game.image.src+');background-size:'+n*100+'% '+n*100+'%;background-position:'+xp+'% '+yp+'%;aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+';';
   }
   function renderGame(){
     const root=$('rp-root');if(!root||!game)return;
@@ -62,7 +62,7 @@
     let html='<div class="row" style="align-items:flex-start"><div><div class="mute">NIVEL · '+esc(game.level_name)+'</div><h2 style="margin:3px 0">🧩 '+esc(game.image_name)+'</h2><p class="mute" style="margin:0">'+n+' × '+n+' · '+game.pieces+' fichas · '+game.points+' puntos al completar</p></div><button type="button" class="sec" onclick="rompecabezasBack()">Salir</button></div>';
     html+='<div class="rp-help" style="margin:12px 0">Arrastra las fichas al tablero o selecciónalas con un toque y luego pulsa la casilla donde van. Puedes retirar una ficha colocada si necesitas moverla.</div>';
     html+='<div class="row" style="margin:8px 0"><b>Tablero</b><span class="tag">'+game.slotToPiece.filter((v,i)=>v===i).length+' / '+game.pieces+' correctas</span></div>';
-    html+='<div id="rp-board" class="rp-board" style="grid-template-columns:repeat('+n+',minmax(0,1fr));aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+'">';
+    html+='<div id="rp-board" class="rp-board" style="grid-template-columns:repeat('+n+',minmax(0,1fr));grid-template-rows:repeat('+n+',minmax(0,1fr));aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+'">';
     game.slotToPiece.forEach((piece,i)=>{
       if(piece===null)html+='<button type="button" class="rp-slot" data-slot="'+i+'" aria-label="Casilla '+(i+1)+' vacía"></button>';
       else html+='<button type="button" class="rp-slot rp-filled" data-slot="'+i+'" aria-label="Retirar ficha de casilla '+(i+1)+'" style="'+pieceStyle(piece)+'"></button>';
@@ -182,6 +182,14 @@
   }
   async function toggleImage(id,active){const c=ctx();try{await rpc('rompecabezas_admin_imagen_estado',{p_admin:c.S.clave,p_id:id,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
   async function deleteImage(id){if(!confirm('¿Eliminar esta imagen?'))return;const c=ctx();try{await rpc('rompecabezas_admin_imagen_eliminar',{p_admin:c.S.clave,p_id:id});await loadAdmin();}catch(e){alert(e.message);}}
+  const adminBodyObserver=new MutationObserver(()=>{
+    const host=$('sj-admin-content');
+    if(host&&!$('rp-admin-panel')&&adminState&&!window.__rpAdminReloading){
+      window.__rpAdminReloading=true;
+      loadAdmin().catch(()=>{}).finally(()=>{window.__rpAdminReloading=false;});
+    }
+  });
+  adminBodyObserver.observe(document.body,{childList:true,subtree:true});
   const oldAdminInit=window.salaJuegosAdminInit;
   if(oldAdminInit)window.salaJuegosAdminInit=async function(){await oldAdminInit();try{await loadAdmin();}catch(e){const h=$('sj-admin-content');if(h)h.insertAdjacentHTML('beforeend','<div class="card err">No se pudo cargar Rompecabezas: '+esc(e.message)+'</div>');}};
   Object.assign(window,{
