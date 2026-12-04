@@ -110,7 +110,7 @@
       if(clock)clearInterval(clock);clock=null;activeSession=null;
       const stage=$('mg-stage');
       if(result.correct===false){
-        if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">📝</div><h3 style="margin:4px 0">Oración enviada</h3><div style="font-size:1.5rem;font-weight:800;color:#a33227">0 puntos</div><p>La oración quedó incompleta o contiene errores de ortografía o puntuación.</p><p class="mute">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
+        if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">📝</div><h3 style="margin:4px 0">Oración enviada</h3><div style="font-size:1.5rem;font-weight:800;color:#a33227">0 puntos</div><p>La oración quedó incompleta o contiene errores en las palabras. La sesión se guardó sin puntos.</p><p class="mute">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
         feedback('La oración se registró, pero no sumó puntos porque no coincide completamente con el texto.',true);
       }else{
         const label=result.speed==='rapida'?'Rápida':result.speed==='media'?'Media':'Lenta';
