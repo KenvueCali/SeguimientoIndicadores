@@ -202,7 +202,7 @@
     if(window.__sjKenvueBackground&&window.__sjKenvueBackground.complete&&window.__sjKenvueBackground.naturalWidth){ctx.drawImage(window.__sjKenvueBackground,0,0,w,h);}else{ctx.fillStyle='#bdeaf0';ctx.fillRect(0,0,w,h);}
     ctx.fillStyle='#e9f8f6';for(let i=0;i<4;i++){const x=((i*205-game.frame*.35)%(w+100)+w+100)%(w+100);ctx.beginPath();ctx.arc(x,85+(i%2)*45,24,0,7);ctx.arc(x+25,82+(i%2)*45,30,0,7);ctx.arc(x+55,88+(i%2)*45,22,0,7);ctx.fill();}
     ctx.fillStyle='#98d19a';ctx.beginPath();ctx.moveTo(0,320);ctx.quadraticCurveTo(150,245,300,320);ctx.quadraticCurveTo(510,250,720,310);ctx.lineTo(720,420);ctx.lineTo(0,420);ctx.fill();
-    const levelPipeTop=window.__sjKenvuePipeImages?.top||pipeTopImage,levelPipeBottom=window.__sjKenvuePipeImages?.bottom||pipeBottomImage;
+    const levelPipeTop=window.__sjKenvuePipeImages?.top||null,levelPipeBottom=window.__sjKenvuePipeImages?.bottom||null;
     game.pipes.forEach(p=>{
       if(levelPipeTop&&levelPipeTop.complete&&levelPipeTop.naturalWidth){ctx.drawImage(levelPipeTop,p.x-7,0,80,Math.max(1,p.top));}
       else{ctx.fillStyle='#269b59';ctx.fillRect(p.x,0,66,p.top-18);ctx.fillRect(p.x-7,p.top-18,80,18);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(p.x+9,0,8,p.top-18);}
