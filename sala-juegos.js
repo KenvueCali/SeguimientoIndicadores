@@ -182,15 +182,15 @@
     game.pipes.forEach(p=>{p.x-=speed*elapsed;if(!p.passed&&p.x+73<180){p.passed=true;game.score++;sound('score');}});
     game.pipes=game.pipes.filter(p=>p.x>-75);
     drawFrame();
-    // Hitbox deliberadamente más pequeña que el dibujo para evitar choques injustos.
-    const birdHalf=13,birdLeft=180-birdHalf,birdRight=180+birdHalf,birdTop=game.y-birdHalf,birdBottom=game.y+birdHalf;
+    // Hitboxes muy reducidas respecto a la gráfica: colisión solo cerca del centro de los elementos.
+    const birdHalf=9,birdLeft=180-birdHalf,birdRight=180+birdHalf,birdTop=game.y-birdHalf,birdBottom=game.y+birdHalf;
     let hit=birdTop<0||birdBottom>380;
     const overlaps=(left,right,top,bottom)=>birdRight>left&&birdLeft<right&&birdBottom>top&&birdTop<bottom;
     for(const p of game.pipes){
-      const capHeight=18,pipeLeft=p.x-1,pipeRight=p.x+67,bodyLeft=p.x+6,bodyRight=p.x+60;
+      const capHeight=18,pipeLeft=p.x+9,pipeRight=p.x+57,bodyLeft=p.x+15,bodyRight=p.x+51;
       const topBody=overlaps(bodyLeft,bodyRight,0,Math.max(0,p.top-capHeight));
-      const topRim=overlaps(pipeLeft,pipeRight,Math.max(0,p.top-capHeight)+3,p.top-3);
-      const bottomRim=overlaps(pipeLeft,pipeRight,p.bottom+3,p.bottom+capHeight-3);
+      const topRim=overlaps(pipeLeft,pipeRight,Math.max(0,p.top-capHeight)+5,p.top-5);
+      const bottomRim=overlaps(pipeLeft,pipeRight,p.bottom+5,p.bottom+capHeight-5);
       const bottomBody=overlaps(bodyLeft,bodyRight,p.bottom+capHeight,380);
       if(topBody||topRim||bottomRim||bottomBody)hit=true;
     }
