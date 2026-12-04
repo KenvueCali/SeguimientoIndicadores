@@ -179,15 +179,44 @@
       const top=65+Math.random()*Math.max(35,150-(difficulty*.35));
       game.pipes.push({x:w+10,top,bottom:top+gap,passed:false});
     }
-    game.pipes.forEach(p=>{p.x-=speed*elapsed;if(!p.passed&&p.x+66<180){p.passed=true;game.score++;sound('score');}});
+    game.pipes.forEach(p=>{p.x-=speed*elapsed;if(!p.passed&&p.x+73<180){p.passed=true;game.score++;sound('score');}});
     game.pipes=game.pipes.filter(p=>p.x>-75);
     drawFrame();
-    let hit=game.y<18||game.y>360;
+    const birdHalf=18;
+    let hit=game.y-birdHalf<0||game.y+birdHalf>380;
     for(const p of game.pipes){
-      if(180+17>p.x&&180-17<p.x+66&&(game.y-15<p.top||game.y+15>p.bottom))hit=true;
+      const pipeLeft=p.x-7,pipeRight=p.x+73;
+      const overlapsX=180+birdHalf>pipeLeft&&180-birdHalf<pipeRight;
+      const overlapsY=game.y-birdHalf<p.top||game.y+birdHalf>p.bottom;
+      if(overlapsX&&overlapsY)hit=true;
     }
     if(hit){endGame();return;}
     raf=requestAnimationFrame(loop);
+  }
+  // Renderiza los tubos en 9 segmentos verticales: conserva la boca sin deformarla
+  // y adapta solamente el cuerpo a la altura disponible.
+  function drawPipeImage(img,x,y,width,height,side){
+    if(!img||!img.complete||!img.naturalWidth||!img.naturalHeight||height<=0)return false;
+    const sw=img.naturalWidth,sh=img.naturalHeight;
+    const scaleX=width/sw;
+    const capSource=Math.min(Math.round(sh*.14),Math.max(1,Math.round(sh*.28)));
+    const capDest=capSource*scaleX;
+    if(height<=capDest){
+      const cropH=Math.max(1,Math.min(sh,height/scaleX));
+      const sy=side==='top'?sh-cropH:0;
+      ctx.drawImage(img,0,sy,sw,cropH,x,y,width,height);
+      return true;
+    }
+    const bodySource=sh-capSource;
+    const bodyDest=height-capDest;
+    if(side==='top'){
+      ctx.drawImage(img,0,0,sw,bodySource,x,y,width,bodyDest);
+      ctx.drawImage(img,0,bodySource,sw,capSource,x,y+bodyDest,width,capDest);
+    }else{
+      ctx.drawImage(img,0,0,sw,capSource,x,y,width,capDest);
+      ctx.drawImage(img,0,capSource,sw,bodySource,x,y+capDest,width,bodyDest);
+    }
+    return true;
   }
   function drawFrame(){
     const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
@@ -196,10 +225,13 @@
     ctx.fillStyle='#98d19a';ctx.beginPath();ctx.moveTo(0,320);ctx.quadraticCurveTo(150,245,300,320);ctx.quadraticCurveTo(510,250,720,310);ctx.lineTo(720,420);ctx.lineTo(0,420);ctx.fill();
     const levelPipeTop=window.__sjKenvuePipeImages?.top||null,levelPipeBottom=window.__sjKenvuePipeImages?.bottom||null;
     game.pipes.forEach(p=>{
-      if(levelPipeTop&&levelPipeTop.complete&&levelPipeTop.naturalWidth){ctx.drawImage(levelPipeTop,p.x-7,0,80,Math.max(1,p.top));}
-      else{ctx.fillStyle='#269b59';ctx.fillRect(p.x,0,66,p.top-18);ctx.fillRect(p.x-7,p.top-18,80,18);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(p.x+9,0,8,p.top-18);}
-      if(levelPipeBottom&&levelPipeBottom.complete&&levelPipeBottom.naturalWidth){ctx.drawImage(levelPipeBottom,p.x-7,p.bottom,80,Math.max(1,420-p.bottom));}
-      else{ctx.fillStyle='#269b59';ctx.fillRect(p.x,p.bottom+18,66,420-p.bottom);ctx.fillRect(p.x-7,p.bottom,80,18);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(p.x+9,p.bottom+18,8,420-p.bottom);}
+      const pipeX=p.x-7,pipeWidth=80;
+      if(!drawPipeImage(levelPipeTop,pipeX,0,pipeWidth,p.top,'top')){
+        ctx.fillStyle='#269b59';ctx.fillRect(pipeX,0,pipeWidth,Math.max(0,p.top-18));ctx.fillRect(pipeX,p.top-18,pipeWidth,18);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(pipeX+16,0,8,Math.max(0,p.top-18));
+      }
+      if(!drawPipeImage(levelPipeBottom,pipeX,p.bottom,pipeWidth,Math.max(0,420-p.bottom),'bottom')){
+        ctx.fillStyle='#269b59';ctx.fillRect(pipeX,p.bottom,pipeWidth,18);ctx.fillRect(pipeX,p.bottom+18,pipeWidth,Math.max(0,420-p.bottom-18));ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(pipeX+16,p.bottom+18,8,Math.max(0,420-p.bottom-18));
+      }
     });
     ctx.fillStyle='#d8c17c';ctx.fillRect(0,380,w,40);ctx.fillStyle='#b7a15d';for(let x=0;x<w;x+=28)ctx.fillRect(x,380,14,4);
     drawBird(180,game.y,Math.min(.55,Math.max(-.45,game.vy*.06)));
