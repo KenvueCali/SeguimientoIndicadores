@@ -2,7 +2,7 @@
 (function(){
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let userState=null, adminState=null, selectedBird=null;
+  let userState=null, userStateCed=null, adminState=null, selectedBird=null;
   let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
   let soundEnabled=true, audioCtx=null;
   window.salaJuegosIsActive=()=>!!(game&&(game.running||game.finishing));
@@ -31,7 +31,7 @@
       <div class="row"><span class="mute" id="sj-bird-status">Solo puedes elegir pájaros oficiales desbloqueados.</span><button class="sec" id="sj-sound-toggle" type="button" onclick="salaJuegosToggleSound()">🔊 Sonidos activados</button></div><div id="sj-level-progress" style="margin-top:10px"></div>
     </div>
     <div class="card" style="padding:12px">
-      <div class="row" style="padding:2px 4px 10px"><b>Tu partida</b><span class="tag">Récord: ${Number(r.record)||0}</span></div>
+      <div class="row" style="padding:2px 4px 10px"><b>Tu partida</b><span class="tag" id="sj-record-inline">Récord: ${Number(r.record)||0}</span></div>
       <div style="position:relative;background:#b9e6ed;border-radius:12px;overflow:hidden">
         <canvas id="sj-canvas" width="720" height="420" aria-label="Juego Flappy Bird. Usa el botón izquierdo del mouse o la tecla S para volar." style="display:block;width:100%;height:auto;touch-action:manipulation"></canvas>
         <div id="sj-overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(9,37,56,.2);pointer-events:none">
@@ -93,7 +93,11 @@
   }
   async function loadUser(){
     const c=context(); if(!c||!c.S||!c.S.ced)return;
+    const sameUser=String(userStateCed||'')===String(c.S.ced);
+    const previousRecord=sameUser?Math.max(0,Number(userState?.record)||0):0;
     userState=await window.rpc('sala_juegos_usuario',{p_ced:c.S.ced,p_clave:c.S.clave});
+    userStateCed=String(c.S.ced);
+    userState.record=Math.max(0,Number(userState.record??userState.mejor_puntaje)||0,previousRecord);
     const sel=$('sj-bird-select');
     if(sel){
       sel.innerHTML='<option value="">Pájaro clásico</option>'+(userState.birds||[]).map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');
@@ -101,7 +105,7 @@
     }
     const safeRecord=Math.max(0,Number(userState.record??userState.mejor_puntaje)||0);
     userState.record=safeRecord;
-    setText('sj-best',safeRecord);setText('sj-last',userState.last_score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
+    setText('sj-best',safeRecord);setText('sj-record-inline','Récord: '+safeRecord);setText('sj-last',userState.last_score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
     setText('sj-message',`Cada vez que superes tu partida anterior ganas ${userState.points_per_record} puntos. Máximo diario: 100 puntos. Tu mejor puntaje: ${userState.record}.`);const progress=$('sj-level-progress');if(progress){progress.innerHTML='<b>Desbloqueos de pájaros</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:7px">'+(userState.levels||[]).map(l=>`<span class="tag">${l.unlocked?'🔓':'🔒'} ${esc(l.name)} · ${l.score} pts</span>`).join('')+'</div>';}
   }
   function setText(id,value){const el=$(id);if(el)el.textContent=String(value??'');}
@@ -206,7 +210,7 @@
       userState={...(userState||{}),record:savedRecord,last_score:score,points_total:Number(result?.points_total??userState?.points_total)||0,sessions:Number(result?.sessions??userState?.sessions)||0,points_per_record:result?.points_per_record??userState?.points_per_record};
       const appContext=context();
       if(result.points_earned>0&&appContext?.D?.ranking){const own=appContext.D.ranking.find(x=>String(x.cedula)===String(c.S.ced));if(own){own.puntos=(Number(own.puntos)||0)+Number(result.points_earned);appContext.D.ranking.sort((a,b)=>(Number(b.puntos)||0)-(Number(a.puntos)||0)||String(a.nombre).localeCompare(String(b.nombre)));}}
-      setText('sj-best',savedRecord);setText('sj-last',score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
+      setText('sj-best',savedRecord);setText('sj-record-inline','Récord: '+savedRecord);setText('sj-last',score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
       let message=result.first_session?'¡Puntaje de referencia guardado! En tu próxima partida intenta superar este resultado para ganar puntos.':result.beat_previous?(result.points_earned>0?'¡Superaste tu partida anterior! Ganaste +'+result.points_earned+' puntos.':'Superaste tu partida anterior, pero la recompensa está configurada en 0 puntos.'):'Esta vez no superaste tu partida anterior ('+result.previous_score+'). ¡Inténtalo de nuevo!';
       if(Number(result.daily_points_remaining)===0) message+=' Ya alcanzaste el máximo diario de 100 puntos de recompensa; puedes seguir jugando y mejorando tu récord.';
       if(result.level_completed) message+=' ¡Nivel completado! Has alcanzado el récord objetivo.';
