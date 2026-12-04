@@ -1,0 +1,193 @@
+/* Rompecabezas: niveles configurables, imágenes aleatorias y recompensas individuales. */
+(function(){
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ctx=()=>window.getSalaJuegosContext?.();
+  const rpc=(name,args)=>window.rpc(name,args);
+  let userState=null,adminState=null,editLevelId=null,game=null;
+  function styles(){
+    if($('rp-styles'))return;
+    const s=document.createElement('style');s.id='rp-styles';
+    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:2px;width:100%;max-width:900px;margin:0 auto;background:#d5dee8;padding:3px;border-radius:8px;touch-action:manipulation}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.65);min-width:0;min-height:0;padding:0;cursor:pointer;aspect-ratio:1;position:relative}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.5);background-color:#fff}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:7px;margin-top:12px}.rp-piece{padding:0;border:2px solid transparent;border-radius:5px;aspect-ratio:1;min-width:0;cursor:grab;background-repeat:no-repeat;box-shadow:0 2px 5px rgba(0,0,0,.16)}.rp-piece.selected{border-color:var(--gold);box-shadow:0 0 0 3px rgba(224,165,38,.24)}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}}';
+    document.head.appendChild(s);
+  }
+  async function loadUser(){
+    const c=ctx();if(!c?.S?.ced)return;
+    styles();
+    const root=$('rp-root');if(root)root.innerHTML='<p class="mute">Cargando niveles del rompecabezas…</p>';
+    try{userState=await rpc('rompecabezas_usuario_estado',{p_ced:c.S.ced,p_clave:c.S.clave});renderLobby();}
+    catch(e){if(root)root.innerHTML='<p class="err">No se pudo cargar el rompecabezas: '+esc(e.message)+'</p>';}
+  }
+  function renderLobby(){
+    const root=$('rp-root');if(!root)return;
+    const levels=userState?.levels||[];
+    let html='<div class="row"><div><div class="mute">SALA DE JUEGOS · JUEGO 03</div><h2 style="margin:3px 0">🧩 Rompecabezas</h2><p class="mute" style="margin:0">Arma la imagen colocando cada ficha en su posición.</p></div><span class="tag">🏆 '+Number(userState?.points_total||0)+' puntos acumulados</span></div>';
+    html+='<div class="stats" style="margin-top:14px"><div><b>'+levels.length+'</b><span>Niveles disponibles</span></div><div><b>'+Number(userState?.completed_count||0)+'</b><span>Niveles completados</span></div><div><b>'+Number(userState?.points_total||0)+'</b><span>Puntos de Sala de Juegos</span></div><div><b>🎲</b><span>Imagen aleatoria</span></div></div>';
+    if(!levels.length){html+='<div class="rp-help">Todavía no hay niveles publicados. Vuelve más tarde.</div>';}
+    else{
+      html+='<div class="rp-levels">';
+      levels.forEach(l=>{
+        const disabled=Number(l.images_count)<1;
+        html+='<article class="rp-level"><div class="row"><b>'+esc(l.name)+'</b><span class="tag">'+(l.completed?'✓ Completado':l.active===false?'Inactivo':'Disponible')+'</span></div>';
+        html+='<div style="margin:10px 0 7px;font-size:1.55rem">🧩 '+Number(l.pieces)+' fichas</div><div class="mute">'+Number(l.images_count)+' imagen(es) · Recompensa: <b>'+Number(l.points)+' puntos</b></div>';
+        html+='<button type="button" '+(disabled?'disabled':'')+' data-play-level="'+l.id+'" style="width:100%;margin-top:12px">'+(disabled?'Sin imágenes':l.completed?'↻ Repetir nivel':'▶ Comenzar')+'</button>';
+        if(l.completed)html+='<p class="mute" style="margin:7px 0 0">Ya recibiste la recompensa de este nivel. Puedes repetirlo, pero no volverá a sumar puntos.</p>';
+        html+='</article>';
+      });
+      html+='</div>';
+    }
+    root.innerHTML=html;
+    root.querySelectorAll('[data-play-level]').forEach(b=>b.addEventListener('click',()=>startLevel(b.dataset.playLevel)));
+  }
+  async function startLevel(id){
+    const c=ctx(),root=$('rp-root');if(!c?.S?.ced||!root)return;
+    root.innerHTML='<p class="mute">Preparando las fichas…</p>';
+    try{
+      const data=await rpc('rompecabezas_iniciar',{p_ced:c.S.ced,p_clave:c.S.clave,p_nivel_id:id});
+      const image=new Image();
+      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');game={...data,image,side:n,slotToPiece:Array(Number(data.pieces)).fill(null),trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i)),selectedPiece:null,completed:false};renderGame();};
+      image.onerror=()=>{root.innerHTML='<p class="err">No se pudo cargar la imagen del rompecabezas.</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver</button>';};
+      image.src=data.image_data;
+    }catch(e){root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver a niveles</button>';}
+  }
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+  function pieceStyle(id){
+    const n=game.side,row=Math.floor(id/n),col=id%n;
+    const xp=n===1?0:col*100/(n-1),yp=n===1?0:row*100/(n-1);
+    return 'background-image:url('+game.image.src+');background-size:'+n*100+'% '+n*100+'%;background-position:'+xp+'% '+yp+'%;';
+  }
+  function renderGame(){
+    const root=$('rp-root');if(!root||!game)return;
+    const n=game.side;
+    let html='<div class="row" style="align-items:flex-start"><div><div class="mute">NIVEL · '+esc(game.level_name)+'</div><h2 style="margin:3px 0">🧩 '+esc(game.image_name)+'</h2><p class="mute" style="margin:0">'+n+' × '+n+' · '+game.pieces+' fichas · '+game.points+' puntos al completar</p></div><button type="button" class="sec" onclick="rompecabezasBack()">Salir</button></div>';
+    html+='<div class="rp-help" style="margin:12px 0">Arrastra las fichas al tablero o selecciónalas con un toque y luego pulsa la casilla donde van. Puedes retirar una ficha colocada si necesitas moverla.</div>';
+    html+='<div class="row" style="margin:8px 0"><b>Tablero</b><span class="tag">'+game.slotToPiece.filter((v,i)=>v===i).length+' / '+game.pieces+' correctas</span></div>';
+    html+='<div id="rp-board" class="rp-board" style="grid-template-columns:repeat('+n+',minmax(0,1fr));aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+'">';
+    game.slotToPiece.forEach((piece,i)=>{
+      if(piece===null)html+='<button type="button" class="rp-slot" data-slot="'+i+'" aria-label="Casilla '+(i+1)+' vacía"></button>';
+      else html+='<button type="button" class="rp-slot rp-filled" data-slot="'+i+'" aria-label="Retirar ficha de casilla '+(i+1)+'" style="'+pieceStyle(piece)+'"></button>';
+    });
+    html+='</div><div class="row" style="margin-top:16px"><b>Fichas mezcladas</b><span class="mute">'+game.trayOrder.length+' por ubicar</span></div>';
+    html+='<div id="rp-tray" class="rp-tray">';
+    game.trayOrder.forEach(id=>html+='<button type="button" draggable="true" class="rp-piece '+(game.selectedPiece===id?'selected':'')+'" data-piece="'+id+'" aria-label="Ficha '+(id+1)+'" style="'+pieceStyle(id)+'"></button>');
+    html+='</div>';
+    html+='<div class="row" style="margin-top:14px"><span class="mute">La imagen se selecciona aleatoriamente para cada partida.</span><button type="button" class="sec" onclick="rompecabezasShowReference()">Ver imagen completa</button></div><div id="rp-reference" style="display:none;margin-top:10px;text-align:center"><img alt="Imagen de referencia" src="'+game.image.src+'" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:12px"></div><p id="rp-feedback" class="mute" aria-live="polite"></p>';
+    root.innerHTML=html;
+    root.querySelectorAll('[data-piece]').forEach(b=>{
+      b.addEventListener('click',()=>{game.selectedPiece=Number(b.dataset.piece);renderGame();});
+      b.addEventListener('dragstart',e=>{game.selectedPiece=Number(b.dataset.piece);e.dataTransfer.setData('text/plain',b.dataset.piece);});
+    });
+    root.querySelectorAll('[data-slot]').forEach(b=>{
+      b.addEventListener('click',()=>place(Number(b.dataset.slot)));
+      b.addEventListener('dragover',e=>e.preventDefault());
+      b.addEventListener('drop',e=>{e.preventDefault();const id=Number(e.dataTransfer.getData('text/plain'));if(Number.isInteger(id))game.selectedPiece=id;place(Number(b.dataset.slot));});
+    });
+  }
+  function place(slot){
+    if(!game||game.completed)return;
+    const current=game.slotToPiece[slot];
+    if(game.selectedPiece===null){if(current!==null){game.slotToPiece[slot]=null;game.trayOrder.push(current);}renderGame();return;}
+    const piece=game.selectedPiece;
+    const previous=game.slotToPiece.indexOf(piece);
+    if(previous>=0)game.slotToPiece[previous]=null;
+    if(current!==null)game.trayOrder.push(current);
+    game.trayOrder=game.trayOrder.filter(x=>x!==piece);
+    game.slotToPiece[slot]=piece;
+    game.selectedPiece=null;
+    if(game.slotToPiece.every((v,i)=>v===i)){finishGame();return;}
+    renderGame();
+  }
+  async function finishGame(){
+    if(!game||game.completed)return;game.completed=true;
+    const root=$('rp-root');if(root)root.innerHTML='<div class="card" style="text-align:center"><div style="font-size:3rem">🏆</div><h2>¡Rompecabezas completado!</h2><p class="mute">Validando tu resultado y los puntos…</p></div>';
+    const c=ctx();
+    try{
+      const result=await rpc('rompecabezas_finalizar',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:game.attempt_id});
+      await loadUser();
+      if(root)root.innerHTML='<div class="card" style="text-align:center;padding:24px"><div style="font-size:3rem">🎉</div><h2>¡Excelente trabajo!</h2><p>Completaste <b>'+esc(game.level_name)+'</b>.</p><div style="font-size:2rem;font-weight:800;color:var(--teal)">+'+Number(result.points_earned||0)+' puntos</div><p class="mute">'+(result.already_completed?'Este nivel ya estaba completado; no se repitió la recompensa.':'Los puntos se sumaron a tu ranking y a la Sala de Juegos.')+'</p><button type="button" onclick="rompecabezasLoadUser()">Volver a niveles</button></div>';
+      game=null;
+    }catch(e){game.completed=false;if(root)root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" onclick="rompecabezasRetryFinish()">Volver a validar</button><button type="button" class="sec" onclick="rompecabezasBack()">Volver a niveles</button>';}
+  }
+  function back(){game=null;loadUser();}
+  function retryFinish(){if(game)finishGame();}
+  function showReference(){const el=$('rp-reference');if(el)el.style.display=el.style.display==='none'?'block':'none';}
+  async function compressImage(file,max,quality){
+    return new Promise((resolve,reject)=>{
+      if(!file||!file.type.startsWith('image/'))return reject(new Error('Selecciona una imagen válida.'));
+      if(file.size>12*1024*1024)return reject(new Error(file.name+' supera 12 MB.'));
+      const reader=new FileReader();reader.onerror=()=>reject(new Error('No se pudo leer '+file.name));
+      reader.onload=()=>{
+        const img=new Image();img.onerror=()=>reject(new Error('La imagen '+file.name+' no es válida.'));
+        img.onload=()=>{
+          const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+          const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+          const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+          const c=canvas.getContext('2d');c.drawImage(img,0,0,w,h);
+          try{resolve(canvas.toDataURL('image/webp',quality));}catch(e){reject(new Error('No se pudo optimizar '+file.name));}
+        };img.src=reader.result;
+      };reader.readAsDataURL(file);
+    });
+  }
+  function adminPanel(){
+    const levels=adminState||[];
+    let html='<section class="card" id="rp-admin-panel" style="border:1px solid #c6d9e7"><h2 style="margin-top:0">🧩 Administración · Rompecabezas</h2><p class="mute">Crea niveles, define la cantidad de fichas y los puntos. Después carga una o varias imágenes para que el sistema elija una al azar en cada partida.</p>';
+    html+='<details open style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">1. Crear o editar niveles</summary><div style="padding:8px 0"><input id="rp-level-id" type="hidden" value="'+(editLevelId||'')+'"><div class="row" style="align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:180px"><label>Nombre del nivel</label><input id="rp-level-name" maxlength="70" placeholder="Ej. Nivel inicial"></div><div style="width:100px"><label>Orden</label><input id="rp-level-order" type="number" min="1" value="'+(levels.length+1)+'"></div><div style="width:140px"><label>Cantidad de fichas</label><select id="rp-level-pieces">'+[4,9,16,25,36,49,64,81,100].map(n=>'<option value="'+n+'">'+n+' fichas ('+Math.sqrt(n)+' × '+Math.sqrt(n)+')</option>').join('')+'</select></div><div style="width:120px"><label>Puntos</label><input id="rp-level-points" type="number" min="0" max="1000" value="5"></div><button type="button" onclick="rompecabezasAdminSaveLevel()">Guardar nivel</button><button type="button" class="sec" onclick="rompecabezasAdminResetLevel()">Limpiar</button></div></div></details>';
+    html+='<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">2. Cargar imágenes para un nivel</summary><div style="padding:8px 0"><label>Selecciona el nivel</label><select id="rp-image-level">'+levels.map(l=>'<option value="'+l.id+'">'+esc(l.name)+' · '+l.pieces+' fichas</option>').join('')+'</select><p class="mute">Recomendado: imágenes horizontales de 1600 × 1000 px o mayores. Se optimizan sin perder el tamaño visual del rompecabezas.</p><input id="rp-image-files" type="file" accept="image/png,image/jpeg,image/webp" multiple onchange="rompecabezasAdminUpload(this.files)"><p class="mute" id="rp-image-status">Puedes seleccionar varias imágenes a la vez.</p></div></details>';
+    html+='<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">3. Niveles e imágenes publicadas ('+levels.length+')</summary><div style="padding:8px 0">';
+    if(!levels.length)html+='<p class="mute">Aún no hay niveles.</p>';
+    levels.forEach(l=>{
+      html+='<div style="padding:12px 0;border-top:1px solid var(--line)"><div class="row"><div><b>'+Number(l.order)+'. '+esc(l.name)+'</b><div class="mute">'+l.pieces+' fichas · '+l.points+' puntos · '+(l.active?'Publicado':'Oculto')+' · '+(l.images||[]).length+' imagen(es)</div></div><div class="row"><button type="button" class="sec" onclick="rompecabezasAdminEditLevel(\''+l.id+'\')">Editar</button><button type="button" class="sec" onclick="rompecabezasAdminToggleLevel(\''+l.id+'\','+(!l.active)+')">'+(l.active?'Ocultar':'Publicar')+'</button><button type="button" class="sec" onclick="rompecabezasAdminDeleteLevel(\''+l.id+'\')">Eliminar</button></div></div>';
+      (l.images||[]).forEach(im=>{html+='<div class="rp-admin-image"><img src="'+im.preview+'" alt=""><div style="flex:1"><b>'+esc(im.name)+'</b><div class="mute">'+(im.active?'Activa':'Oculta')+'</div></div><button type="button" class="sec" onclick="rompecabezasAdminToggleImage(\''+im.id+'\','+(!im.active)+')">'+(im.active?'Ocultar':'Activar')+'</button><button type="button" class="sec" onclick="rompecabezasAdminDeleteImage(\''+im.id+'\')">Eliminar</button></div>';});
+      html+='</div>';
+    });
+    html+='</div></details></section>';
+    return html;
+  }
+  async function loadAdmin(){
+    const c=ctx();if(!c?.S?.a)return;
+    adminState=await rpc('rompecabezas_admin_estado',{p_admin:c.S.clave});
+    const host=$('sj-admin-content');if(!host)return;
+    const old=$('rp-admin-panel');if(old)old.outerHTML=adminPanel();else host.insertAdjacentHTML('beforeend',adminPanel());
+    if(editLevelId){const l=adminState.find(x=>x.id===editLevelId);if(l){$('rp-level-id').value=l.id;$('rp-level-name').value=l.name;$('rp-level-order').value=l.order;$('rp-level-pieces').value=l.pieces;$('rp-level-points').value=l.points;}}
+  }
+  async function saveLevel(){
+    const c=ctx(),id=$('rp-level-id')?.value||null,name=$('rp-level-name')?.value.trim(),order=Number($('rp-level-order')?.value),pieces=Number($('rp-level-pieces')?.value),points=Number($('rp-level-points')?.value);
+    if(!name||name.length<2||!Number.isInteger(order)||order<1||!Number.isInteger(points)||points<0||points>1000){alert('Revisa el nombre, orden y puntos del nivel.');return;}
+    try{await rpc('rompecabezas_admin_nivel_guardar',{p_admin:c.S.clave,p_id:id,p_nombre:name,p_orden:order,p_piezas:pieces,p_puntos:points,p_activa:true});editLevelId=null;await loadAdmin();alert('Nivel guardado.');}
+    catch(e){alert(e.message);}
+  }
+  function editLevel(id){
+    const l=(adminState||[]).find(x=>x.id===id);if(!l)return;editLevelId=id;
+    $('rp-level-id').value=l.id;$('rp-level-name').value=l.name;$('rp-level-order').value=l.order;$('rp-level-pieces').value=l.pieces;$('rp-level-points').value=l.points;
+    const d=$('rp-admin-panel')?.querySelector('details');if(d)d.open=true;
+    $('rp-level-name')?.focus();
+  }
+  function resetLevel(){editLevelId=null;const id=$('rp-level-id');if(id)id.value='';const n=$('rp-level-name');if(n)n.value='';const o=$('rp-level-order');if(o)o.value=String((adminState||[]).length+1);const p=$('rp-level-points');if(p)p.value='5';}
+  async function toggleLevel(id,active){const l=(adminState||[]).find(x=>x.id===id);if(!l)return;const c=ctx();try{await rpc('rompecabezas_admin_nivel_guardar',{p_admin:c.S.clave,p_id:id,p_nombre:l.name,p_orden:l.order,p_piezas:l.pieces,p_puntos:l.points,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
+  async function deleteLevel(id){if(!confirm('¿Eliminar este nivel? Solo se permite si ningún usuario lo ha completado.'))return;const c=ctx();try{await rpc('rompecabezas_admin_nivel_eliminar',{p_admin:c.S.clave,p_id:id});await loadAdmin();}catch(e){alert(e.message);}}
+  async function uploadImages(files){
+    const c=ctx(),level=$('rp-image-level')?.value,list=Array.from(files||[]);if(!level||!list.length){alert('Selecciona un nivel y al menos una imagen.');return;}
+    const status=$('rp-image-status');if(status)status.textContent='Preparando '+list.length+' imagen(es)…';
+    for(let i=0;i<list.length;i++){
+      try{
+        const full=await compressImage(list[i],1600,.82),preview=await compressImage(list[i],360,.72);
+        if(full.length>1500000)throw new Error('La imagen '+list[i].name+' sigue siendo muy pesada. Usa una imagen más ligera.');
+        const name=list[i].name.split('.').slice(0,-1).join('.')||list[i].name;
+        await rpc('rompecabezas_admin_imagen_guardar',{p_admin:c.S.clave,p_id:null,p_nivel_id:level,p_nombre:name,p_imagen:full,p_preview:preview,p_activa:true});
+        if(status)status.textContent='Cargada '+(i+1)+' de '+list.length+': '+list[i].name;
+      }catch(e){if(status)status.textContent='No se pudo cargar '+list[i].name+': '+e.message;}
+    }
+    await loadAdmin();
+    const input=$('rp-image-files');if(input)input.value='';
+  }
+  async function toggleImage(id,active){const c=ctx();try{await rpc('rompecabezas_admin_imagen_estado',{p_admin:c.S.clave,p_id:id,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
+  async function deleteImage(id){if(!confirm('¿Eliminar esta imagen?'))return;const c=ctx();try{await rpc('rompecabezas_admin_imagen_eliminar',{p_admin:c.S.clave,p_id:id});await loadAdmin();}catch(e){alert(e.message);}}
+  const oldAdminInit=window.salaJuegosAdminInit;
+  if(oldAdminInit)window.salaJuegosAdminInit=async function(){await oldAdminInit();try{await loadAdmin();}catch(e){const h=$('sj-admin-content');if(h)h.insertAdjacentHTML('beforeend','<div class="card err">No se pudo cargar Rompecabezas: '+esc(e.message)+'</div>');}};
+  Object.assign(window,{
+    rompecabezasLoadUser:loadUser,rompecabezasBack:back,rompecabezasRetryFinish:retryFinish,rompecabezasShowReference:showReference,
+    rompecabezasAdminSaveLevel:saveLevel,rompecabezasAdminEditLevel:editLevel,rompecabezasAdminResetLevel:resetLevel,
+    rompecabezasAdminToggleLevel:toggleLevel,rompecabezasAdminDeleteLevel:deleteLevel,rompecabezasAdminUpload:uploadImages,
+    rompecabezasAdminToggleImage:toggleImage,rompecabezasAdminDeleteImage:deleteImage
+  });
+})();
