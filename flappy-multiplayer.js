@@ -31,7 +31,7 @@
  }
  async function refresh(){
   ctx=get();if(!ctx?.S?.ced)return;
-  try{window.__sjDuelState=await rpc('sala_juegos_duelos_estado',{p_ced:ctx.S.ced,p_clave:ctx.S.clave});render();}
+  try{window.__sjDuelState=await rpc('sala_juegos_duelos_estado',{p_ced:ctx.S.ced,p_clave:ctx.S.clave});if(!game)render();}
   catch(e){const el=$('sj-duel-content');if(el)el.textContent='No se pudo consultar el modo multijugador: '+e.message;}
  }
  async function load(){
