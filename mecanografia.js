@@ -66,14 +66,15 @@
       <div id="mg-phrase-display" class="mg-phrase-display" aria-label="Oración de referencia">${renderPhrase(data.phrase,'')}</div>
       <label for="mg-input">Tu respuesta</label>
       <textarea id="mg-input" rows="3" maxlength="1200" placeholder="Comienza a escribir aquí…" style="width:100%;font-size:1rem" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-      <div class="row" style="margin-top:10px"><span class="mute">${Number(data.words)} palabras · El tiempo inicia al abrir la sesión</span><button type="button" id="mg-submit" onclick="mecanografiaFinish()">Enviar oración</button></div>
-      <p class="mute" style="margin:8px 0 0">Puedes enviar aunque esté incompleta. Solo recibirás puntos si escribes correctamente todas las palabras y los signos de puntuación.</p>`;
+      <div class="row" style="margin-top:10px"><span class="mute">${Number(data.words)} palabras · Presiona Enter para guardar</span><button type="button" id="mg-submit" onclick="mecanografiaFinish()">Guardar oración (Enter)</button></div>
+      <p class="mute" style="margin:8px 0 0">Los errores de tildes o signos se mostrarán como advertencia y descuentan 1 punto. Los errores en las palabras sí afectan la puntuación.</p>`;
     const input=$('mg-input');
     const syncHighlight=()=>updatePhraseHighlight(data.phrase,input.value,input.selectionStart);
     input?.addEventListener('input',syncHighlight);
     input?.addEventListener('keyup',syncHighlight);
     input?.addEventListener('click',syncHighlight);
     input?.addEventListener('select',syncHighlight);
+    input?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();finish();}});
     input?.focus();
     const started=Date.parse(data.started_at)||Date.now();
     if(clock)clearInterval(clock);
@@ -113,8 +114,11 @@
         feedback('La oración se registró, pero no sumó puntos porque no coincide completamente con el texto.',true);
       }else{
         const label=result.speed==='rapida'?'Rápida':result.speed==='media'?'Media':'Lenta';
-        if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">🏆</div><h3 style="margin:4px 0">¡Oración correcta!</h3><div style="font-size:1.6rem;font-weight:800;color:#18734b">+${result.points_earned} puntos</div><p>Velocidad ${label} · ${Number(result.ppm).toFixed(1)} palabras por minuto</p><p class="mute">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
-        feedback('Los puntos de esta sesión ya fueron sumados al ranking.',false);
+        const warning=Boolean(result.style_error);
+        const heading=warning?'Oración guardada con advertencia':'¡Oración correcta!';
+        const detail=warning?'Revisa las tildes o los signos de puntuación. Puedes continuar; se descontó 1 punto.':'La oración coincide con el texto de referencia.';
+        if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">${warning?'⚠️':'🏆'}</div><h3 style="margin:4px 0">${heading}</h3><div style="font-size:1.6rem;font-weight:800;color:${warning?'#a36b00':'#18734b'}">+${result.points_earned} puntos</div><p>${detail}</p><p>Velocidad ${label} · ${Number(result.ppm).toFixed(1)} palabras por minuto</p><p class="mute">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
+        feedback(warning?'La oración se guardó. Se aplicó un descuento de 1 punto por tildes o signos.':'Los puntos de esta sesión ya fueron sumados al ranking.',warning);
       }
       updateUserStats(result);
     }catch(e){feedback(e.message,true);if(btn){btn.disabled=false;btn.textContent='Enviar oración';}}
