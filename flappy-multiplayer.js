@@ -55,7 +55,8 @@
   room={...r,host,opponent:host?r.invitado:r.creador};game={status:'waiting',players:[{name:r.creador,y:185,vy:0,score:0,alive:true,color:'#f4bd35'},{name:r.invitado,y:245,vy:0,score:0,alive:true,color:'#36a9d6'}],pipes:[],elapsed:0,frame:0,last:0,started:false,ended:false};
   const el=$('sj-duel-content');if(el)el.innerHTML=gameHtml();
   await connectRoom();bindCanvas();
-  if(room.host)startHost();else setStatus('Esperando al anfitrión para comenzar…');
+  setStatus(room.host?'Esperando a que el otro jugador entre…':'Conectado. Esperando al anfitrión…');
+  if(room.host&&Object.keys(channel?.presenceState?.()||{}).length>=2)startHost();
  }
  async function connectRoom(){
   if(channel){try{await channel.unsubscribe();}catch(e){}}
