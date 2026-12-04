@@ -8,7 +8,7 @@
   function styles(){
     if($('rp-styles'))return;
     const s=document.createElement('style');s.id='rp-styles';
-    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:0;width:100%;max-width:900px;margin:0 auto;background:transparent;padding:0;border-radius:0;touch-action:manipulation;isolation:isolate}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.65);min-width:0;min-height:0;padding:0;cursor:pointer;position:relative}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.5);background-color:#fff}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:7px;margin-top:12px}.rp-piece{padding:0;border:0;border-radius:0;min-width:0;cursor:grab;background:transparent;position:relative;aspect-ratio:1;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.22))}.rp-piece img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;display:block}.rp-piece.selected{filter:drop-shadow(0 0 3px var(--gold)) drop-shadow(0 2px 3px rgba(0,0,0,.2))}.rp-slot{overflow:hidden;z-index:1}.rp-slot img{position:absolute;inset:-20%;width:140%;height:140%;object-fit:fill;pointer-events:none;display:block}.rp-slot .rp-placeholder{opacity:.78}.rp-slot:not(.rp-filled){border:0;background:transparent;overflow:visible}.rp-slot.rp-filled{overflow:visible;cursor:grab;filter:drop-shadow(0 1px 2px rgba(0,0,0,.22))}.rp-slot.rp-filled{background:transparent;border:0}.rp-slot:has(img){z-index:1}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}}';
+    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:0;width:100%;max-width:900px;margin:0 auto;background:#fff;padding:0;border:1px solid #8aa0b4;touch-action:manipulation;isolation:isolate;overflow:hidden}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.75);min-width:0;min-height:0;padding:0;cursor:pointer;position:relative;overflow:hidden;border-radius:0}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.65);background:#fff;cursor:grab}.rp-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;display:block}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));align-items:start;gap:8px;margin-top:12px}.rp-piece{padding:0;border:1px solid #a9b8c5;border-radius:3px;min-width:0;cursor:grab;background:#fff;position:relative;overflow:hidden;filter:drop-shadow(0 2px 3px rgba(0,0,0,.16))}.rp-piece img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;display:block}.rp-piece.selected{outline:3px solid var(--gold);outline-offset:1px}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}}';
     document.head.appendChild(s);
   }
   async function loadUser(){
@@ -21,7 +21,7 @@
   function renderLobby(){
     const root=$('rp-root');if(!root)return;
     const levels=userState?.levels||[];
-    let html='<div class="row"><div><div class="mute">SALA DE JUEGOS · JUEGO 03</div><h2 style="margin:3px 0">🧩 Rompecabezas</h2><p class="mute" style="margin:0">Arma la imagen colocando cada ficha en su posición.</p></div><span class="tag">🏆 '+Number(userState?.points_total||0)+' puntos acumulados</span></div>';
+    let html='<div class="row"><div><div class="mute">SALA DE JUEGOS · JUEGO 03</div><h2 style="margin:3px 0">🧩 Rompecabezas</h2><p class="mute" style="margin:0">Completa la imagen ubicando cada cuadro en su posición.</p></div><span class="tag">🏆 '+Number(userState?.points_total||0)+' puntos acumulados</span></div>';
     html+='<div class="stats" style="margin-top:14px"><div><b>'+levels.length+'</b><span>Niveles disponibles</span></div><div><b>'+Number(userState?.completed_count||0)+'</b><span>Niveles completados</span></div><div><b>'+Number(userState?.points_total||0)+'</b><span>Puntos de Sala de Juegos</span></div><div><b>🎲</b><span>Imagen aleatoria</span></div></div>';
     if(!levels.length){html+='<div class="rp-help">Todavía no hay niveles publicados. Vuelve más tarde.</div>';}
     else{
@@ -45,70 +45,25 @@
     try{
       const data=await rpc('rompecabezas_iniciar',{p_ced:c.S.ced,p_clave:c.S.clave,p_nivel_id:id});
       const image=new Image();
-      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');game={...data,image,side:n,slotToPiece:Array(Number(data.pieces)).fill(null),trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i)),selectedPiece:null,completed:false,pieceImages:[]};game.pieceImages=Array.from({length:Number(data.pieces)},(_,i)=>makePieceImage(i));game.slotImages=Array.from({length:Number(data.pieces)},(_,i)=>makePieceImage(i,true));renderGame();};
+      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');game={...data,image,side:n,slotToPiece:Array(Number(data.pieces)).fill(null),trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i)),selectedPiece:null,completed:false,pieceImages:[]};game.pieceImages=Array.from({length:Number(data.pieces)},(_,i)=>makePieceImage(i));renderGame();};
       image.onerror=()=>{root.innerHTML='<p class="err">No se pudo cargar la imagen del rompecabezas.</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver</button>';};
       image.src=data.image_data;
     }catch(e){root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver a niveles</button>';}
   }
   function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-  // Cada borde se calcula desde la línea compartida del tablero. Las dos
-  // fichas vecinas consultan el mismo perfil, en sentidos opuestos.
-  function edgeProfile(axis,boundary,index){
-    const key=axis+':'+boundary+':'+index;
-    let hash=2166136261;
-    for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619);}
-    hash>>>=0;
-    return {center:43+(hash%15),half:14+((hash>>>8)%5),depth:13+((hash>>>16)%6)};
-  }
-  function appendHorizontalEdge(c,y,profile,sign,reverse){
-    const a=profile.center-profile.half,b=profile.center+profile.half,d=sign*profile.depth;
-    if(!reverse){
-      c.lineTo(a,y);
-      c.quadraticCurveTo(a,y+d,profile.center,y+d);
-      c.quadraticCurveTo(b,y+d,b,y);
-    }else{
-      c.lineTo(b,y);
-      c.quadraticCurveTo(b,y+d,profile.center,y+d);
-      c.quadraticCurveTo(a,y+d,a,y);
-    }
-  }
-  function appendVerticalEdge(c,x,profile,sign,reverse){
-    const a=profile.center-profile.half,b=profile.center+profile.half,d=sign*profile.depth;
-    if(!reverse){
-      c.lineTo(x,a);
-      c.quadraticCurveTo(x+d,a,x+d,profile.center);
-      c.quadraticCurveTo(x+d,b,x,b);
-    }else{
-      c.lineTo(x,b);
-      c.quadraticCurveTo(x+d,b,x+d,profile.center);
-      c.quadraticCurveTo(x+d,a,x,a);
-    }
-  }
-  function makePieceImage(id,silhouette=false){
+  // Cada ficha es un recorte rectangular exacto de una celda de la imagen.
+  // No se generan pestañas, curvas, máscaras ni siluetas.
+  function makePieceImage(id){
     const n=game.side,row=Math.floor(id/n),col=id%n;
-    const w=game.image.naturalWidth/n,h=game.image.naturalHeight/n;
-    const size=140,margin=20,ratio=h/w;
-    const canvas=document.createElement('canvas');canvas.width=size;canvas.height=Math.round(size*ratio);
-    const c=canvas.getContext('2d');c.scale(1,ratio);
-    const sx=col*w-w*.2,sy=row*h-h*.2,sw=w*1.4,sh=h*1.4;
-    const x0=margin,y0=margin,x1=margin+100,y1=margin+100;
-    c.save();c.beginPath();c.moveTo(x0,y0);
-    if(row>0)appendHorizontalEdge(c,y0,edgeProfile('h',row,col),-1,false);
-    c.lineTo(x1,y0);
-    if(col<n-1)appendVerticalEdge(c,x1,edgeProfile('v',col+1,row),1,false);
-    c.lineTo(x1,y1);
-    if(row<n-1)appendHorizontalEdge(c,y1,edgeProfile('h',row+1,col),1,true);
-    c.lineTo(x0,y1);
-    if(col>0)appendVerticalEdge(c,x0,edgeProfile('v',col,row),-1,true);
-    c.closePath();
-    if(silhouette){
-      c.fillStyle='rgba(100,125,145,.13)';c.strokeStyle='rgba(75,100,120,.65)';c.lineWidth=2;
-      c.fill();c.stroke();
-    }else{
-      c.clip();c.drawImage(game.image,sx,sy,sw,sh,0,0,size,size);
-      c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=1.5;c.stroke();
-    }
-    c.restore();
+    const sourceW=game.image.naturalWidth/n;
+    const sourceH=game.image.naturalHeight/n;
+    const size=180;
+    const ratio=sourceH/sourceW;
+    const canvas=document.createElement('canvas');
+    canvas.width=size;
+    canvas.height=Math.max(1,Math.round(size*ratio));
+    const c=canvas.getContext('2d');
+    c.drawImage(game.image,col*sourceW,row*sourceH,sourceW,sourceH,0,0,canvas.width,canvas.height);
     return canvas.toDataURL('image/png');
   }
   function pieceStyle(id){const w=game.image.naturalWidth/game.side,h=game.image.naturalHeight/game.side;return 'aspect-ratio:'+w+'/'+h+';';}
@@ -117,11 +72,11 @@
     const root=$('rp-root');if(!root||!game)return;
     const n=game.side;
     let html='<div class="row" style="align-items:flex-start"><div><div class="mute">NIVEL · '+esc(game.level_name)+'</div><h2 style="margin:3px 0">🧩 '+esc(game.image_name)+'</h2><p class="mute" style="margin:0">'+n+' × '+n+' · '+game.pieces+' fichas · '+game.points+' puntos al completar</p></div><button type="button" class="sec" onclick="rompecabezasBack()">Salir</button></div>';
-    html+='<div class="rp-help" style="margin:12px 0">Arrastra las fichas al tablero o selecciónalas con un toque y luego pulsa la casilla donde van. Puedes retirar una ficha colocada si necesitas moverla.</div>';
+    html+='<div class="rp-help" style="margin:12px 0">Cada ficha es un recorte rectangular de la imagen. Arrástrala al cuadro correspondiente o selecciónala y pulsa el cuadro donde debe ir. Puedes mover las fichas cuando lo necesites.</div>';
     html+='<div class="row" style="margin:8px 0"><b>Tablero</b><span class="tag">'+game.slotToPiece.filter((v,i)=>v===i).length+' / '+game.pieces+' correctas</span></div>';
     html+='<div id="rp-board" class="rp-board" style="grid-template-columns:repeat('+n+',minmax(0,1fr));grid-template-rows:repeat('+n+',minmax(0,1fr));aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+'">';
     game.slotToPiece.forEach((piece,i)=>{
-      if(piece===null)html+='<button type="button" class="rp-slot" data-slot="'+i+'" aria-label="Espacio para ficha '+(i+1)+'"><img class="rp-placeholder" alt="Forma de la ficha '+(i+1)+'" draggable="false" src="'+game.slotImages[i]+'"></button>';
+      if(piece===null)html+='<button type="button" class="rp-slot" data-slot="'+i+'" aria-label="Cuadro vacío '+(i+1)+'"></button>';
       else html+='<button type="button" draggable="true" class="rp-slot rp-filled" data-slot="'+i+'" data-slot-piece="'+piece+'" aria-label="Mover ficha '+(piece+1)+' desde casilla '+(i+1)+'" style="'+pieceStyle(piece)+'">'+pieceMarkup(piece)+'</button>';
     });
     html+='</div><div class="row" style="margin-top:16px"><b>Fichas mezcladas</b><span class="mute">'+game.trayOrder.length+' por ubicar</span></div>';
