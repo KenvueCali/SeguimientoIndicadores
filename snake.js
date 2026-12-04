@@ -9,7 +9,7 @@
  function userBlock(){
   const original=window.__snakeOriginalHtml?window.__snakeOriginalHtml():'';
   return '<div class="card" style="padding:12px"><div class="row"><div><b>🎮 Sala de juegos</b><div class="mute">Selecciona el juego que quieres disfrutar.</div></div><div class="row"><button type="button" id="snake-tab-flappy" class="sec" onclick="salaSnakeShow(\'flappy\')">🐤 Flappy Bird</button><button type="button" id="snake-tab-snake" onclick="salaSnakeShow(\'snake\')">🐍 Snake</button><button type="button" class="sec" onclick="salaSnakeShow(\'mecanografia\')">⌨️ Mecanografía</button></div></div></div>'+
-   '<div id="snake-flappy-view">'+original+'</div><div id="snake-view" style="display:none">'+gameHtml()+'</div><div id="snake-mecanografia-view" style="display:none"><div class="card"><b>⌨️ Mecanografía</b><p class="mute">Abre el juego desde la sección de Mecanografía de la sala de juegos.</p></div></div>';
+   '<div id="snake-flappy-view">'+original+'</div><div id="snake-view" style="display:none">'+gameHtml()+'</div>';
  }
  function gameHtml(){
   return '<div class="card" style="background:linear-gradient(135deg,#123d37,#1d7664);color:#fff;border:0"><div class="row"><div><div style="font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;opacity:.8">Juego 03 · Sala de juegos</div><h2 style="font-size:1.8rem;color:#fff;margin:4px 0">🐍 Snake</h2><p style="margin:0;color:#d8f3ec">Come todas las manzanas sin chocar y completa los tres niveles.</p></div><div style="font-size:3rem">🍎</div></div></div>'+
@@ -21,7 +21,7 @@
   '<div class="card"><b>Recompensas</b><p class="mute">5 puntos por cada nivel completado y 5 puntos adicionales al superar los tres niveles. Las recompensas se registran una sola vez: máximo 20 puntos.</p></div>';
  }
  function show(which){
-  const f=$('snake-flappy-view'),s=$('snake-view'),m=$('snake-mecanografia-view');
+  const f=$('snake-flappy-view'),s=$('snake-view'),m=$('typing-game');
   if(f)f.style.display=which==='flappy'?'block':'none';if(s)s.style.display=which==='snake'?'block':'none';if(m)m.style.display=which==='mecanografia'?'block':'none';
   ['flappy','snake'].forEach(k=>{const b=$('snake-tab-'+k);if(b){b.classList.toggle('on',k===which);b.classList.toggle('sec',k!==which);}});
   if(which==='snake'){renderLevels();draw();}
