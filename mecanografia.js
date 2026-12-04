@@ -171,13 +171,12 @@
   function resetPhrase(){editPhraseId=null;const id=$('mg-phrase-id');if(id)id.value='';const t=$('mg-phrase-text');if(t)t.value='';const o=$('mg-phrase-order');if(o)o.value=String((adminState?.phrases||[]).length+1);}
   let selectedGame='flappybird';
   function showGame(game){
-    const nextGame=game==='typing'?'typing':game==='snake'?'snake':'flappybird';
+    const nextGame=game==='typing'?'typing':'flappybird';
     const changed=nextGame!==selectedGame;
     selectedGame=nextGame;
-    const bird=$('sj-game-flappybird'),typing=$('sj-game-typing'),snake=$('sj-game-snake');
+    const bird=$('sj-game-flappybird'),typing=$('sj-game-typing');
     if(bird)bird.style.display=selectedGame==='flappybird'?'':'none';
     if(typing)typing.style.display=selectedGame==='typing'?'':'none';
-    if(snake)snake.style.display=selectedGame==='snake'?'':'none';
     document.querySelectorAll('[data-sj-game]').forEach(btn=>{
       const active=btn.getAttribute('data-sj-game')===selectedGame;
       btn.setAttribute('aria-pressed',active?'true':'false');
@@ -187,7 +186,6 @@
       btn.style.boxShadow=active?'0 4px 12px rgba(23,76,114,.18)':'none';
     });
     if(selectedGame==='typing'&&changed)loadUser().catch(e=>feedback('No se pudo cargar el reto: '+e.message,true));
-    if(selectedGame==='snake'&&changed)window.salaSnakeInit?.();
   }
   const oldUserHtml=window.salaJuegosHtml;
   if(oldUserHtml)window.salaJuegosHtml=function(){
@@ -195,20 +193,17 @@
       <section class="card" style="padding:16px;margin-bottom:16px;border:1px solid #d5e3ec;background:linear-gradient(135deg,#f8fbfd,#edf5fa)">
         <h2 style="margin:0 0 5px;color:#174c72">🎮 Elige tu juego</h2>
         <p class="mute" style="margin:0 0 14px">Selecciona una opción para jugar. Cada juego se abre por separado.</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
           <button type="button" data-sj-game="flappybird" aria-pressed="true" onclick="mecanografiaShowGame('flappybird')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#174c72;color:#fff;border:2px solid #174c72;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px">
             <span style="font-size:1.8rem">🐤</span><b>Flappy Bird</b><small style="font-weight:400;opacity:.9">Vuela y supera tu récord</small>
           </button>
           <button type="button" data-sj-game="typing" aria-pressed="false" onclick="mecanografiaShowGame('typing')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px">
             <span style="font-size:1.8rem">⌨️</span><b>Reto de Mecanografía</b><small style="font-weight:400">Escribe y gana puntos</small>
           </button>
-          <button type="button" data-sj-game="snake" aria-pressed="false" onclick="mecanografiaShowGame('snake')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px">
-            <span style="font-size:1.8rem">🐍</span><b>Snake</b><small style="font-weight:400">Recoge todas las manzanas</small>
-          </button>
         </div>
       </section>
       <div id="sj-game-flappybird">${oldUserHtml()}</div>
-      <div id="sj-game-typing" style="display:none">${userPanel()}</div><div id="sj-game-snake" style="display:none">${window.salaSnakeHtml?window.salaSnakeHtml():''}</div>`;
+      <div id="sj-game-typing" style="display:none">${userPanel()}</div>`;
   };
   const oldUserInit=window.salaJuegosInit;
   if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();};
