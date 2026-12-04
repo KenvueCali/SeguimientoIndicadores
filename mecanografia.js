@@ -206,6 +206,15 @@
   };
   const oldUserInit=window.salaJuegosInit;
   if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();};
+  let adminPanelReloading=false;
+  const adminPanelObserver=new MutationObserver(()=>{
+    const host=$('sj-admin-content');
+    if(adminState&&host&&!$('mg-admin-panel')&&!adminPanelReloading){
+      adminPanelReloading=true;
+      loadAdmin().catch(()=>{}).finally(()=>{adminPanelReloading=false;});
+    }
+  });
+  adminPanelObserver.observe(document.body,{childList:true,subtree:true});
   const oldAdminInit=window.salaJuegosAdminInit;
   if(oldAdminInit)window.salaJuegosAdminInit=async function(){await oldAdminInit();try{await loadAdmin();}catch(e){const h=$('sj-admin-content');if(h)h.insertAdjacentHTML('beforeend','<div class="card err">No se pudo cargar Mecanografía: '+esc(e.message)+'</div>');}};
   Object.assign(window,{mecanografiaStart:start,mecanografiaFinish:finish,mecanografiaAdminSaveConfig:saveConfig,mecanografiaAdminSavePhrase:savePhrase,mecanografiaAdminEditPhrase:editPhrase,mecanografiaAdminTogglePhrase:togglePhrase,mecanografiaAdminResetPhrase:resetPhrase,mecanografiaShowGame:showGame});
