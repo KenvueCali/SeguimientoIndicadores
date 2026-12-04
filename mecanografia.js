@@ -39,6 +39,8 @@
       .mg-phrase-display .mg-correct{color:#126b43;background:#d9f7e7;border-radius:3px}
       .mg-phrase-display .mg-wrong{color:#a51d2d;background:#ffe0e3;border-radius:3px;text-decoration:underline;text-decoration-color:#d33}
       .mg-phrase-display .mg-caret{display:inline-block;width:2px;height:1.15em;vertical-align:-.18em;background:#174c72;margin:0 1px;animation:mgCaret 1s steps(2,start) infinite}
+      #mg-stage{overflow-anchor:none;scroll-margin:0}
+      #mg-input{display:block;box-sizing:border-box;height:96px;min-height:96px;max-height:96px;overflow-y:auto;resize:none;overscroll-behavior:contain;scrollbar-gutter:stable}
       @keyframes mgCaret{to{visibility:hidden}}
       @media(prefers-reduced-motion:reduce){.mg-phrase-display .mg-caret{animation:none}}
     `;
@@ -65,7 +67,7 @@
       <div class="row"><b>✍️ Escribe esta oración</b><span class="tag" id="mg-clock">00:00</span></div>
       <div id="mg-phrase-display" class="mg-phrase-display" aria-label="Oración de referencia">${renderPhrase(data.phrase,'')}</div>
       <label for="mg-input">Tu respuesta</label>
-      <textarea id="mg-input" rows="3" maxlength="1200" placeholder="Comienza a escribir aquí…" style="width:100%;font-size:1rem" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <textarea id="mg-input" rows="3" maxlength="1200" placeholder="Comienza a escribir aquí…" style="width:100%;font-size:1rem;height:96px;min-height:96px;max-height:96px;resize:none;overflow-y:auto;overscroll-behavior:contain" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <div class="row" style="margin-top:10px"><span class="mute">${Number(data.words)} palabras · Presiona Enter para guardar</span><button type="button" id="mg-submit" onclick="mecanografiaFinish()">Guardar oración (Enter)</button></div>
       <p class="mute" style="margin:8px 0 0">Los errores de tildes o signos se mostrarán como advertencia y descuentan 1 punto. Los errores en las palabras sí afectan la puntuación.</p>`;
     const input=$('mg-input');
@@ -75,7 +77,7 @@
     input?.addEventListener('click',syncHighlight);
     input?.addEventListener('select',syncHighlight);
     input?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();finish();}});
-    input?.focus();
+    try{input?.focus({preventScroll:true});}catch(_){input?.focus();}
     const started=Date.parse(data.started_at)||Date.now();
     if(clock)clearInterval(clock);
     clock=setInterval(()=>{const el=$('mg-clock');if(!el)return;const n=Math.floor((Date.now()-started)/1000);el.textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');},250);
