@@ -182,16 +182,16 @@
     game.pipes.forEach(p=>{p.x-=speed*elapsed;if(!p.passed&&p.x+73<180){p.passed=true;game.score++;sound('score');}});
     game.pipes=game.pipes.filter(p=>p.x>-75);
     drawFrame();
-    // Margen de gracia de 2 px hacia dentro del borde visible de cada imagen.
-    const birdHalf=19,birdLeft=180-birdHalf,birdRight=180+birdHalf,birdTop=game.y-birdHalf,birdBottom=game.y+birdHalf;
+    // Colisión muy permisiva: solo cuenta el núcleo central del pájaro y de las tuberías.
+    const birdHalf=10,birdLeft=180-birdHalf,birdRight=180+birdHalf,birdTop=game.y-birdHalf,birdBottom=game.y+birdHalf;
     let hit=birdTop<0||birdBottom>380;
     const overlaps=(left,right,top,bottom)=>birdRight>left&&birdLeft<right&&birdBottom>top&&birdTop<bottom;
     for(const p of game.pipes){
-      const capHeight=18,pipeLeft=p.x-5,pipeRight=p.x+71,bodyLeft=p.x+2,bodyRight=p.x+64;
-      const topBody=overlaps(bodyLeft,bodyRight,2,Math.max(2,p.top-capHeight+2));
-      const topRim=overlaps(pipeLeft,pipeRight,Math.max(2,p.top-capHeight+2),p.top-2);
-      const bottomRim=overlaps(pipeLeft,pipeRight,p.bottom+2,p.bottom+capHeight-2);
-      const bottomBody=overlaps(bodyLeft,bodyRight,p.bottom+capHeight-2,378);
+      const capHeight=18,pipeLeft=p.x+12,pipeRight=p.x+54,bodyLeft=p.x+18,bodyRight=p.x+48;
+      const topBody=overlaps(bodyLeft,bodyRight,4,Math.max(4,p.top-capHeight+4));
+      const topRim=overlaps(pipeLeft,pipeRight,Math.max(4,p.top-capHeight+4),p.top-7);
+      const bottomRim=overlaps(pipeLeft,pipeRight,p.bottom+7,p.bottom+capHeight-4);
+      const bottomBody=overlaps(bodyLeft,bodyRight,p.bottom+capHeight-4,376);
       if(topBody||topRim||bottomRim||bottomBody)hit=true;
     }
     if(hit){endGame();return;}
