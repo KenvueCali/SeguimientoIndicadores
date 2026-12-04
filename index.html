@@ -2546,7 +2546,7 @@ async function generarDiplomaIncentivo(nombre, incentivo, premio, periodo, fecha
     ctx.fillStyle='#173F3A'; ctx.font='bold 78px Georgia'; ctx.fillText('DIPLOMA',800,330);
     ctx.fillStyle='#64716B'; ctx.font='30px Arial'; ctx.fillText('Se otorga el presente reconocimiento a',800,410);
     ctx.fillStyle='#0B665B'; ctx.font='bold 66px Georgia';
-    let nom=String(nombre||'Integrante'); while(ctx.measureText(nom).width>1280 && ctx.font!=='bold 42px Georgia'){ctx.font='bold '+(parseInt(ctx.font.match(/\\d+/)?.[0]||66)-4)+'px Georgia';}
+    let nom=String(nombre||'Integrante'); let nombreFont=66; while(ctx.measureText(nom).width>1280 && nombreFont>42){nombreFont-=4;ctx.font='bold '+nombreFont+'px Georgia';}
     ctx.fillText(nom,800,520);
     ctx.fillStyle='#4A5751'; ctx.font='30px Arial'; ctx.fillText('Por su destacado logro y compromiso en',800,600);
     ctx.fillStyle='#173F3A'; ctx.font='bold 42px Arial'; ctx.fillText(String(incentivo||'Incentivo').slice(0,65),800,675);
@@ -2566,7 +2566,7 @@ async function generarDiplomaIncentivo(nombre, incentivo, premio, periodo, fecha
     if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
       try{await navigator.share({files:[file],title:'Diploma Kenvue',text:'Mi reconocimiento'});return;}catch(e){if(e.name==='AbortError')return;}
     }
-    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='diploma-'+String(nombre||'usuario').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='diploma-'+String(nombre||'usuario').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
     notify('🎓 Diploma generado','La imagen quedó descargada y lista para compartir.','success');
   }catch(e){console.error(e);alert('No se pudo generar el diploma: '+e.message);}
 }
