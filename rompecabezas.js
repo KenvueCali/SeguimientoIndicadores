@@ -8,7 +8,7 @@
   function styles(){
     if($('rp-styles'))return;
     const s=document.createElement('style');s.id='rp-styles';
-    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:2px;width:100%;max-width:900px;margin:0 auto;background:#d5dee8;padding:3px;border-radius:8px;touch-action:manipulation}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.65);min-width:0;min-height:0;padding:0;cursor:pointer;position:relative}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.5);background-color:#fff}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:7px;margin-top:12px}.rp-piece{padding:0;border:2px solid transparent;border-radius:5px;min-width:0;cursor:grab;background-repeat:no-repeat;box-shadow:0 2px 5px rgba(0,0,0,.16)}.rp-piece.selected{border-color:var(--gold);box-shadow:0 0 0 3px rgba(224,165,38,.24)}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}}';
+    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:2px;width:100%;max-width:900px;margin:0 auto;background:#d5dee8;padding:3px;border-radius:8px;touch-action:manipulation}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.65);min-width:0;min-height:0;padding:0;cursor:pointer;position:relative}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.5);background-color:#fff}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:7px;margin-top:12px}.rp-piece{padding:0;border:0;border-radius:0;min-width:0;cursor:grab;background:transparent;position:relative;aspect-ratio:1;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.22))}.rp-piece img{position:absolute;width:140%;height:140%;left:-20%;top:-20%;object-fit:fill;pointer-events:none}.rp-piece.selected{filter:drop-shadow(0 0 3px var(--gold)) drop-shadow(0 2px 3px rgba(0,0,0,.2))}.rp-slot{overflow:visible;z-index:1}.rp-slot img{position:absolute;width:140%;height:140%;left:-20%;top:-20%;object-fit:fill;pointer-events:none}.rp-slot.rp-filled{background:transparent;border:0}.rp-slot:has(img){z-index:2}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}}';
     document.head.appendChild(s);
   }
   async function loadUser(){
@@ -45,17 +45,46 @@
     try{
       const data=await rpc('rompecabezas_iniciar',{p_ced:c.S.ced,p_clave:c.S.clave,p_nivel_id:id});
       const image=new Image();
-      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');game={...data,image,side:n,slotToPiece:Array(Number(data.pieces)).fill(null),trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i)),selectedPiece:null,completed:false};renderGame();};
+      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');game={...data,image,side:n,slotToPiece:Array(Number(data.pieces)).fill(null),trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i)),selectedPiece:null,completed:false,pieceImages:[]};game.pieceImages=Array.from({length:Number(data.pieces)},(_,i)=>makePieceImage(i));renderGame();};
       image.onerror=()=>{root.innerHTML='<p class="err">No se pudo cargar la imagen del rompecabezas.</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver</button>';};
       image.src=data.image_data;
     }catch(e){root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver a niveles</button>';}
   }
   function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-  function pieceStyle(id){
-    const n=game.side,row=Math.floor(id/n),col=id%n;
-    const xp=n===1?0:col*100/(n-1),yp=n===1?0:row*100/(n-1);
-    return 'background-image:url('+game.image.src+');background-size:'+n*100+'% '+n*100+'%;background-position:'+xp+'% '+yp+'%;aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+';';
+  function edgeSign(row,col,edge){
+    const parity=(row+col)%2===0?1:-1,n=game.side;
+    if(edge==='top')return row===0?0:-(((row-1+col)%2===0)?1:-1);
+    if(edge==='bottom')return row===n-1?0:parity;
+    if(edge==='left')return col===0?0:-(((row+col-1)%2===0)?1:-1);
+    return col===n-1?0:parity;
   }
+  function makePieceImage(id){
+    const n=game.side,row=Math.floor(id/n),col=id%n;
+    const w=game.image.naturalWidth/n,h=game.image.naturalHeight/n;
+    const size=140,margin=20,tab=17;
+    const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+    const c=canvas.getContext('2d');
+    const sx=col*w-w*.2,sy=row*h-h*.2,sw=w*1.4,sh=h*1.4;
+    c.drawImage(game.image,sx,sy,sw,sh,0,0,size,size);
+    c.save();c.beginPath();
+    const x0=margin,y0=margin,x1=margin+100,y1=margin+100;
+    c.moveTo(x0,y0);
+    const top=edgeSign(row,col,'top');
+    if(top){c.lineTo(42,y0);c.quadraticCurveTo(50,y0+top*tab,58,y0+top*tab);c.quadraticCurveTo(70,y0+top*tab,78,y0); }
+    c.lineTo(x1,y0);
+    const right=edgeSign(row,col,'right');
+    if(right){c.lineTo(x1,42);c.quadraticCurveTo(x1+right*tab,50,x1+right*tab,58);c.quadraticCurveTo(x1+right*tab,70,x1,78);}
+    c.lineTo(x1,y1);
+    const bottom=edgeSign(row,col,'bottom');
+    if(bottom){c.lineTo(78,y1);c.quadraticCurveTo(70,y1+bottom*tab,58,y1+bottom*tab);c.quadraticCurveTo(50,y1+bottom*tab,42,y1);}
+    c.lineTo(x0,y1);
+    const left=edgeSign(row,col,'left');
+    if(left){c.lineTo(x0,78);c.quadraticCurveTo(x0+left*tab,70,x0+left*tab,58);c.quadraticCurveTo(x0+left*tab,50,x0,42);}
+    c.closePath();c.clip();c.clearRect(0,0,size,size);c.drawImage(game.image,sx,sy,sw,sh,0,0,size,size);c.restore();
+    return canvas.toDataURL('image/png');
+  }
+  function pieceStyle(id){return 'aspect-ratio:1;';}
+  function pieceMarkup(id){return '<img alt="" draggable="false" src="'+game.pieceImages[id]+'">';}
   function renderGame(){
     const root=$('rp-root');if(!root||!game)return;
     const n=game.side;
@@ -65,11 +94,11 @@
     html+='<div id="rp-board" class="rp-board" style="grid-template-columns:repeat('+n+',minmax(0,1fr));grid-template-rows:repeat('+n+',minmax(0,1fr));aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+'">';
     game.slotToPiece.forEach((piece,i)=>{
       if(piece===null)html+='<button type="button" class="rp-slot" data-slot="'+i+'" aria-label="Casilla '+(i+1)+' vacía"></button>';
-      else html+='<button type="button" class="rp-slot rp-filled" data-slot="'+i+'" aria-label="Retirar ficha de casilla '+(i+1)+'" style="'+pieceStyle(piece)+'"></button>';
+      else html+='<button type="button" class="rp-slot rp-filled" data-slot="'+i+'" aria-label="Retirar ficha de casilla '+(i+1)+'" style="'+pieceStyle(piece)+'">'+pieceMarkup(piece)+'</button>';
     });
     html+='</div><div class="row" style="margin-top:16px"><b>Fichas mezcladas</b><span class="mute">'+game.trayOrder.length+' por ubicar</span></div>';
     html+='<div id="rp-tray" class="rp-tray">';
-    game.trayOrder.forEach(id=>html+='<button type="button" draggable="true" class="rp-piece '+(game.selectedPiece===id?'selected':'')+'" data-piece="'+id+'" aria-label="Ficha '+(id+1)+'" style="'+pieceStyle(id)+'"></button>');
+    game.trayOrder.forEach(id=>html+='<button type="button" draggable="true" class="rp-piece '+(game.selectedPiece===id?'selected':'')+'" data-piece="'+id+'" aria-label="Ficha '+(id+1)+'" style="'+pieceStyle(id)+'">'+pieceMarkup(id)+'</button>');
     html+='</div>';
     html+='<div class="row" style="margin-top:14px"><span class="mute">La imagen se selecciona aleatoriamente para cada partida.</span><button type="button" class="sec" onclick="rompecabezasShowReference()">Ver imagen completa</button></div><div id="rp-reference" style="display:none;margin-top:10px;text-align:center"><img alt="Imagen de referencia" src="'+game.image.src+'" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:12px"></div><p id="rp-feedback" class="mute" aria-live="polite"></p>';
     root.innerHTML=html;
