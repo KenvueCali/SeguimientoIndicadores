@@ -249,6 +249,7 @@
     if(!file)return;
     try{
       const data=await compressImage(file);
+      if(data.length>480000)throw new Error('La imagen optimizada sigue siendo muy pesada. Usa una imagen más sencilla o con menos detalle.');
       if(!window._sjPipeImages)window._sjPipeImages={};
       window._sjPipeImages[which]=data;
       const box=$(which==='top'?'sj-pipe-top-preview':'sj-pipe-bottom-preview');
