@@ -59,6 +59,9 @@
       <h2 style="margin-top:0">⚙️ Configuración de recompensas</h2>
       <p class="mute">Define cuántos puntos recibe una persona cada vez que supera el puntaje de su partida inmediatamente anterior. La primera partida establece la referencia inicial y no entrega puntos.</p>
       <div class="row" style="align-items:flex-end"><div style="width:180px"><label for="sj-admin-points">Puntos por superar partida anterior</label><input id="sj-admin-points" type="number" min="0" max="1000" value="${Number(a.points_per_record)||0}"></div><button type="button" onclick="salaJuegosSavePoints()">Guardar puntos</button></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+      <p class="mute">Bono único que recibe cada usuario al completar todos los niveles activos de Flappy Bird. Se entrega una sola vez, incluso si repite niveles.</p>
+      <div class="row" style="align-items:flex-end"><div style="width:220px"><label for="sj-admin-completion-bonus">Puntos por completar todos los niveles</label><input id="sj-admin-completion-bonus" type="number" min="0" max="100000" step="1" value="${Number(a.completion_bonus_points??500)}"></div><button type="button" onclick="salaJuegosSaveCompletionBonus()">Guardar bono de finalización</button></div>
     </div>
     <div class="card">
       <h2 style="margin-top:0">🗺️ Niveles y desbloqueos</h2>
@@ -306,6 +309,18 @@
     try{await window.rpc('sala_juegos_admin_set_puntos',{p_admin:c.S.clave,p_puntos:n});await adminLoad();alert('Puntos por superar la partida anterior actualizados.');}
     catch(e){alert(e.message);}
   }
+  async function savePoints(){
+    const c=context(),n=Number($('sj-admin-points')?.value);
+    if(!Number.isInteger(n)||n<0||n>1000){alert('Los puntos deben estar entre 0 y 1000.');return;}
+    try{await window.rpc('sala_juegos_admin_set_puntos',{p_admin:c.S.clave,p_puntos:n});await adminLoad();alert('Puntos por superar la partida anterior actualizados.');}
+    catch(e){alert(e.message);}
+  }
+  async function saveCompletionBonus(){
+    const c=context(),n=Number($('sj-admin-completion-bonus')?.value);
+    if(!Number.isInteger(n)||n<0||n>100000){alert('El bono debe ser un número entero entre 0 y 100000.');return;}
+    try{await window.rpc('sala_juegos_admin_set_bono_finalizacion',{p_admin:c.S.clave,p_puntos:n});await adminLoad();alert('Bono por completar todos los niveles actualizado.');}
+    catch(e){alert(e.message);}
+  }
   function compressImage(file){
     return new Promise((resolve,reject)=>{
       if(!file) return reject(new Error('Selecciona una imagen.'));
@@ -383,6 +398,7 @@
   window.salaJuegosAdminSaveBird=saveBird;
   window.salaJuegosAdminPipePreview=adminPipePreview;window.salaJuegosAdminSavePipes=savePipes;
   window.salaJuegosSavePoints=savePoints;
+  window.salaJuegosSaveCompletionBonus=saveCompletionBonus;
   window.salaJuegosAdminToggleBird=toggleBird;
   window.salaJuegosAdminDeleteBird=deleteBird;
 })();
