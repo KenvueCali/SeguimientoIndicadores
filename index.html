@@ -2537,6 +2537,7 @@ async function generarFelicitacionLogro(nombre, logro, indicador, dato, periodo,
   try{
     const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=1100;
     const ctx=canvas.getContext('2d');
+    if(!ctx) throw new Error('Tu navegador no pudo preparar el diseño de la imagen.');
     const bg=ctx.createLinearGradient(0,0,1600,1100);
     bg.addColorStop(0,'#17104B');bg.addColorStop(.52,'#39208A');bg.addColorStop(1,'#B52D83');
     ctx.fillStyle=bg;ctx.fillRect(0,0,1600,1100);
@@ -2545,7 +2546,9 @@ async function generarFelicitacionLogro(nombre, logro, indicador, dato, periodo,
     ctx.save();ctx.globalAlpha=.16;ctx.strokeStyle='#FFFFFF';ctx.lineWidth=3;
     for(let i=0;i<9;i++){ctx.beginPath();ctx.arc(1370,170,70+i*34,0,Math.PI*2);ctx.stroke();}
     ctx.restore();
-    ctx.fillStyle='rgba(255,255,255,.10)';ctx.beginPath();ctx.roundRect(58,58,1484,984,38);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.10)';
+    if(ctx.roundRect){ctx.beginPath();ctx.roundRect(58,58,1484,984,38);ctx.fill();}
+    else ctx.fillRect(58,58,1484,984);
     ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=3;ctx.strokeRect(58,58,1484,984);
     const spark=(x,y,s,color)=>{ctx.save();ctx.translate(x,y);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,-s);ctx.lineTo(s*.22,-s*.22);ctx.lineTo(s,0);ctx.lineTo(s*.22,s*.22);ctx.lineTo(0,s);ctx.lineTo(-s*.22,s*.22);ctx.lineTo(-s,0);ctx.lineTo(-s*.22,-s*.22);ctx.closePath();ctx.fill();ctx.restore()};
     [[190,240,15,'#42E5E5'],[1400,300,19,'#FF78BD'],[1320,790,12,'#FFD76A'],[270,850,11,'#FFFFFF'],[1160,180,9,'#42E5E5']].forEach(a=>spark(...a));
@@ -2558,24 +2561,42 @@ async function generarFelicitacionLogro(nombre, logro, indicador, dato, periodo,
     ctx.fillStyle='#FFFFFF';ctx.fillText(nom,800,555);
     ctx.fillStyle='#42E5E5';ctx.font='700 28px Arial';ctx.fillText('LOGRO OBTENIDO',800,635);
     let lg=String(logro||'Logro destacado');ctx.fillStyle='#FFFFFF';ctx.font='700 42px Arial';ctx.fillText(lg.slice(0,72),800,695);
-    ctx.fillStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.roundRect(180,745,1240,145,22);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.12)';
+    if(ctx.roundRect){ctx.beginPath();ctx.roundRect(180,745,1240,145,22);ctx.fill();}
+    else ctx.fillRect(180,745,1240,145);
     ctx.fillStyle='#FF9CCB';ctx.font='700 24px Arial';ctx.fillText(indicador?'DATO / INDICADOR QUE LO HIZO POSIBLE':'RESULTADO ALCANZADO',800,790);
     ctx.fillStyle='#FFFFFF';ctx.font='600 30px Arial';
     const detalle=String([indicador,dato].filter(Boolean).join(' · ')||'Meta validada por Liderazgo Foundever');
-    const words=detalle.split(/\s+/);let lines=[],line='';
+    const words=detalle.split(/\\s+/);let lines=[],line='';
     words.forEach(w=>{const test=line?line+' '+w:w;if(ctx.measureText(test).width>1120&&line){lines.push(line);line=w}else line=test});if(line)lines.push(line);
     lines.slice(0,2).forEach((ln,i)=>ctx.fillText(ln,800,840+i*38));
     const fecha=fechaAprobacion?new Date(fechaAprobacion).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'}):new Date().toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'});
     ctx.fillStyle='rgba(255,255,255,.78)';ctx.font='22px Arial';ctx.fillText([periodo,fecha].filter(Boolean).join('  ·  '),800,950);
     ctx.fillStyle='#FFFFFF';ctx.font='700 30px Arial';ctx.fillText('Liderazgo Foundever',800,1000);
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('No fue posible crear la imagen');
-    if(navigator.clipboard&&window.ClipboardItem){
-      try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);notify('🎉 Imagen copiada','La felicitación quedó copiada. Ahora puedes pegarla en WhatsApp, correo, Teams u otra aplicación.','success');return;}
-      catch(copyError){console.warn('No fue posible copiar la imagen; se descargará como alternativa:',copyError);}
+
+    const archivo='felicitacion-'+nom.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';
+    // La descarga se inicia de forma síncrona durante el clic: así no depende de que
+    // el navegador conserve el permiso de descarga después de una operación asíncrona.
+    const dataUrl=canvas.toDataURL('image/png');
+    if(!dataUrl || dataUrl==='data:,') throw new Error('El navegador no pudo convertir el diseño en imagen.');
+    const a=document.createElement('a');a.href=dataUrl;a.download=archivo;a.style.display='none';
+    document.body.appendChild(a);a.click();a.remove();
+
+    // ClipboardItem recibe una promesa para que navigator.clipboard.write se invoque
+    // antes de perder la activación del clic del usuario.
+    if(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem){
+      try{
+        const blobPromise=new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('No se pudo preparar el PNG.')),'image/png'));
+        const writePromise=navigator.clipboard.write([new ClipboardItem({'image/png':blobPromise})]);
+        await writePromise;
+        notify('🎉 ¡Felicitación lista!','La imagen se descargó y también quedó copiada. Puedes pegarla en WhatsApp, correo o Teams.','success');
+        return;
+      }catch(copyError){
+        console.warn('La copia al portapapeles no está disponible; se conserva la descarga PNG:',copyError);
+      }
     }
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='felicitacion-'+nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
-    notify('Imagen descargada','Este navegador no permitió copiar la imagen directamente. Se descargó el PNG para que puedas compartirlo.','info');
-  }catch(e){console.error(e);alert('No se pudo generar la felicitación: '+e.message)}
+    notify('🎉 Imagen generada','La felicitación se descargó como PNG. Abre el archivo para compartirlo.','success');
+  }catch(e){console.error('Error generando felicitación:',e);alert('No se pudo generar la felicitación: '+(e&&e.message?e.message:'Error inesperado'))}
 }
 function historialIncentivosHtml(){
   const hist=(D&&Array.isArray(D.incentivos_historicos))?D.incentivos_historicos:[];
