@@ -357,6 +357,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 <main id="app"></main>
 <script src="sala-juegos.js?v=20261204-level-pipes"></script>
 <script src="sala-juegos-kenvue.js?v=20261204-level-pipes"></script>
+<script src="flappy-multiplayer.js?v=20261204-duel-1"></script>
 <script src="mecanografia.js?v=20261204-1"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -367,6 +368,7 @@ const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6
 const sb = createClient(URL_, KEY, {
   realtime: { params: { eventsPerSecond: 20 } }
 });
+window.supabaseClient=sb;
 
 const EQUIPOS = {
   tradicional: ['andres reina', 'jefry betancur', 'nikol munoz', 'valentina delgado'],
