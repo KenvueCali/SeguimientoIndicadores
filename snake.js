@@ -6,11 +6,6 @@
  const COLS=24,ROWS=16,CELL=25;
  const ctxApp=()=>window.getSalaJuegosContext?window.getSalaJuegosContext():null;
  const rpc=(name,args)=>window.rpc(name,args);
- function userBlock(){
-  const original=window.__snakeOriginalHtml?window.__snakeOriginalHtml():'';
-  return '<div class="card" style="padding:12px"><div class="row"><div><b>🎮 Sala de juegos</b><div class="mute">Selecciona el juego que quieres disfrutar.</div></div><div class="row"><button type="button" id="snake-tab-flappy" class="sec" onclick="salaSnakeShow(\'flappy\')">🐤 Flappy Bird</button><button type="button" id="snake-tab-snake" onclick="salaSnakeShow(\'snake\')">🐍 Snake</button><button type="button" class="sec" onclick="salaSnakeShow(\'mecanografia\')">⌨️ Mecanografía</button></div></div></div>'+
-   '<div id="snake-flappy-view">'+original+'</div><div id="snake-view" style="display:none">'+gameHtml()+'</div>';
- }
  function gameHtml(){
   return '<div class="card" style="background:linear-gradient(135deg,#123d37,#1d7664);color:#fff;border:0"><div class="row"><div><div style="font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;opacity:.8">Juego 03 · Sala de juegos</div><h2 style="font-size:1.8rem;color:#fff;margin:4px 0">🐍 Snake</h2><p style="margin:0;color:#d8f3ec">Come todas las manzanas sin chocar y completa los tres niveles.</p></div><div style="font-size:3rem">🍎</div></div></div>'+
   '<div class="stats"><div><b id="snake-points">0</b><span>Puntos ganados</span></div><div><b id="snake-progress">0/3</b><span>Niveles superados</span></div><div><b id="snake-bonus">Pendiente</b><span>Bonificación final</span></div><div><b>20</b><span>Máximo de puntos</span></div></div>'+
@@ -111,11 +106,10 @@
  async function saveLevel(n){
   try{const l=admin.levels.find(x=>x.level===n),bgFile=$('snake-bg-'+n).files[0],apFile=$('snake-apple-'+n).files[0];const bg=bgFile?await imageToData(bgFile):l.background,apple=apFile?await imageToData(apFile):l.apple;const count=Number($('snake-count-'+n).value),name=$('snake-name-'+n).value.trim();if(!name||!Number.isInteger(count)||count<1||count>100)throw new Error('Verifica el nombre y la cantidad de manzanas (1 a 100).');const c=ctxApp();await rpc('snake_admin_save_level',{p_admin:c.S.clave,p_nivel:n,p_nombre:name,p_fondo:bg||'',p_manzana:apple||'',p_cantidad:count,p_activa:true});await adminLoad();alert('Nivel '+n+' actualizado.');}catch(e){alert(e.message||'No se pudo guardar el nivel.');}
  }
- const oldHtml=window.salaJuegosHtml,oldInit=window.salaJuegosInit,oldAdminHtml=window.salaJuegosAdminHtml,oldAdminInit=window.salaJuegosAdminInit;
- window.__snakeOriginalHtml=oldHtml;
- window.salaJuegosHtml=userBlock;
- window.salaJuegosInit=async function(){await oldInit?.();try{await loadUser();}catch(e){const m=$('snake-message');if(m)m.textContent=e.message;}};
+ const oldAdminHtml=window.salaJuegosAdminHtml,oldAdminInit=window.salaJuegosAdminInit;
+ window.salaSnakeHtml=gameHtml;
+ window.salaSnakeInit=async function(){try{await loadUser();}catch(e){const m=$('snake-message');if(m)m.textContent=e.message;}};
  window.salaJuegosAdminHtml=function(){return (oldAdminHtml?oldAdminHtml():'')+adminBlock();};
  window.salaJuegosAdminInit=async function(){await oldAdminInit?.();try{await adminLoad();}catch(e){const h=$('snake-admin-levels');if(h)h.textContent=e.message;}};
- window.salaSnakeShow=show;window.salaSnakeChoose=choose;window.salaSnakeStart=start;window.salaSnakeReset=reset;window.salaSnakeSaveLevel=saveLevel;
+ window.salaSnakeChoose=choose;window.salaSnakeStart=start;window.salaSnakeReset=reset;window.salaSnakeSaveLevel=saveLevel;
 })();
