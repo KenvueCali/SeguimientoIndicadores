@@ -33,7 +33,7 @@
     <div class="card" style="padding:12px">
       <div class="row" style="padding:2px 4px 10px"><b>Tu partida</b><span class="tag">Récord: ${Number(r.record)||0}</span></div>
       <div style="position:relative;background:#b9e6ed;border-radius:12px;overflow:hidden">
-        <canvas id="sj-canvas" width="720" height="420" aria-label="Juego Flappy Bird. Usa el botón izquierdo del mouse para volar." style="display:block;width:100%;height:auto;touch-action:manipulation"></canvas>
+        <canvas id="sj-canvas" width="720" height="420" aria-label="Juego Flappy Bird. Usa el botón izquierdo del mouse o la tecla S para volar." style="display:block;width:100%;height:auto;touch-action:manipulation"></canvas>
         <div id="sj-overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(9,37,56,.2);pointer-events:none">
           <div style="background:rgba(255,255,255,.94);color:#17364b;padding:18px 24px;border-radius:16px;max-width:330px;box-shadow:0 8px 24px rgba(0,0,0,.15)">
             <div style="font-size:2rem">🐤</div><b>¿Listo para volar?</b><div style="font-size:.9rem;margin-top:4px">Evita las tuberías y consigue la mayor puntuación posible.</div>
@@ -41,12 +41,12 @@
         </div>
       </div>
       <div class="row" style="padding:12px 4px 2px">
-        <span class="mute">Control: botón izquierdo del mouse</span>
+        <span class="mute">Control: clic del mouse o tecla S</span>
         <button id="sj-start" type="button" onclick="salaJuegosStart()">▶ Jugar</button>
       </div>
       <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos. Máximo: 100 puntos de recompensa al día.</p>
     </div>
-    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic con el botón izquierdo del mouse sobre el área del juego para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
+    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic sobre el área del juego o pulsa la tecla <b>S</b> para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
   }
   function adminHtml(){
     const a=adminState;
@@ -99,7 +99,9 @@
       sel.innerHTML='<option value="">Pájaro clásico</option>'+(userState.birds||[]).map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');
       if(selectedBird && (userState.birds||[]).some(b=>b.id===selectedBird)) sel.value=selectedBird;
     }
-    setText('sj-best',userState.record);setText('sj-last',userState.last_score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
+    const safeRecord=Math.max(0,Number(userState.record??userState.mejor_puntaje)||0);
+    userState.record=safeRecord;
+    setText('sj-best',safeRecord);setText('sj-last',userState.last_score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
     setText('sj-message',`Cada vez que superes tu partida anterior ganas ${userState.points_per_record} puntos. Máximo diario: 100 puntos. Tu mejor puntaje: ${userState.record}.`);const progress=$('sj-level-progress');if(progress){progress.innerHTML='<b>Desbloqueos de pájaros</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:7px">'+(userState.levels||[]).map(l=>`<span class="tag">${l.unlocked?'🔓':'🔒'} ${esc(l.name)} · ${l.score} pts</span>`).join('')+'</div>';}
   }
   function setText(id,value){const el=$(id);if(el)el.textContent=String(value??'');}
@@ -108,6 +110,12 @@
     ctx=canvas.getContext('2d'); drawIdle();
     canvas.onmousedown=e=>{e.preventDefault();if(game&&game.running)flap();};canvas.style.cursor='pointer';
   }
+  document.addEventListener('keydown',e=>{
+    if(String(e.key||'').toLowerCase()!=='s'||e.repeat||!game||!game.running)return;
+    const target=e.target;
+    if(target&&(/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)||target.isContentEditable))return;
+    e.preventDefault();flap();
+  });
   function drawIdle(){
     if(!ctx)return;
     const w=canvas.width,h=canvas.height;
@@ -192,10 +200,13 @@
     try{
       const c=context();
       const result=await window.rpc('sala_juegos_finalizar_partida',{p_ced:c.S.ced,p_clave:c.S.clave,p_sesion:sessionId,p_puntaje:score});
-      userState={...(userState||{}),record:result.record,last_score:score,points_total:result.points_total,sessions:result.sessions,points_per_record:result.points_per_record};
+      const previousRecord=Math.max(0,Number(userState?.record)||0);
+      const returnedRecord=Math.max(0,Number(result?.record??result?.mejor_puntaje)||0);
+      const savedRecord=Math.max(previousRecord,returnedRecord,score);
+      userState={...(userState||{}),record:savedRecord,last_score:score,points_total:Number(result?.points_total??userState?.points_total)||0,sessions:Number(result?.sessions??userState?.sessions)||0,points_per_record:result?.points_per_record??userState?.points_per_record};
       const appContext=context();
       if(result.points_earned>0&&appContext?.D?.ranking){const own=appContext.D.ranking.find(x=>String(x.cedula)===String(c.S.ced));if(own){own.puntos=(Number(own.puntos)||0)+Number(result.points_earned);appContext.D.ranking.sort((a,b)=>(Number(b.puntos)||0)-(Number(a.puntos)||0)||String(a.nombre).localeCompare(String(b.nombre)));}}
-      setText('sj-best',result.record);setText('sj-last',score);setText('sj-points',result.points_total);setText('sj-runs',result.sessions);
+      setText('sj-best',savedRecord);setText('sj-last',score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
       let message=result.first_session?'¡Puntaje de referencia guardado! En tu próxima partida intenta superar este resultado para ganar puntos.':result.beat_previous?(result.points_earned>0?'¡Superaste tu partida anterior! Ganaste +'+result.points_earned+' puntos.':'Superaste tu partida anterior, pero la recompensa está configurada en 0 puntos.'):'Esta vez no superaste tu partida anterior ('+result.previous_score+'). ¡Inténtalo de nuevo!';
       if(Number(result.daily_points_remaining)===0) message+=' Ya alcanzaste el máximo diario de 100 puntos de recompensa; puedes seguir jugando y mejorando tu récord.';
       if(result.level_completed) message+=' ¡Nivel completado! Has alcanzado el récord objetivo.';
