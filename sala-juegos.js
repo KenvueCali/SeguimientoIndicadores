@@ -67,14 +67,6 @@
       ${a.levels.map(l=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span><b>${esc(l.name)}</b> · ${l.score} puntos · ${l.active?'Activo':'Inactivo'}</span><span class="row" style="gap:6px"><button class="sec" type="button" onclick="salaJuegosAdminEditLevel('${l.id}')">Editar</button><button class="sec" type="button" onclick="salaJuegosAdminToggleLevel('${l.id}',${!l.active})">${l.active?'Desactivar':'Activar'}</button>${Number(l.score)>0?`<button class="sec" type="button" onclick="salaJuegosAdminDeleteLevel('${l.id}')">Eliminar</button>`:''}</span></div>`).join('')}
     </div>
     <div class="card">
-      <h2 style="margin-top:0">🧱 Personalización de tuberías</h2>
-      <p class="mute">Carga dos imágenes oficiales: una para el obstáculo superior y otra para el inferior. Recomendamos PNG con fondo transparente. Se aplican a todos los jugadores sin cambiar colisiones, dificultad, récords ni progreso.</p>
-      <div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap">
-        <div style="flex:1;min-width:220px"><label for="sj-pipe-top-file">Imagen del tubo superior</label><input id="sj-pipe-top-file" type="file" accept="image/png,image/jpeg,image/webp" onchange="salaJuegosAdminPipePreview('top',this.files[0])"><div id="sj-pipe-top-preview" style="min-height:110px;margin-top:8px;padding:8px;border:1px dashed var(--line);border-radius:10px;text-align:center"><img alt="Vista previa tubo superior" style="max-height:100px;max-width:100%;object-fit:contain" src="${a.pipes?.top||''}" onerror="this.style.display='none'"></div></div>
-        <div style="flex:1;min-width:220px"><label for="sj-pipe-bottom-file">Imagen del tubo inferior</label><input id="sj-pipe-bottom-file" type="file" accept="image/png,image/jpeg,image/webp" onchange="salaJuegosAdminPipePreview('bottom',this.files[0])"><div id="sj-pipe-bottom-preview" style="min-height:110px;margin-top:8px;padding:8px;border:1px dashed var(--line);border-radius:10px;text-align:center"><img alt="Vista previa tubo inferior" style="max-height:100px;max-width:100%;object-fit:contain" src="${a.pipes?.bottom||''}" onerror="this.style.display='none'"></div></div>
-      </div><div class="row" style="margin-top:10px"><button type="button" onclick="salaJuegosAdminSavePipes()">Guardar diseño de tuberías</button><span class="mute" id="sj-pipes-status">El diseño publicado se mostrará a todos los usuarios.</span></div>
-    </div>
-    <div class="card">
       <h2 style="margin-top:0">🐦 Catálogo de pájaros</h2>
       <p class="mute">Sube imágenes oficiales para que todos los usuarios puedan escogerlas. Se optimizan automáticamente para el juego.</p>
       <label for="sj-admin-bird-name">Nombre del pájaro</label><input id="sj-admin-bird-name" maxlength="40" placeholder="Ej. Colibrí explorador">
