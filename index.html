@@ -3493,8 +3493,6 @@ function adminIncentivosView(){
   const aprobadasVal = (VALIDACIONES_INC || []).filter(v => v.estado === 'aprobada');
   const opcionesInd = ((D && D.indicadores) || []).map(i => i.nombre);
 
-  const firmaAdmin = '';
-
   const bandejaValidacion = `<div class="card" style="border-left:5px solid var(--purple)">
     <h3 style="margin-bottom:6px">🕵️ Validación de cierre o corte de indicador por líder (${pendientesVal.length} pendientes)</h3>
     <p class="mute" style="margin-top:0">Revisa específicamente quién solicitó validar su cierre o corte para aprobar o rechazar a esa persona.</p>
@@ -3530,7 +3528,7 @@ function adminIncentivosView(){
     ${aprobadasVal.length ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b>🎉 Felicitaciones para ganadores aprobados</b><p class="mute" style="margin:4px 0 8px">Genera una tarjeta visual lista para compartir, con el logro, indicador y dato que lo hicieron posible.</p>${aprobadasVal.map(a=>{const r=resolverDatosUsuario(a.cedula,a.nombre);const ir=((D&&D.incentivos)||[]).find(x=>String(x.id)===String(a.incentivo_id));const inc=ir?enrichIncentivo(ir):{};const dato=inc.tipo_meta==='indicador'?(inc.meta_indicador||inc.corte_indicador||'Indicador validado'):(inc.meta?inc.meta+' puntos':'Meta validada');return `<div class="val-box" style="margin:8px 0"><div class="row"><b>${esc(r.nombre)}</b><button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(r.nombre)},${jsArg(inc.premio||a.premio||inc.nombre||'Logro destacado')},${jsArg(inc.indicador_nombre||'Meta de puntos')},${jsArg(dato)},${jsArg(inc.mes||D.mes)},${jsArg(a.resuelta_en||'')})'>🎉 Crear felicitación</button></div><div class="mute">${esc(inc.nombre||a.incentivo_nombre||'Incentivo')} · ${esc(inc.indicador_nombre||'Meta de puntos')} · ${esc(dato)}</div></div>`;}).join('')}</div>` : ''}
   </div>`;
 
-  return `${firmaAdmin}${bandejaValidacion}
+  return `${bandejaValidacion}
   <div class="card">
     <h3 style="margin-bottom:8px">${editIncId ? 'Editar incentivo #' + editIncId : 'Nuevo incentivo (por puntos o por indicador)'}</h3>
     <p class="mute">Mes actual (${esc(D.mes)}).</p>
