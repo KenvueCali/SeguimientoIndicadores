@@ -2569,10 +2569,12 @@ async function generarFelicitacionLogro(nombre, logro, indicador, dato, periodo,
     ctx.fillStyle='rgba(255,255,255,.78)';ctx.font='22px Arial';ctx.fillText([periodo,fecha].filter(Boolean).join('  ·  '),800,950);
     ctx.fillStyle='#FFFFFF';ctx.font='700 30px Arial';ctx.fillText('Liderazgo Foundever',800,1000);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('No fue posible crear la imagen');
-    const file=new File([blob],'felicitacion-foundever.png',{type:'image/png'});
-    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'¡Felicitaciones! · Foundever',text:'Reconocimiento a un logro destacado'});return}catch(e){if(e.name==='AbortError')return}}
+    if(navigator.clipboard&&window.ClipboardItem){
+      try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);notify('🎉 Imagen copiada','La felicitación quedó copiada. Ahora puedes pegarla en WhatsApp, correo, Teams u otra aplicación.','success');return;}
+      catch(copyError){console.warn('No fue posible copiar la imagen; se descargará como alternativa:',copyError);}
+    }
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='felicitacion-'+nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
-    notify('🎉 Felicitación generada','La imagen está lista para compartir.','success');
+    notify('Imagen descargada','Este navegador no permitió copiar la imagen directamente. Se descargó el PNG para que puedas compartirlo.','info');
   }catch(e){console.error(e);alert('No se pudo generar la felicitación: '+e.message)}
 }
 function historialIncentivosHtml(){
@@ -2581,7 +2583,7 @@ function historialIncentivosHtml(){
   return hist.map(i=>{
     const winners=Array.isArray(i.ganadores)?i.ganadores:[];
     const mes=i.mes?new Date(i.mes+'-01T12:00:00').toLocaleDateString('es',{month:'long',year:'numeric'}):'Periodo anterior';
-    return `<div class="card"><div class="row"><div><b>🏅 ${esc(i.premio||i.nombre)}</b><div class="mute">${esc(i.nombre)} · ${esc(mes)}</div></div><span class="tag aprobada">${winners.length} ganador${winners.length===1?'':'es'}</span></div><div class="ind-meta" style="margin-top:10px">${winners.map(w=>`<div class="pill-ind" style="display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap">${avatarImg(w.avatar_id,28)} <b>${esc(w.nombre)}</b><button type="button" class="sec" style="padding:5px 9px" onclick='generarFelicitacionLogro(${jsArg(w.nombre)},${jsArg(i.premio||i.nombre||'Logro destacado')},${jsArg(i.indicador_nombre||'')},${jsArg(i.meta_indicador||i.meta||'')},${jsArg(mes)},${jsArg(w.resuelta_en||'')})'>🎉 Ver felicitación</button></div>`).join('')}</div></div>`;
+    return `<div class="card"><div class="row"><div><b>🏅 ${esc(i.premio||i.nombre)}</b><div class="mute">${esc(i.nombre)} · ${esc(mes)}</div></div><span class="tag aprobada">${winners.length} ganador${winners.length===1?'':'es'}</span></div><div class="ind-meta" style="margin-top:10px">${winners.map(w=>`<div class="pill-ind" style="display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap">${avatarImg(w.avatar_id,28)} <b>${esc(w.nombre)}</b><button type="button" class="sec" style="padding:5px 9px" onclick='generarFelicitacionLogro(${jsArg(w.nombre)},${jsArg(i.premio||i.nombre||'Logro destacado')},${jsArg(i.indicador_nombre||'')},${jsArg(i.meta_indicador||i.meta||'')},${jsArg(mes)},${jsArg(w.resuelta_en||'')})'>📋 Copiar felicitación</button></div>`).join('')}</div></div>`;
   }).join('');
 }
 function drawUser(){
@@ -3525,7 +3527,7 @@ function adminIncentivosView(){
         </div>
       </div>`;
     }).join('') : '<p class="mute" style="margin:0">No hay cierres o cortes de indicador pendientes por validar.</p>'}
-    ${aprobadasVal.length ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b>🎉 Felicitaciones para ganadores aprobados</b><p class="mute" style="margin:4px 0 8px">Genera una tarjeta visual lista para compartir, con el logro, indicador y dato que lo hicieron posible.</p>${aprobadasVal.map(a=>{const r=resolverDatosUsuario(a.cedula,a.nombre);const ir=((D&&D.incentivos)||[]).find(x=>String(x.id)===String(a.incentivo_id));const inc=ir?enrichIncentivo(ir):{};const dato=inc.tipo_meta==='indicador'?(inc.meta_indicador||inc.corte_indicador||'Indicador validado'):(inc.meta?inc.meta+' puntos':'Meta validada');return `<div class="val-box" style="margin:8px 0"><div class="row"><b>${esc(r.nombre)}</b><button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(r.nombre)},${jsArg(inc.premio||a.premio||inc.nombre||'Logro destacado')},${jsArg(inc.indicador_nombre||'Meta de puntos')},${jsArg(dato)},${jsArg(inc.mes||D.mes)},${jsArg(a.resuelta_en||'')})'>🎉 Crear felicitación</button></div><div class="mute">${esc(inc.nombre||a.incentivo_nombre||'Incentivo')} · ${esc(inc.indicador_nombre||'Meta de puntos')} · ${esc(dato)}</div></div>`;}).join('')}</div>` : ''}
+    ${aprobadasVal.length ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b>🎉 Felicitaciones para ganadores aprobados</b><p class="mute" style="margin:4px 0 8px">Genera una tarjeta visual lista para compartir, con el logro, indicador y dato que lo hicieron posible.</p>${aprobadasVal.map(a=>{const r=resolverDatosUsuario(a.cedula,a.nombre);const ir=((D&&D.incentivos)||[]).find(x=>String(x.id)===String(a.incentivo_id));const inc=ir?enrichIncentivo(ir):{};const dato=inc.tipo_meta==='indicador'?(inc.meta_indicador||inc.corte_indicador||'Indicador validado'):(inc.meta?inc.meta+' puntos':'Meta validada');return `<div class="val-box" style="margin:8px 0"><div class="row"><b>${esc(r.nombre)}</b><button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(r.nombre)},${jsArg(inc.premio||a.premio||inc.nombre||'Logro destacado')},${jsArg(inc.indicador_nombre||'Meta de puntos')},${jsArg(dato)},${jsArg(inc.mes||D.mes)},${jsArg(a.resuelta_en||'')})'>📋 Copiar felicitación</button></div><div class="mute">${esc(inc.nombre||a.incentivo_nombre||'Incentivo')} · ${esc(inc.indicador_nombre||'Meta de puntos')} · ${esc(dato)}</div></div>`;}).join('')}</div>` : ''}
   </div>`;
 
   return `${bandejaValidacion}
@@ -4358,7 +4360,7 @@ function incCards(pts){
         ${validado
           ? `<div class="row" style="margin-top:8px;flex-wrap:wrap">
                <span class="ok">✔ Cierre/corte validado por el líder${val && val.nota_lider ? ' · ' + esc(val.nota_lider) : ''}</span>
-               <button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(D.nombre||'Usuario')},${jsArg(n.premio)},${jsArg(n.indicador_nombre)},${jsArg(n.meta_indicador||n.corte_indicador)},${jsArg(n.mes||D.mes)},${jsArg(val.resuelta_en||val.validada_en||'')})'>🎉 Crear mi felicitación</button>
+               <button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(D.nombre||'Usuario')},${jsArg(n.premio)},${jsArg(n.indicador_nombre)},${jsArg(n.meta_indicador||n.corte_indicador)},${jsArg(n.mes||D.mes)},${jsArg(val.resuelta_en||val.validada_en||'')})'>📋 Copiar mi felicitación</button>
                <button type="button" class="sec" onclick='copiarImagenLogro(${jsArg(n.nombre)}, 0, "🏆", ${jsArg(n.premio)}, ${jsArg("Premio validado por indicador (" + (n.indicador_nombre||"") + " · " + (n.corte_indicador||"") + "):")})'>📤 Compartir imagen de logro</button>
              </div>`
           : pendienteLider
@@ -4389,7 +4391,7 @@ function incCards(pts){
     <div class="pr"><span class="gift">${ok?'🏆':'🎁'}</span><div><b>${esc(n.premio)}</b><span>${esc(n.nombre)} · meta ${n.meta} pts</span></div></div>
     <div class="nums"><div>${ok?'<span class="big">¡Meta alcanzada!</span>':`<span class="big">${falta}</span> <span class="mute">pts para alcanzarlo</span>`}</div><b>${pct}%</b></div>
     <div class="track ${ok?'ok':''}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-    <span class="mute">Llevas ${pts} de ${n.meta} puntos totales${ok?'. ¡Felicitaciones!':''}</span>${how}${premioAprobado?`<div style="margin-top:12px"><button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(D.nombre||'Usuario')},${jsArg(n.premio)},${jsArg('Meta de puntos')},${jsArg(n.meta+' puntos alcanzados')},${jsArg(n.mes||D.mes)},${jsArg(validacionPuntos.resuelta_en||validacionPuntos.validada_en||'')})'>🎉 Crear mi felicitación</button></div>`:''}</div>`;
+    <span class="mute">Llevas ${pts} de ${n.meta} puntos totales${ok?'. ¡Felicitaciones!':''}</span>${how}${premioAprobado?`<div style="margin-top:12px"><button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(D.nombre||'Usuario')},${jsArg(n.premio)},${jsArg('Meta de puntos')},${jsArg(n.meta+' puntos alcanzados')},${jsArg(n.mes||D.mes)},${jsArg(validacionPuntos.resuelta_en||validacionPuntos.validada_en||'')})'>📋 Copiar mi felicitación</button></div>`:''}</div>`;
   }).join('');
 }
 function misInd(){
