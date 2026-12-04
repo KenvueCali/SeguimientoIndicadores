@@ -188,10 +188,10 @@
     const overlaps=(left,right,top,bottom)=>birdRight>left&&birdLeft<right&&birdBottom>top&&birdTop<bottom;
     for(const p of game.pipes){
       const capHeight=18,pipeLeft=p.x-5,pipeRight=p.x+71,bodyLeft=p.x+2,bodyRight=p.x+64;
-      const topBody=overlaps(bodyLeft,bodyRight,2,Math.max(2,p.top-capHeight-2));
+      const topBody=overlaps(bodyLeft,bodyRight,2,Math.max(2,p.top-capHeight+2));
       const topRim=overlaps(pipeLeft,pipeRight,Math.max(2,p.top-capHeight+2),p.top-2);
       const bottomRim=overlaps(pipeLeft,pipeRight,p.bottom+2,p.bottom+capHeight-2);
-      const bottomBody=overlaps(bodyLeft,bodyRight,p.bottom+capHeight+2,378);
+      const bottomBody=overlaps(bodyLeft,bodyRight,p.bottom+capHeight-2,378);
       if(topBody||topRim||bottomRim||bottomBody)hit=true;
     }
     if(hit){endGame();return;}
