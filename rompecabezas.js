@@ -61,9 +61,9 @@
   function makePieceImage(id){
     const n=game.side,row=Math.floor(id/n),col=id%n;
     const w=game.image.naturalWidth/n,h=game.image.naturalHeight/n;
-    const size=140,margin=20,tab=17;
-    const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
-    const c=canvas.getContext('2d');
+    const size=140,margin=20,tab=17,ratio=h/w;
+    const canvas=document.createElement('canvas');canvas.width=size;canvas.height=Math.round(size*ratio);
+    const c=canvas.getContext('2d');c.scale(1,ratio);
     const sx=col*w-w*.2,sy=row*h-h*.2,sw=w*1.4,sh=h*1.4;
     c.drawImage(game.image,sx,sy,sw,sh,0,0,size,size);
     c.save();c.beginPath();
@@ -83,7 +83,7 @@
     c.closePath();c.clip();c.clearRect(0,0,size,size);c.drawImage(game.image,sx,sy,sw,sh,0,0,size,size);c.restore();
     return canvas.toDataURL('image/png');
   }
-  function pieceStyle(id){return 'aspect-ratio:1;';}
+  function pieceStyle(id){const w=game.image.naturalWidth/game.side,h=game.image.naturalHeight/game.side;return 'aspect-ratio:'+w+'/'+h+';';}
   function pieceMarkup(id){return '<img alt="" draggable="false" src="'+game.pieceImages[id]+'">';}
   function renderGame(){
     const root=$('rp-root');if(!root||!game)return;
