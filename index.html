@@ -2533,13 +2533,60 @@ async function guardarAvatarSeleccionado(){
   await syncState({silent:false,allowNotif:false});
  }catch(e){alert('No se pudo guardar el avatar: '+e.message)}
 }
+async function generarDiplomaIncentivo(nombre, incentivo, premio, periodo, fechaAprobacion='', fotoDataUrl=''){
+  try{
+    const canvas=document.createElement('canvas'); canvas.width=1600; canvas.height=1100;
+    const ctx=canvas.getContext('2d');
+    const grad=ctx.createLinearGradient(0,0,1600,1100); grad.addColorStop(0,'#073B3A'); grad.addColorStop(.55,'#087F73'); grad.addColorStop(1,'#C6A85B');
+    ctx.fillStyle='#F8F7F0'; ctx.fillRect(0,0,1600,1100);
+    ctx.strokeStyle='#B99A4A'; ctx.lineWidth=18; ctx.strokeRect(38,38,1524,1024);
+    ctx.strokeStyle='#0B665B'; ctx.lineWidth=3; ctx.strokeRect(62,62,1476,976);
+    ctx.fillStyle='#0B665B'; ctx.font='700 34px Arial'; ctx.textAlign='center'; ctx.fillText('Kenvue',800,142);
+    ctx.fillStyle='#B08B35'; ctx.font='700 26px Arial'; ctx.fillText('RECONOCIMIENTO ESPECIAL',800,218);
+    ctx.fillStyle='#173F3A'; ctx.font='bold 78px Georgia'; ctx.fillText('DIPLOMA',800,330);
+    ctx.fillStyle='#64716B'; ctx.font='30px Arial'; ctx.fillText('Se otorga el presente reconocimiento a',800,410);
+    ctx.fillStyle='#0B665B'; ctx.font='bold 66px Georgia';
+    let nom=String(nombre||'Integrante'); while(ctx.measureText(nom).width>1280 && ctx.font!=='bold 42px Georgia'){ctx.font='bold '+(parseInt(ctx.font.match(/\\d+/)?.[0]||66)-4)+'px Georgia';}
+    ctx.fillText(nom,800,520);
+    ctx.fillStyle='#4A5751'; ctx.font='30px Arial'; ctx.fillText('Por su destacado logro y compromiso en',800,600);
+    ctx.fillStyle='#173F3A'; ctx.font='bold 42px Arial'; ctx.fillText(String(incentivo||'Incentivo').slice(0,65),800,675);
+    ctx.fillStyle='#A27D28'; ctx.font='bold 38px Arial'; ctx.fillText(String(premio||'Reconocimiento').slice(0,75),800,740);
+    if(fotoDataUrl){
+      await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{ctx.save();ctx.beginPath();ctx.arc(800,850,55,0,Math.PI*2);ctx.clip();ctx.drawImage(img,745,795,110,110);ctx.restore();resolve();};img.onerror=reject;img.src=fotoDataUrl;});
+    }
+    ctx.fillStyle='#52615B';ctx.font='24px Arial';
+    const fecha=fechaAprobacion?new Date(fechaAprobacion).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'}):new Date().toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'});
+    ctx.fillText('Periodo: '+String(periodo||'')+'   ·   Fecha: '+fecha,800,900);
+    ctx.strokeStyle='#0B665B';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(570,965);ctx.lineTo(1030,965);ctx.stroke();
+    ctx.fillStyle='#173F3A';ctx.font='italic 34px Georgia';ctx.fillText('Administración Kenvue',800,1008);
+    ctx.fillStyle='#68736D';ctx.font='18px Arial';ctx.fillText('Reconocimiento generado desde la plataforma de incentivos',800,1040);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(!blob) throw new Error('No fue posible crear la imagen');
+    const file=new File([blob],'diploma-kenvue.png',{type:'image/png'});
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:'Diploma Kenvue',text:'Mi reconocimiento'});return;}catch(e){if(e.name==='AbortError')return;}
+    }
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='diploma-'+String(nombre||'usuario').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    notify('🎓 Diploma generado','La imagen quedó descargada y lista para compartir.','success');
+  }catch(e){console.error(e);alert('No se pudo generar el diploma: '+e.message);}
+}
+async function generarDiplomaAdmin(incId, cedula, nombre, incentivo, premio, periodo, fecha=''){
+  const input=document.getElementById('foto-diploma-'+incId+'-'+cedula);
+  const file=input&&input.files&&input.files[0];
+  if(!file){alert('Selecciona una fotografía para generar el diploma del administrador.');return;}
+  if(!file.type.startsWith('image/')){alert('Selecciona un archivo de imagen válido.');return;}
+  if(file.size>8*1024*1024){alert('La imagen debe pesar máximo 8 MB.');return;}
+  const reader=new FileReader();
+  reader.onload=()=>generarDiplomaIncentivo(nombre,incentivo,premio,periodo,fecha,String(reader.result));
+  reader.readAsDataURL(file);
+}
 function historialIncentivosHtml(){
   const hist=(D&&Array.isArray(D.incentivos_historicos))?D.incentivos_historicos:[];
   if(!hist.length)return '<p class="mute">Aún no hay incentivos anteriores con ganadores validados.</p>';
   return hist.map(i=>{
     const winners=Array.isArray(i.ganadores)?i.ganadores:[];
     const mes=i.mes?new Date(i.mes+'-01T12:00:00').toLocaleDateString('es',{month:'long',year:'numeric'}):'Periodo anterior';
-    return `<div class="card"><div class="row"><div><b>🏅 ${esc(i.premio||i.nombre)}</b><div class="mute">${esc(i.nombre)} · ${esc(mes)}</div></div><span class="tag aprobada">${winners.length} ganador${winners.length===1?'':'es'}</span></div><div class="ind-meta" style="margin-top:10px">${winners.map(w=>`<span class="pill-ind" style="display:inline-flex;align-items:center;gap:5px">${avatarImg(w.avatar_id,28)} <b>${esc(w.nombre)}</b></span>`).join('')}</div></div>`;
+    return `<div class="card"><div class="row"><div><b>🏅 ${esc(i.premio||i.nombre)}</b><div class="mute">${esc(i.nombre)} · ${esc(mes)}</div></div><span class="tag aprobada">${winners.length} ganador${winners.length===1?'':'es'}</span></div><div class="ind-meta" style="margin-top:10px">${winners.map(w=>`<div class="pill-ind" style="display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap">${avatarImg(w.avatar_id,28)} <b>${esc(w.nombre)}</b><button type="button" class="sec" style="padding:5px 9px" onclick='generarDiplomaIncentivo(${jsArg(w.nombre)},${jsArg(i.nombre||'Incentivo')},${jsArg(i.premio||'Reconocimiento')},${jsArg(mes)},${jsArg(w.resuelta_en||'')})'>🎓 Mi diploma</button></div>`).join('')}</div></div>`;
   }).join('');
 }
 function drawUser(){
@@ -3483,7 +3530,7 @@ function adminIncentivosView(){
         </div>
       </div>`;
     }).join('') : '<p class="mute" style="margin:0">No hay cierres o cortes de indicador pendientes por validar.</p>'}
-    ${aprobadasVal.length ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)" class="mute"><b>Validados recientemente:</b> ${aprobadasVal.map(a => { const r = resolverDatosUsuario(a.cedula, a.nombre); return `${esc(r.nombre)} (${esc(a.incentivo_nombre || a.incentivo_id)})`; }).join(', ')}</div>` : ''}
+    ${aprobadasVal.length ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b>🎓 Diplomas de ganadores aprobados</b><p class="mute" style="margin:4px 0 8px">La fotografía se usa solo en este navegador para crear la imagen; no se almacena ni se envía al servidor.</p>${aprobadasVal.map(a=>{const r=resolverDatosUsuario(a.cedula,a.nombre);const ir=((D&&D.incentivos)||[]).find(x=>String(x.id)===String(a.incentivo_id));const inc=ir?enrichIncentivo(ir):{};const id=String(a.incentivo_id)+'-'+String(a.cedula);return `<div class="val-box" style="margin:8px 0"><b>${esc(r.nombre)}</b> · ${esc(inc.nombre||a.incentivo_nombre||'Incentivo')}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:7px"><input id="foto-diploma-${esc(id)}" type="file" accept="image/*" style="max-width:260px"><button type="button" onclick='generarDiplomaAdmin(${Number(a.incentivo_id)},${jsArg(String(a.cedula))},${jsArg(r.nombre)},${jsArg(inc.nombre||a.incentivo_nombre||'Incentivo')},${jsArg(inc.premio||a.premio||'Reconocimiento')},${jsArg(inc.mes||D.mes)},${jsArg(a.resuelta_en||'')})'>Crear diploma con foto</button></div></div>`;}).join('')}</div>` : ''}
   </div>`;
 
   return `${bandejaValidacion}
