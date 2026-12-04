@@ -65,7 +65,8 @@
    channel=window.supabaseClient?.channel?.('flappy-duel-'+room.id,{config:{presence:{key:String(ctx.S.ced)}}})||null;
   }
   if(!channel){setStatus('No se pudo abrir el canal en tiempo real.');return;}
-  channel.on('presence',{event:'sync'},()=>{if(room.host&&Object.keys(channel.presenceState()||{}).length>=2&&game&&!game.started)startHost();});\n  channel.on('broadcast',{event:'snapshot'},({payload})=>{if(!room.host&&payload)drawRemote(payload);});
+  channel.on('presence',{event:'sync'},()=>{if(room.host&&Object.keys(channel.presenceState()||{}).length>=2&&game&&!game.started)startHost();});
+  channel.on('broadcast',{event:'snapshot'},({payload})=>{if(!room.host&&payload)drawRemote(payload);});
   channel.on('broadcast',{event:'flap'},({payload})=>{if(room.host&&payload){const i=Number(payload.player);if(i>=0&&i<2&&game.players[i].alive)game.players[i].vy=-7.2;}});
   await channel.subscribe();
   await channel.track({cedula:String(ctx.S.ced),joined_at:new Date().toISOString()});
