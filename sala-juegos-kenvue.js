@@ -20,7 +20,7 @@
     }
     if(fn==='sala_juegos_finalizar_partida'&&selectedId){
       const l=(window.__sjKenvueWorlds||[]).flatMap(w=>w.levels||[]).find(x=>x.id===selectedId);
-      result.level_completed=!!(l&&Number(body.p_puntaje)>=Number(l.target));
+      result.level_completed=!result.replay&&!!(l&&Number(body.p_puntaje)>=Number(l.target));
     }
     return result;
   }
@@ -39,7 +39,7 @@
       html+='<section style="margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;opacity:'+(w.unlocked?'1':'.62')+'">';
       html+='<div class="row">'+(w.cover?'<img src="'+w.cover+'" alt="" style="width:58px;height:58px;object-fit:cover;border-radius:10px">':'<span style="font-size:2rem">🌍</span>')+'<div style="flex:1"><b>Mundo '+(i+1)+' · '+esc(w.name)+'</b><div class="mute">'+esc(w.brand)+' · '+esc(w.description||'')+'</div></div><span class="tag">'+(w.completed?'🏆 Completado':w.unlocked?'🔓 Disponible':'🔒 Bloqueado')+'</span></div>';
       html+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:12px">';
-      (w.levels||[]).forEach(l=>{html+='<button type="button" class="'+(selectedId===l.id?'':'sec')+'" '+(!l.unlocked?'disabled':'')+' onclick="salaJuegosKenvueSelect(\''+l.id+'\')" style="text-align:left;white-space:normal;min-height:60px"><b>'+(l.completed?'✓ ':l.unlocked?'▶ ':'🔒 ')+esc(l.name)+'</b><small style="display:block;margin-top:3px">Récord objetivo: '+l.target+' · '+esc(l.difficulty)+'</small></button>';});
+      (w.levels||[]).forEach(l=>{html+='<button type="button" class="'+(selectedId===l.id?'':'sec')+'" '+(!l.unlocked?'disabled':'')+' onclick="salaJuegosKenvueSelect(\''+l.id+'\')" style="text-align:left;white-space:normal;min-height:60px"><b>'+(l.completed?'↻ Repetir · ':l.unlocked?'▶ ':'🔒 ')+esc(l.name)+'</b><small style="display:block;margin-top:3px">Récord objetivo: '+l.target+' · '+esc(l.difficulty)+'</small></button>';});
       html+='</div></section>';
     });
     const chosen=getLevels().find(l=>l.id===selectedId);window.__sjKenvueSelectedLevelData=chosen||null;setSelectedLevelPipes(chosen||null);
@@ -99,7 +99,7 @@
   function selectLevel(id){
     const l=getLevels().find(x=>x.id===id);if(!l||!l.unlocked)return;
     selectedId=id;window.__sjKenvueSelectedLevelId=id;renderMap();
-    const msg=$('sj-message');if(msg)msg.textContent='Nivel seleccionado: '+l.name+'. Consigue '+l.target+' puntos en una partida para completarlo.';
+    const msg=$('sj-message');if(msg)msg.textContent=l.completed?'Nivel seleccionado: '+l.name+'. Puedes repetirlo para practicar; las repeticiones no suman puntos ni desbloquean niveles.':'Nivel seleccionado: '+l.name+'. Consigue '+l.target+' puntos en una partida para completarlo.';
   }
   window.salaJuegosKenvueSelect=selectLevel;
   const originalUserHtml=window.salaJuegosHtml;
