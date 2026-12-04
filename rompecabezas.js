@@ -102,7 +102,7 @@
     const root=$('rp-root');if(root)root.innerHTML='<div class="card" style="text-align:center"><div style="font-size:3rem">🏆</div><h2>¡Rompecabezas completado!</h2><p class="mute">Validando tu resultado y los puntos…</p></div>';
     const c=ctx();
     try{
-      const result=await rpc('rompecabezas_finalizar',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:game.attempt_id});
+      const result=await rpc('rompecabezas_finalizar',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:game.attempt_id,p_solucion:game.slotToPiece});
       await loadUser();
       if(root)root.innerHTML='<div class="card" style="text-align:center;padding:24px"><div style="font-size:3rem">🎉</div><h2>¡Excelente trabajo!</h2><p>Completaste <b>'+esc(game.level_name)+'</b>.</p><div style="font-size:2rem;font-weight:800;color:var(--teal)">+'+Number(result.points_earned||0)+' puntos</div><p class="mute">'+(result.already_completed?'Este nivel ya estaba completado; no se repitió la recompensa.':'Los puntos se sumaron a tu ranking y a la Sala de Juegos.')+'</p><button type="button" onclick="rompecabezasLoadUser()">Volver a niveles</button></div>';
       game=null;
