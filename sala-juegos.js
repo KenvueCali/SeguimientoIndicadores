@@ -182,16 +182,16 @@
     game.pipes.forEach(p=>{p.x-=speed*elapsed;if(!p.passed&&p.x+73<180){p.passed=true;game.score++;sound('score');}});
     game.pipes=game.pipes.filter(p=>p.x>-75);
     drawFrame();
-    // Hitboxes muy reducidas respecto a la gráfica: colisión solo cerca del centro de los elementos.
-    const birdHalf=9,birdLeft=180-birdHalf,birdRight=180+birdHalf,birdTop=game.y-birdHalf,birdBottom=game.y+birdHalf;
+    // Margen de gracia de 2 px hacia dentro del borde visible de cada imagen.
+    const birdHalf=19,birdLeft=180-birdHalf,birdRight=180+birdHalf,birdTop=game.y-birdHalf,birdBottom=game.y+birdHalf;
     let hit=birdTop<0||birdBottom>380;
     const overlaps=(left,right,top,bottom)=>birdRight>left&&birdLeft<right&&birdBottom>top&&birdTop<bottom;
     for(const p of game.pipes){
-      const capHeight=18,pipeLeft=p.x+9,pipeRight=p.x+57,bodyLeft=p.x+15,bodyRight=p.x+51;
-      const topBody=overlaps(bodyLeft,bodyRight,0,Math.max(0,p.top-capHeight));
-      const topRim=overlaps(pipeLeft,pipeRight,Math.max(0,p.top-capHeight)+5,p.top-5);
-      const bottomRim=overlaps(pipeLeft,pipeRight,p.bottom+5,p.bottom+capHeight-5);
-      const bottomBody=overlaps(bodyLeft,bodyRight,p.bottom+capHeight,380);
+      const capHeight=18,pipeLeft=p.x-5,pipeRight=p.x+71,bodyLeft=p.x+2,bodyRight=p.x+64;
+      const topBody=overlaps(bodyLeft,bodyRight,2,Math.max(2,p.top-capHeight-2));
+      const topRim=overlaps(pipeLeft,pipeRight,Math.max(2,p.top-capHeight+2),p.top-2);
+      const bottomRim=overlaps(pipeLeft,pipeRight,p.bottom+2,p.bottom+capHeight-2);
+      const bottomBody=overlaps(bodyLeft,bodyRight,p.bottom+capHeight+2,378);
       if(topBody||topRim||bottomRim||bottomBody)hit=true;
     }
     if(hit){endGame();return;}
@@ -255,7 +255,7 @@
       const appContext=context();
       if(result.points_earned>0&&appContext?.D?.ranking){const own=appContext.D.ranking.find(x=>String(x.cedula)===String(c.S.ced));if(own){own.puntos=(Number(own.puntos)||0)+Number(result.points_earned);appContext.D.ranking.sort((a,b)=>(Number(b.puntos)||0)-(Number(a.puntos)||0)||String(a.nombre).localeCompare(String(b.nombre)));}}
       setText('sj-best',savedRecord);setText('sj-record-inline','Récord: '+savedRecord);setText('sj-last',score);setText('sj-points',userState.points_total);setText('sj-runs',userState.sessions);
-      let message=result.first_session?'¡Puntaje de referencia guardado! En tu próxima partida intenta superar este resultado para ganar puntos.':result.beat_previous?(result.points_earned>0?'¡Superaste tu partida anterior! Ganaste +'+result.points_earned+' puntos.':'Superaste tu partida anterior, pero la recompensa está configurada en 0 puntos.'):'Esta vez no superaste tu partida anterior ('+result.previous_score+'). ¡Inténtalo de nuevo!';
+      let message=result.replay?'Repetición de nivel: puedes practicar y mejorar, pero esta partida no suma puntos ni desbloquea niveles.':result.first_session?'¡Puntaje de referencia guardado! En tu próxima partida intenta superar este resultado para ganar puntos.':result.beat_previous?(result.points_earned>0?'¡Superaste tu partida anterior! Ganaste +'+result.points_earned+' puntos.':'Superaste tu partida anterior, pero la recompensa está configurada en 0 puntos.'):'Esta vez no superaste tu partida anterior ('+result.previous_score+'). ¡Inténtalo de nuevo!';
       if(Number(result.daily_points_remaining)===0) message+=' Ya alcanzaste el máximo diario de 100 puntos de recompensa; puedes seguir jugando y mejorando tu récord.';
       if(result.level_completed) message+=' ¡Nivel completado! Has alcanzado el récord objetivo.';
       setText('sj-message',message);
