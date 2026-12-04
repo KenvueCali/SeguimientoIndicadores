@@ -51,34 +51,55 @@
     }catch(e){root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver a niveles</button>';}
   }
   function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-  function edgeSign(row,col,edge){
-    const parity=(row+col)%2===0?1:-1,n=game.side;
-    if(edge==='top')return row===0?0:-(((row-1+col)%2===0)?1:-1);
-    if(edge==='bottom')return row===n-1?0:parity;
-    if(edge==='left')return col===0?0:-(((row+col-1)%2===0)?1:-1);
-    return col===n-1?0:parity;
+  // Cada borde se calcula desde la línea compartida del tablero. Las dos
+  // fichas vecinas consultan el mismo perfil, en sentidos opuestos.
+  function edgeProfile(axis,boundary,index){
+    const key=axis+':'+boundary+':'+index;
+    let hash=2166136261;
+    for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    hash>>>=0;
+    return {center:43+(hash%15),half:14+((hash>>>8)%5),depth:13+((hash>>>16)%6)};
+  }
+  function appendHorizontalEdge(c,y,profile,sign,reverse){
+    const a=profile.center-profile.half,b=profile.center+profile.half,d=sign*profile.depth;
+    if(!reverse){
+      c.lineTo(a,y);
+      c.quadraticCurveTo(a,y+d,profile.center,y+d);
+      c.quadraticCurveTo(b,y+d,b,y);
+    }else{
+      c.lineTo(b,y);
+      c.quadraticCurveTo(b,y+d,profile.center,y+d);
+      c.quadraticCurveTo(a,y+d,a,y);
+    }
+  }
+  function appendVerticalEdge(c,x,profile,sign,reverse){
+    const a=profile.center-profile.half,b=profile.center+profile.half,d=sign*profile.depth;
+    if(!reverse){
+      c.lineTo(x,a);
+      c.quadraticCurveTo(x+d,a,x+d,profile.center);
+      c.quadraticCurveTo(x+d,b,x,b);
+    }else{
+      c.lineTo(x,b);
+      c.quadraticCurveTo(x+d,b,x+d,profile.center);
+      c.quadraticCurveTo(x+d,a,x,a);
+    }
   }
   function makePieceImage(id,silhouette=false){
     const n=game.side,row=Math.floor(id/n),col=id%n;
     const w=game.image.naturalWidth/n,h=game.image.naturalHeight/n;
-    const size=140,margin=20,tab=17,ratio=h/w;
+    const size=140,margin=20,ratio=h/w;
     const canvas=document.createElement('canvas');canvas.width=size;canvas.height=Math.round(size*ratio);
     const c=canvas.getContext('2d');c.scale(1,ratio);
     const sx=col*w-w*.2,sy=row*h-h*.2,sw=w*1.4,sh=h*1.4;
-    c.save();c.beginPath();
     const x0=margin,y0=margin,x1=margin+100,y1=margin+100;
-    c.moveTo(x0,y0);
-    const top=edgeSign(row,col,'top');
-    if(top){c.lineTo(42,y0);c.quadraticCurveTo(50,y0+top*tab,58,y0+top*tab);c.quadraticCurveTo(70,y0+top*tab,78,y0);}
+    c.save();c.beginPath();c.moveTo(x0,y0);
+    if(row>0)appendHorizontalEdge(c,y0,edgeProfile('h',row,col),-1,false);
     c.lineTo(x1,y0);
-    const right=edgeSign(row,col,'right');
-    if(right){c.lineTo(x1,42);c.quadraticCurveTo(x1+right*tab,50,x1+right*tab,58);c.quadraticCurveTo(x1+right*tab,70,x1,78);}
+    if(col<n-1)appendVerticalEdge(c,x1,edgeProfile('v',col+1,row),1,false);
     c.lineTo(x1,y1);
-    const bottom=edgeSign(row,col,'bottom');
-    if(bottom){c.lineTo(78,y1);c.quadraticCurveTo(70,y1+bottom*tab,58,y1+bottom*tab);c.quadraticCurveTo(50,y1+bottom*tab,42,y1);}
+    if(row<n-1)appendHorizontalEdge(c,y1,edgeProfile('h',row+1,col),1,true);
     c.lineTo(x0,y1);
-    const left=edgeSign(row,col,'left');
-    if(left){c.lineTo(x0,78);c.quadraticCurveTo(x0+left*tab,70,x0+left*tab,58);c.quadraticCurveTo(x0+left*tab,50,x0,42);}
+    if(col>0)appendVerticalEdge(c,x0,edgeProfile('v',col,row),-1,true);
     c.closePath();
     if(silhouette){
       c.fillStyle='rgba(100,125,145,.13)';c.strokeStyle='rgba(75,100,120,.65)';c.lineWidth=2;
