@@ -65,7 +65,6 @@
     const canvas=document.createElement('canvas');canvas.width=size;canvas.height=Math.round(size*ratio);
     const c=canvas.getContext('2d');c.scale(1,ratio);
     const sx=col*w-w*.2,sy=row*h-h*.2,sw=w*1.4,sh=h*1.4;
-    c.drawImage(game.image,sx,sy,sw,sh,0,0,size,size);
     c.save();c.beginPath();
     const x0=margin,y0=margin,x1=margin+100,y1=margin+100;
     c.moveTo(x0,y0);
