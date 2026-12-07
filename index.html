@@ -2869,15 +2869,6 @@ window.filtroMisionesDificultad = window.filtroMisionesDificultad || 'todas';
 
 // El proyecto usa <script type="module">: los onchange inline no pueden acceder
 // a funciones del módulo. Delegamos el evento para que ambos filtros funcionen.
-document.addEventListener('input', e => {
-  const el = e.target;
-  if(!el || el.id !== 'filtro-misiones-texto' || !S || S.a) return;
-  window.filtroMisionesTexto = el.value;
-  const pos = el.selectionStart;
-  drawUser();
-  const next = document.getElementById('filtro-misiones-texto');
-  if(next){ next.focus(); try{next.setSelectionRange(pos,pos);}catch(_){} }
-});
 document.addEventListener('click', e => {
   const btn = e.target && e.target.closest ? e.target.closest('[data-mission-view]') : null;
   if(!btn || !S || S.a) return;
@@ -2891,6 +2882,9 @@ document.addEventListener('change', e => {
   if(!el || !S || S.a) return;
   if(el.id === 'filtro-misiones-dificultad'){
     window.filtroMisionesDificultad = ['todas','facil','medio','dificil','extremo'].includes(el.value) ? el.value : 'todas';
+    drawUser();
+  }else if(el.id === 'filtro-misiones-texto'){
+    window.filtroMisionesTexto = el.value;
     drawUser();
   }
 });
