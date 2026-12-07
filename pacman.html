@@ -94,7 +94,7 @@ function pass(x,y){if(y<0||y>=ROWS)return false;if(x<0||x>=COLS)return y===14;re
 function resetPellets(){pellets=maze.map(r=>r.map(c=>c==='.'?1:c==='o'?2:0));pelletCount=pellets.flat().reduce((a,b)=>a+b,0)}
 let pellets=[],pelletCount=0,score=0,high=Number(localStorage.getItem('kingo-pacman-high')||0),stage=1,lives=3,running=false,paused=false,gameOver=false,gameCompleted=false,last=0,raf=0,powerUntil=0,invulnerableUntil=0,mode='scatter',modeTime=0,cycleIndex=0,player,ghosts=[],sessionId=newSessionId();
 function newSessionId(){try{return crypto.randomUUID()}catch(e){return 'pm-'+Date.now()+'-'+Math.random().toString(36).slice(2)}}
-function stageMultiplier(){return 1+(stage-1)*.10}
+function stageMultiplier(){return 1+stage*.10}
 const dirs={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1],none:[0,0]};
 const opposite={left:'right',right:'left',up:'down',down:'up'};
 const center=(n)=>Math.round(n-.5)+.5;
