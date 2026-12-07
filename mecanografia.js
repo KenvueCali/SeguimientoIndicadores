@@ -203,7 +203,7 @@
       '<div id="sj-game-flappybird">'+oldUserHtml()+'</div>'+
       '<div id="sj-game-typing" style="display:none">'+userPanel()+'</div>'+
       '<div id="sj-game-puzzle" style="display:none"><section class="card" id="rp-root"><p class="mute">Selecciona Rompecabezas para cargar los niveles.</p></section></div>'+
-      '<div id="sj-game-pacman" style="display:none"><section class="card" style="padding:0;overflow:hidden"><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-4" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;background:#000" allow="fullscreen"></iframe></section></div>';
+      '<div id="sj-game-pacman" style="display:none"><section class="card" style="padding:0;overflow:hidden"><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-5" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;background:#000" allow="fullscreen"></iframe></section></div>';
   };
   const oldUserInit=window.salaJuegosInit;
   if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();};
