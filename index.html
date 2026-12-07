@@ -2869,6 +2869,15 @@ window.filtroMisionesDificultad = window.filtroMisionesDificultad || 'todas';
 
 // El proyecto usa <script type="module">: los onchange inline no pueden acceder
 // a funciones del módulo. Delegamos el evento para que ambos filtros funcionen.
+document.addEventListener('input', e => {
+  const el = e.target;
+  if(!el || el.id !== 'filtro-misiones-texto' || !S || S.a) return;
+  window.filtroMisionesTexto = el.value;
+  const pos = el.selectionStart;
+  drawUser();
+  const next = document.getElementById('filtro-misiones-texto');
+  if(next){ next.focus(); try{next.setSelectionRange(pos,pos);}catch(_){} }
+});
 document.addEventListener('click', e => {
   const btn = e.target && e.target.closest ? e.target.closest('[data-mission-view]') : null;
   if(!btn || !S || S.a) return;
@@ -2913,7 +2922,7 @@ function seccionRetosUsuario(){
     '<button type="button" data-mission-view="proximas" class="'+(ef==='proximas'?'on':'')+'">🗓️ Próximas ('+conteos.proximas+')</button>'+
     '<button type="button" data-mission-view="cerradas" class="'+(ef==='cerradas'?'on':'')+'">📦 Cerradas ('+conteos.cerradas+')</button></div>';
   const intro='<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><div><b>🚀 Tus misiones, organizadas por estado</b><p class="mute" style="margin:4px 0 0">Aquí solo aparecen las misiones asignadas a ti y visibles para los usuarios. Una misión está disponible cuando figura en “Por hacer”; las demás se agrupan según su estado.</p></div><div class="tag aceptada">'+todas.length+' en total</div></div></div>';
-  const filtros='<div class="card" style="margin-bottom:12px"><label for="filtro-misiones-texto">Buscar una misión</label><input id="filtro-misiones-texto" value="'+esc(window.filtroMisionesTexto||'')+'" placeholder="Escribe el nombre de una misión..." oninput="window.filtroMisionesTexto=this.value;clearTimeout(window._misionSearchTimer);window._misionSearchTimer=setTimeout(()=>drawUser(),220)"><div style="display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px"><div><label for="filtro-misiones-dificultad">Filtrar por dificultad</label><select id="filtro-misiones-dificultad"><option value="todas" ${df==='todas'?'selected':''}>Todos los niveles</option><option value="facil" ${df==='facil'?'selected':''}>🟢 Fácil</option><option value="medio" ${df==='medio'?'selected':''}>🟤 Medio</option><option value="dificil" ${df==='dificil'?'selected':''}>🏆 Difícil</option><option value="extremo" ${df==='extremo'?'selected':''}>💎 Extremo</option></select></div></div><div class="mute" style="font-size:.8rem;margin-top:6px">Mostrando '+lista.length+' de '+conteos[ef]+' en esta categoría</div></div>';
+  const filtros=`<div class="card" style="margin-bottom:12px"><label for="filtro-misiones-texto">Buscar una misión</label><input id="filtro-misiones-texto" value="${esc(window.filtroMisionesTexto||'')}" placeholder="Escribe el nombre de una misión..."><div style="display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px"><div><label for="filtro-misiones-dificultad">Filtrar por dificultad</label><select id="filtro-misiones-dificultad"><option value="todas" ${df==='todas'?'selected':''}>Todos los niveles</option><option value="facil" ${df==='facil'?'selected':''}>🟢 Fácil</option><option value="medio" ${df==='medio'?'selected':''}>🟤 Medio</option><option value="dificil" ${df==='dificil'?'selected':''}>🏆 Difícil</option><option value="extremo" ${df==='extremo'?'selected':''}>💎 Extremo</option></select></div></div><div class="mute" style="font-size:.8rem;margin-top:6px">Mostrando ${lista.length} de ${conteos[ef]} en esta categoría</div></div>`;
   if(!todas.length)return intro+'<div class="card"><p class="mute">Todavía no tienes misiones asignadas y visibles.</p></div>';
   if(!conteos[ef])return intro+tabs+filtros+'<div class="card"><p class="mute">'+({activas:'¡Excelente! No tienes misiones pendientes por hacer.',validacion:'No tienes misiones esperando validación.',completadas:'Aún no tienes misiones completadas.',proximas:'No hay misiones programadas para más adelante.',cerradas:'No tienes misiones cerradas.'}[ef]||'No hay misiones en esta sección.')+'</p></div>';
   if(!lista.length)return intro+tabs+filtros+'<div class="card"><p class="mute">No hay misiones que coincidan con la búsqueda o dificultad elegida.</p></div>';
