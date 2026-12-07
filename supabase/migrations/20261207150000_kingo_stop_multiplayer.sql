@@ -229,8 +229,5 @@ begin
  return jsonb_build_object('votes_received',actual,'votes_required',expected,'finished',expected>0 and actual>=expected);
 end; $$;
 
-do $$ begin
- if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='stop_salas') then alter publication supabase_realtime add table public.stop_salas; end if;
-end $$;
 revoke all on function public.stop_admin_config(text),public.stop_admin_config_guardar(text,integer,integer,integer,integer),public.stop_crear_sala(text,text,text[],text[]),public.stop_listar_invitaciones(text,text),public.stop_buscar_codigo(text,text,text),public.stop_unirse_sala(text,text,uuid),public.stop_iniciar(text,text,uuid),public.stop_estado(text,text,uuid),public.stop_guardar_respuestas(text,text,uuid,jsonb),public.stop_presionar(text,text,uuid),public.stop_votar(text,text,uuid,text,text,boolean) from public;
 grant execute on function public.stop_admin_config(text),public.stop_admin_config_guardar(text,integer,integer,integer,integer),public.stop_crear_sala(text,text,text[],text[]),public.stop_listar_invitaciones(text,text),public.stop_buscar_codigo(text,text,text),public.stop_unirse_sala(text,text,uuid),public.stop_iniciar(text,text,uuid),public.stop_estado(text,text,uuid),public.stop_guardar_respuestas(text,text,uuid,jsonb),public.stop_presionar(text,text,uuid),public.stop_votar(text,text,uuid,text,text,boolean) to anon,authenticated;
