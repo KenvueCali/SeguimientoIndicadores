@@ -681,6 +681,28 @@ let bellOpen=false;
 let editIndId=null, editIncId=null, editUsrCed=null;
 let pollTimer=null, clockTimer=null, misionAlertTimer=null, rtChannel=null, syncDebounce=null, lastSignature=null;
 let rtConnected=false;
+let syncInFlight=false, pendingSyncRender=false, syncRenderTimer=null;
+function isUserEditing(){
+  const el=document.activeElement;
+  return !!(el && (el.matches?.('input,textarea,select') || el.isContentEditable));
+}
+function canApplyBackgroundRender(){
+  return !window.salaJuegosIsActive?.() && !document.hidden && !isUserEditing();
+}
+function flushPendingSyncRender(){
+  if(!pendingSyncRender || !S || !canApplyBackgroundRender()) return;
+  if(syncRenderTimer) clearTimeout(syncRenderTimer);
+  syncRenderTimer=setTimeout(()=>{
+    syncRenderTimer=null;
+    if(!pendingSyncRender || !S || !canApplyBackgroundRender()) return;
+    pendingSyncRender=false;
+    draw();
+  },450);
+}
+document.addEventListener('focusout',()=>setTimeout(flushPendingSyncRender,80),true);
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden) flushPendingSyncRender();
+});
 
 async function rpc(fn,body){
   let rpcName=fn, rpcBody=body;
@@ -1136,7 +1158,9 @@ function detectarYNotificarCambios(prevState, nextState){
 }
 
 async function syncState({ silent=false, allowNotif=true } = {}){
-  if(!S || window.salaJuegosIsActive?.()) return;
+  if(!S || window.salaJuegosIsActive?.() || document.hidden || syncInFlight) return;
+  syncInFlight=true;
+  try{
   const prevState = D ? {
     D: JSON.parse(JSON.stringify(D)),
     misiones: JSON.parse(JSON.stringify(MISIONES)),
@@ -1182,12 +1206,21 @@ async function syncState({ silent=false, allowNotif=true } = {}){
       }catch(e){}
       aplicarCorteMensual();
     }
-    draw();
+    if(canApplyBackgroundRender()){
+      draw();
+      pendingSyncRender=false;
+    }else{
+      pendingSyncRender=true;
+    }
   }else if(!prevState){
     draw();
   }
 
   lastSignature = sig;
+  }finally{
+    syncInFlight=false;
+    flushPendingSyncRender();
+  }
 }
 
 function scheduleRealtimeSync(allowNotif=true){
@@ -1483,10 +1516,12 @@ document.addEventListener('visibilitychange', () => {
 
 function startPolling(){
   if(pollTimer) clearInterval(pollTimer);
+  // Respaldo periódico: el tiempo real (Realtime) entrega los cambios al instante.
+  // El sondeo es menos frecuente y nunca reemplaza la vista mientras se escribe o se juega.
   pollTimer = setInterval(async ()=>{
-    if(!S || window.salaJuegosIsActive?.()) return;
+    if(!S || document.hidden || window.salaJuegosIsActive?.()) return;
     try{ await syncState({ silent: true, allowNotif: true }); }catch(e){}
-  }, 6000);
+  }, 20000);
 }
 
 function startClockTick(){
