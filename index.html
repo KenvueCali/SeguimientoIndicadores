@@ -366,9 +366,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 <body>
 <div id="toast-box" aria-live="polite"></div>
 <main id="app"></main>
-<script src="sala-juegos.js?v=20261208-pacman"></script>
+<script src="sala-juegos.js?v=20261208-access"></script>
 <script src="sala-juegos-kenvue.js?v=20261204-level-pipes"></script>
-<script src="mecanografia.js?v=20261208-pacman"></script>
+<script src="mecanografia.js?v=20261208-access"></script>
 <script src="rompecabezas.js?v=20261207-autosave-3"></script>
 <script src="sala-juegos-admin.js?v=20261204-1"></script>
 <script type="module">
@@ -2706,7 +2706,7 @@ function drawUser(){
     <button type="button" data-user-tab="novedades" class="${userTab==='novedades'?'on':''}">📰 Novedades${getNovedadesNoLeidas()?` <span class="bell-badge">${getNovedadesNoLeidas()}</span>`:''}</button>
     <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
     ${!S.creador?'<button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
-    ${!S.creador?'<button type="button" data-user-tab="juegos" class="'+(userTab==='juegos'?'on':'')+'">🎮 Sala de juegos</button>':''}
+    <button type="button" data-user-tab="juegos" class="${userTab==='juegos'?'on':''}">🎮 Sala de juegos</button>
   </div>`;
 
   const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
