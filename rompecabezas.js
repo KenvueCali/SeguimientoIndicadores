@@ -213,6 +213,8 @@
   }
   async function toggleImage(id,active){const c=ctx();try{await rpc('rompecabezas_admin_imagen_estado',{p_admin:c.S.clave,p_id:id,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
   async function deleteImage(id){if(!confirm('¿Eliminar esta imagen?'))return;const c=ctx();try{await rpc('rompecabezas_admin_imagen_eliminar',{p_admin:c.S.clave,p_id:id});await loadAdmin();}catch(e){alert(e.message);}}
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgress();});
+  window.addEventListener('pagehide',()=>{saveProgress();});
   const adminBodyObserver=new MutationObserver(()=>{
     const host=$('sj-admin-content');
     if(host&&!$('rp-admin-panel')&&adminState&&!window.__rpAdminReloading){
