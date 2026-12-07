@@ -640,8 +640,8 @@ function playTone(type='info'){
 }
 
 const recentNotifs = new Map();
-function notify(title, body, type='info', actionHtml='', dedupKey='', minGapMs=12000){
-  if(window.salaJuegosIsActive?.()) return;
+function notify(title, body, type='info', actionHtml='', dedupKey='', minGapMs=12000, forceDuringGame=false){
+  if(window.salaJuegosIsActive?.() && !forceDuringGame) return;
   const key = dedupKey || `${title}::${body}`;
   const now = Date.now();
   const prev = recentNotifs.get(key) || 0;
@@ -1301,6 +1301,25 @@ function setupRealtime(){
     NIVELES = l;
     localStorage.setItem('niveles_insignias', JSON.stringify(l));
     if(S && !S.a) scheduleRealtimeSync(false);
+  });
+
+  rtChannel.on('broadcast', { event: 'recordatorio_mision' }, ({ payload }) => {
+    if(!S || S.a || !payload || !payload.mision_id) return;
+    const ids = Array.isArray(payload.asignados_cedulas) ? payload.asignados_cedulas.map(String) : [];
+    if(payload.asignacion_tipo === 'algunos' && !ids.includes(String(S.ced))) return;
+    const m = (MISIONES || []).find(x => String(x.id) === String(payload.mision_id));
+    if(!m || m.visible === false || estadoAdminMision(m) !== 'activa' || !esMisionParaUsuario(m)) return;
+    const copy = {
+      inscripcion: ['📣 ¡No olvides inscribirte!', 'La misión "'+(payload.titulo || m.titulo)+'" está en curso. Entra a Misiones y solicita tu participación.'],
+      participar: ['🚀 ¡Es momento de participar!', 'La misión "'+(payload.titulo || m.titulo)+'" está en curso. Entra a Misiones y participa.'],
+      completar: ['⏰ ¡Tienes una misión por completar!', 'Recuerda completar "'+(payload.titulo || m.titulo)+'" antes de su fecha límite.']
+    }[payload.tipo] || ['🔔 Recordatorio de misión', 'La misión "'+(payload.titulo || m.titulo)+'" está en curso. Entra a Misiones para continuar.'];
+    notify(copy[0], copy[1], 'alert',
+      '<button type="button" class="gold" data-user-tab="misiones">Ir a Misiones</button>',
+      'evt-rem-mis-'+payload.mision_id+'-'+(payload.recordatorio_id || payload.at || ''),
+      1000, true
+    );
+    scheduleRealtimeSync(false);
   });
 
   rtChannel.on('broadcast', { event: 'mision_publicada' }, ({ payload }) => {
@@ -4086,6 +4105,9 @@ function tarjetaAdminMision(m,usuariosList){
   html+='<div class="row"><div style="min-width:0"><div><span class="mute">Misión #'+Number(m.id)+'</span> <span class="tag '+(estado==='activa'?'aceptada':estado==='vencida'?'rechazada':'pendiente')+'">'+labelEstado+'</span> '+(m.visible===false?'<span class="tag rechazada">Oculta para usuarios</span>':'<span class="tag aceptada">Visible para usuarios</span>')+'</div><b>'+esc(m.titulo)+'</b> <span class="tag aprobada">+'+Number(m.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(m.dificultad))+'</span> <span class="tag badge-pill">'+esc(m.insignia_icono||'🏅')+' '+esc(m.insignia_nombre||'Insignia')+'</span> '+(m.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>')+'</div><div class="row"><button type="button" class="sec" onclick="alternarVisibilidadMision('+Number(m.id)+','+(m.visible===false?'true':'false')+')">'+(m.visible===false?'Mostrar misión':'Ocultar misión')+'</button><button type="button" class="sec" style="color:var(--coral)" onclick="g(\'admin_borrar_mision\',{p_id:'+Number(m.id)+'})">Borrar</button></div></div>';
   html+='<p class="mute" style="margin:6px 0">'+esc(m.descripcion||'Sin descripción')+'<br><b>'+esc(resumenAsignacion(m))+'</b> · '+esc(resumenVigencia(m.fecha_inicio,m.fecha_limite))+' · '+esc(tiempoRestante(m.fecha_limite,m.fecha_inicio))+'</p>';
   html+='<div class="ind-meta"><span class="pill-ind">📥 '+pendientes.length+' por validar</span><span class="pill-ind">🏅 '+completados.length+' aprobadas</span></div>';
+  if(estado==='activa' && m.visible!==false){
+    html+='<div class="row" style="margin-top:10px;padding:10px;background:var(--bg);border-radius:9px"><div style="min-width:0;flex:1"><label for="m-recordatorio-'+Number(m.id)+'" style="font-size:.85rem;font-weight:700">Tipo de recordatorio</label><select id="m-recordatorio-'+Number(m.id)+'" style="margin:3px 0 0"><option value="inscripcion">Invitar a inscribirse</option><option value="participar">Invitar a participar</option><option value="completar">Recordar que la completen</option></select></div><button type="button" class="gold" onclick="enviarRecordatorioMision('+Number(m.id)+')">🔔 Enviar recordatorio</button></div>';
+  }
   if(pendientes.length){
     html+='<div style="margin-top:10px;padding:10px;background:var(--bg);border-radius:9px"><b>Entregas recibidas</b>';
     html+=pendientes.map(p=>{
@@ -4153,6 +4175,40 @@ function adminMisionesView(){
   const tabs='<div class="tabs"><button type="button" class="'+(vista==='revision'?'on':'')+'" onclick="setAdminMisionesVista(\'revision\')">📥 Bandeja de revisión ('+totalPend+')</button><button type="button" class="'+(vista==='catalogo'?'on':'')+'" onclick="setAdminMisionesVista(\'catalogo\')">🗂️ Catálogo ('+MISIONES.length+')</button><button type="button" class="'+(vista==='crear'?'on':'')+'" onclick="setAdminMisionesVista(\'crear\')">➕ Crear misión</button><button type="button" class="'+(vista==='historial'?'on':'')+'" onclick="setAdminMisionesVista(\'historial\')">🕘 Historial</button></div>';
   const resumen='<div class="stats"><div><b>'+propuestasPend.length+'</b><span>Propuestas por revisar</span></div><div><b>'+pendientesList.length+'</b><span>Entregas por validar</span></div><div><b>'+MISIONES.length+'</b><span>Misiones creadas</span></div><div><b>'+propuestasHist.length+'</b><span>Propuestas resueltas</span></div></div>';
   return '<div class="card"><h2 style="margin-top:0">🗂️ Centro de gestión de misiones</h2><p class="mute">Administra cada etapa por separado: propuestas de creadores, entregas de usuarios, catálogo de misiones e historial. Cada solicitud queda identificada por persona, misión y fecha.</p></div>'+resumen+tabs+contenido;
+}
+
+async function enviarRecordatorioMision(misionId){
+  if(!S || !S.a) return;
+  const m = (MISIONES || []).find(x => String(x.id) === String(misionId));
+  if(!m || m.visible === false || estadoAdminMision(m) !== 'activa'){
+    alert('Solo puedes enviar recordatorios de misiones visibles que estén en curso.');
+    return;
+  }
+  const tipo = document.getElementById('m-recordatorio-'+Number(misionId))?.value || 'inscripcion';
+  const etiquetas = {
+    inscripcion: 'invitar a inscribirse',
+    participar: 'invitar a participar',
+    completar: 'recordar que completen la misión'
+  };
+  const destino = m.asignacion_tipo === 'algunos'
+    ? (m.asignados_cedulas || []).map(String)
+    : [];
+  const cantidad = m.asignacion_tipo === 'algunos' ? destino.length : ((D && D.usuarios) || []).length;
+  if(!cantidad){
+    alert('No hay usuarios asignados a esta misión para notificar.');
+    return;
+  }
+  if(!confirm('¿Enviar un recordatorio para '+etiquetas[tipo]+' en "'+m.titulo+'" a '+cantidad+' usuario(s) asignado(s)? Se mostrará una alerta con sonido a quienes estén conectados.')) return;
+  const recordatorioId = 'rem-'+misionId+'-'+Date.now();
+  broadcastEvent('recordatorio_mision', {
+    recordatorio_id: recordatorioId,
+    mision_id: Number(misionId),
+    titulo: m.titulo,
+    tipo,
+    asignacion_tipo: m.asignacion_tipo || 'todos',
+    asignados_cedulas: destino
+  });
+  notify('🔔 Recordatorio enviado', 'Se envió el aviso para "'+m.titulo+'" a los usuarios asignados que estén conectados.', 'success');
 }
 
 async function alternarVisibilidadMision(misionId,visible){
@@ -4641,7 +4697,7 @@ Object.assign(window, {
   editarInd, limpiarInd, guardarInd, toggleTipoMetaForm,
   editarInc, limpiarInc, guardarInc, solicitarValidacionIncentivo, validarIncentivoLider,
   guardarPuntosIncreible, editarPersona, cancelarEditarPersona, guardarPersona, cambiarEquipoPersona,
-  toggleBell, irATabValidacion, toggleSelectorAlgunos, crearMision, aprobarMision, aprobarMisionDirecto, alternarVisibilidadMision,
+  toggleBell, irATabValidacion, toggleSelectorAlgunos, crearMision, aprobarMision, aprobarMisionDirecto, alternarVisibilidadMision, enviarRecordatorioMision,
   agregarOpcionConducta, borrarOpcionConducta, borrarFecha, avisoFecha,
   popTz, popOpenF, popClose, popPost, g, del, evaluar, lote
 });
