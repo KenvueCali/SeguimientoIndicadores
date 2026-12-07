@@ -171,7 +171,7 @@
   function editPhrase(id){const p=(adminState?.phrases||[]).find(x=>x.id===id);if(!p)return;editPhraseId=id;$('mg-phrase-id').value=id;$('mg-phrase-text').value=p.phrase;$('mg-phrase-order').value=p.order;$('mg-phrase-text').focus();}
   async function togglePhrase(id,active){const p=(adminState?.phrases||[]).find(x=>x.id===id);if(!p)return;const c=ctx();try{await rpc('mecanografia_admin_frase_guardar',{p_admin:c.S.clave,p_id:id,p_frase:p.phrase,p_orden:p.order,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
   function resetPhrase(){editPhraseId=null;const id=$('mg-phrase-id');if(id)id.value='';const t=$('mg-phrase-text');if(t)t.value='';const o=$('mg-phrase-order');if(o)o.value=String((adminState?.phrases||[]).length+1);}
-  const validGames=['flappybird','typing','puzzle','pacman'];
+  const validGames=['flappybird','typing','puzzle','pacman','stop'];
   let selectedGame=(()=>{try{const saved=sessionStorage.getItem('kingo-sala-juego-activo');return validGames.includes(saved)?saved:'flappybird';}catch(_){return 'flappybird';}})();
   // La sincronización de fondo no debe reconstruir el DOM mientras un juego está visible.
   // Esto mantiene vivo el iframe de Pac-Man y evita reiniciar cualquier juego seleccionado.
@@ -185,7 +185,7 @@
     const nextGame=validGames.includes(game)?game:'flappybird';
     const changed=nextGame!==selectedGame;selectedGame=nextGame;
     try{sessionStorage.setItem('kingo-sala-juego-activo',selectedGame);}catch(_){}
-    const panels={flappybird:$('sj-game-flappybird'),typing:$('sj-game-typing'),puzzle:$('sj-game-puzzle'),pacman:$('sj-game-pacman')};
+    const panels={flappybird:$('sj-game-flappybird'),typing:$('sj-game-typing'),puzzle:$('sj-game-puzzle'),pacman:$('sj-game-pacman'),stop:$('sj-game-stop')};
     Object.entries(panels).forEach(([id,el])=>{if(el)el.style.display=selectedGame===id?'':'none';});
     document.querySelectorAll('[data-sj-game]').forEach(btn=>{
       const active=btn.getAttribute('data-sj-game')===selectedGame;
@@ -197,6 +197,7 @@
     });
     if(selectedGame==='typing'&&changed)loadUser().catch(e=>feedback('No se pudo cargar el reto: '+e.message,true));
     if(selectedGame==='puzzle'&&changed)window.rompecabezasLoadUser?.();
+    if(selectedGame==='stop'&&changed)window.kingoStopLoad?.();
 
   }
   const oldUserHtml=window.salaJuegosHtml;
@@ -212,14 +213,16 @@
       btn('typing','⌨️','Reto de Mecanografía','Escribe y gana puntos')+
       btn('puzzle','🧩','Rompecabezas','Arma imágenes y gana puntos')+
       btn('pacman','🟡','Pac-Man','Arcade clásico de laberinto')+
+      btn('stop','🛑','STOP','Juega en equipo y suma puntos')+
       '</div></section>'+
       panel('flappybird',oldUserHtml())+
       panel('typing',userPanel())+
       panel('puzzle','<section class="card" id="rp-root"><p class="mute">Selecciona Rompecabezas para cargar los niveles.</p></section>')+
-      panel('pacman','<section class="card" style="padding:0;overflow:hidden"><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-audio-transition" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;background:#000" allow="fullscreen"></iframe></section>');
+      panel('pacman','<section class="card" style="padding:0;overflow:hidden"><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-audio-transition" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;background:#000" allow="fullscreen"></iframe></section>')+
+      panel('stop','<section class="card" id="stop-root"><p class="mute">Cargando STOP…</p></section>');
   };
   const oldUserInit=window.salaJuegosInit;
-  if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();};
+  if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();if(selectedGame==='stop')await window.kingoStopLoad?.();};
   let adminPanelReloading=false;
   const adminPanelObserver=new MutationObserver(()=>{
     const host=$('sj-admin-content');
