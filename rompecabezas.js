@@ -114,7 +114,7 @@
   function place(slot){
     if(!game||game.completed)return;
     const current=game.slotToPiece[slot];
-    if(game.selectedPiece===null){if(current!==null){game.slotToPiece[slot]=null;game.trayOrder.push(current);}renderGame();return;}
+    if(game.selectedPiece===null){if(current!==null){game.slotToPiece[slot]=null;game.trayOrder.push(current);renderGame();scheduleSave();return;}renderGame();return;}
     const piece=game.selectedPiece;
     const previous=game.slotToPiece.indexOf(piece);
     if(previous===slot){game.selectedPiece=null;renderGame();return;}
