@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pac-Man · KinGo</title>
+<style>
+:root{color-scheme:dark;--blue:#2121DE;--yellow:#FFFF00;--peach:#FFB8AE}
+*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font:15px Arial,sans-serif}
+#app{max-width:900px;margin:auto;padding:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:clamp(22px,4vw,32px);margin:0;color:var(--yellow);letter-spacing:2px}
+.stats{display:flex;gap:20px;flex-wrap:wrap;font-weight:800}.stats span{color:#aaa;font-size:11px;display:block;letter-spacing:1px}.stats b{font-size:20px;color:#fff}
+.game-wrap{display:flex;justify-content:center;align-items:center;background:#000;border:1px solid #19196f;border-radius:12px;padding:8px;overflow:hidden}
+canvas{display:block;width:min(100%,560px);height:auto;image-rendering:pixelated;touch-action:none}
+.controls{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px}
+button{border:1px solid #555;background:#171717;color:#fff;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer}
+button.primary{background:#e6d900;color:#000;border-color:#fff000}button:disabled{opacity:.5;cursor:not-allowed}
+.hint{text-align:center;color:#999;font-size:12px;line-height:1.5}.hidden{display:none!important}
+#admin{max-width:720px;margin:24px auto;padding:18px;border:1px solid var(--blue);border-radius:12px}
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.admin-item{border:1px solid #333;border-radius:10px;padding:12px}.admin-item img{display:block;width:76px;height:76px;object-fit:contain;background:#111;margin:8px 0;border-radius:8px}
+label{display:block;font-weight:700;margin-bottom:6px}input[type=file]{max-width:100%}
+#status{min-height:20px;color:#ffb8ae}.back{margin:0 0 10px}
+</style>
+</head>
+<body>
+<div id="app">
+ <header><h1>ᗧ PAC-MAN</h1><div class="stats">
+  <div><span>SCORE</span><b id="score">0</b></div><div><span>HIGH SCORE</span><b id="high">0</b></div>
+  <div><span>LEVEL</span><b id="level">1</b></div><div><span>LIVES</span><b id="lives">3</b></div>
+ </div></header>
+ <div class="game-wrap"><canvas id="board" width="560" height="620" aria-label="Pac-Man. Usa las flechas o WASD para moverte."></canvas></div>
+ <div class="controls"><button class="primary" id="start">▶ JUGAR</button><button id="pause">Ⅱ PAUSA</button><button id="restart">↻ REINICIAR</button></div>
+ <p class="hint">Flechas o WASD para moverte · P para pausar · Come todos los puntos y evita a los cuatro perseguidores.<br>Las píldoras de poder te permiten comer enemigos durante unos segundos.</p>
+ <div id="admin" class="hidden"><button class="back" id="back">← Volver a Sala de juegos</button><h2>Administración · Personajes enemigos</h2>
+  <p class="hint" style="text-align:left">Carga una imagen PNG, JPG o WebP para cada enemigo. Se optimiza y se guarda para todos los usuarios. Si no cargas una imagen, se muestra el personaje clásico de su color.</p>
+  <div class="admin-grid" id="admin-grid"></div><p id="status" role="status"></p>
+ </div>
+</div>
+<script>
+(()=>{'use strict';
+const qs=new URLSearchParams(location.search),adminMode=qs.get('admin')==='1';
+const $=id=>document.getElementById(id),canvas=$('board'),g=canvas.getContext('2d');
+const TILE=20,COLS=28,ROWS=31,BLUE='#2121DE',PEACH='#FFB8AE',YELLOW='#FFFF00';
+const colors=['#FF0000','#FFB8FF','#00FFFF','#FFB852'];
+const names=['Enemigo 1 · Rojo','Enemigo 2 · Rosa','Enemigo 3 · Cian','Enemigo 4 · Naranja'];
+let customImages=[null,null,null,null],imagesReady=false;
+const appRpc=async(name,args)=>{if(!parent||parent===window||typeof parent.rpc!=='function')throw Error('Abre Pac-Man desde la Sala de juegos para conectar la configuración.');return parent.rpc(name,args)};
+const appContext=()=>parent&&parent!==window&&typeof parent.getSalaJuegosContext==='function'?parent.getSalaJuegosContext():null;
+const imgFromData=(data)=>new Promise(resolve=>{if(!data)return resolve(null);const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=data});
+async function loadImages(){try{const c=appContext();if(!c?.S?.ced)return;const data=await appRpc('pacman_config_usuario',{p_ced:c.S.ced,p_clave:c.S.clave});for(let i=0;i<4;i++)customImages[i]=await imgFromData(data?.images?.[i]||null);}catch(e){console.warn('Pac-Man: no se cargaron imágenes personalizadas',e)}imagesReady=true}
+function compress(file){return new Promise((resolve,reject)=>{if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))return reject(Error('Usa una imagen PNG, JPG o WebP.'));const reader=new FileReader();reader.onerror=()=>reject(Error('No se pudo leer el archivo.'));reader.onload=()=>{const im=new Image();im.onerror=()=>reject(Error('La imagen no es válida.'));im.onload=()=>{const scale=Math.min(1,400/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/webp',.78))};im.src=reader.result};reader.readAsDataURL(file)})}
+async function adminInit(){ $('board').classList.add('hidden');document.querySelector('header').classList.add('hidden');document.querySelector('.controls').classList.add('hidden');document.querySelector('.hint').classList.add('hidden');$('admin').classList.remove('hidden');$('back').onclick=()=>{if(parent&&parent!==window&&parent.salaJuegosClosePacman)parent.salaJuegosClosePacman();else location.href='index.html'};
+ const grid=$('admin-grid');grid.innerHTML=names.map((n,i)=>'<div class="admin-item"><b>'+n+'</b><img id="preview'+i+'" alt="Vista previa"><input type="file" id="file'+i+'" accept="image/png,image/jpeg,image/webp"><button id="save'+i+'" style="margin-top:8px">Guardar imagen</button><p class="hint" style="text-align:left">Color base: '+colors[i]+'</p></div>').join('');
+ try{const c=appContext();if(!c?.S?.a)throw Error('Solo un administrador puede configurar los personajes.');const data=await appRpc('pacman_admin_estado',{p_admin:c.S.clave});for(let i=0;i<4;i++){if(data?.images?.[i])$('preview'+i).src=data.images[i];$('file'+i).addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{const url=await compress(f);$('preview'+i).src=url;$('status').textContent='Imagen preparada. Pulsa Guardar imagen.'; $('save'+i).dataset.image=url}catch(err){$('status').textContent=err.message}});$('save'+i).onclick=async()=>{const url=$('save'+i).dataset.image;if(!url)return $('status').textContent='Selecciona una imagen primero.';try{const c=appContext();await appRpc('pacman_admin_imagen_guardar',{p_admin:c.S.clave,p_enemigo:i+1,p_imagen:url});$('status').textContent=names[i]+' guardado para todos los usuarios.';$('save'+i).dataset.image='';$('file'+i).value=''}catch(err){$('status').textContent='No se pudo guardar: '+err.message}}}}catch(e){$('status').textContent=e.message;grid.innerHTML=''}
+}
+if(adminMode){adminInit();return}
+const MAP=[
+'############################',
+'#............##............#',
+'#.####.#####.##.#####.####.#',
+'#o####.#####.##.#####.####o#',
+'#.####.#####.##.#####.####.#',
+'#..........................#',
+'#.####.##.########.##.####.#',
+'#.####.##.########.##.####.#',
+'#......##....##....##......#',
+'######.#####.##.#####.######',
+'######.#####.##.#####.######',
+'######.##..........##.######',
+'######.##.###--###.##.######',
+'######.##.#......#.##.######',
+'...... ....#......#.... ......',
+'######.##.#......#.##.######',
+'######.##.########.##.######',
+'######.##..........##.######',
+'######.##.########.##.######',
+'#............##............#',
+'#.####.#####.##.#####.####.#',
+'#.####.#####.##.#####.####.#',
+'#o..##................##..o#',
+'###.##.##.########.##.##.###',
+'###.##.##.########.##.##.###',
+'#......##....##....##......#',
+'#.##########.##.##########.#',
+'#..........................#',
+'#.####.#####.##.#####.####.#',
+'#..........................#',
+'############################'
+];
+const maze=MAP.map((row,y)=>Array.from({length:COLS},(_,x)=>{let ch=row[x]||'#';return ch===' '||ch==='-'?'.':ch}));
+function pass(x,y){if(y<0||y>=ROWS)return false;if(x<0||x>=COLS)return y===14;return maze[y][x]!=='#'}
+function resetPellets(){pellets=maze.map(r=>r.map(c=>c==='.'?1:c==='o'?2:0));pelletCount=pellets.flat().reduce((a,b)=>a+b,0)}
+let pellets=[],pelletCount=0,score=0,high=Number(localStorage.getItem('kingo-pacman-high')||0),level=1,lives=3,running=false,paused=false,gameOver=false,last=0,raf=0,powerUntil=0,mode='scatter',modeTime=0,cycleIndex=0,player,ghosts=[];
+const dirs={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1],none:[0,0]};
+const opposite={left:'right',right:'left',up:'down',down:'up'};
+const center=(n)=>Math.round(n-.5)+.5;
+function newPlayer(){return{x:13.5,y:23.5,dir:'left',want:'left',speed:5.1,anim:0}}
+function corners(){return[{x:25.5,y:1.5},{x:1.5,y:1.5},{x:26.5,y:29.5},{x:1.5,y:29.5}]}
+function newGhosts(){const starts=[{x:13.5,y:11.5},{x:12.5,y:14.5},{x:13.5,y:14.5},{x:14.5,y:14.5}];return starts.map((p,i)=>({...p,dir:['left','up','up','up'][i],id:i,mode:'house',release:2+i*2,fright:false}))}
+function resetPositions(){player=newPlayer();ghosts=newGhosts();powerUntil=0;mode='scatter';modeTime=0;cycleIndex=0}
+function tileAt(x,y){return{x:Math.floor(x),y:Math.floor(y)}}
+function canMove(x,y,dir){const d=dirs[dir];if(!d||dir==='none')return false;const nx=Math.floor(x+d[0]*.53),ny=Math.floor(y+d[1]*.53);return pass(nx,ny)}
+function nearCenter(n){return Math.abs((n-Math.floor(n))-.5)<.18}
+function advance(entity,dir,speed,dt){let d=dirs[dir];entity.x+=d[0]*speed*dt;entity.y+=d[1]*speed*dt;if(entity.y===14.5&&entity.x<-.3)entity.x=COLS+.3;if(entity.y===14.5&&entity.x>COLS+.3)entity.x=-.3;entity.x=Math.max(-.45,Math.min(COLS-.55,entity.x))}
+function movePlayer(dt){const p=player;if(nearCenter(p.x)&&nearCenter(p.y)){p.x=center(p.x);p.y=center(p.y);if(canMove(p.x,p.y,p.want))p.dir=p.want;if(!canMove(p.x,p.y,p.dir))p.dir='none'}advance(p,p.dir,p.speed,dt);p.anim+=dt*13;const t=tileAt(p.x,p.y);if(t.x>=0&&t.x<COLS&&t.y>=0&&t.y<ROWS&&pellets[t.y][t.x]){if(pellets[t.y][t.x]===1)score+=10;else{score+=50;const duration=Math.max(0,7-(level-1)*.38);if(duration>0)powerUntil=performance.now()+duration*1000;ghosts.forEach((gh,i)=>{if(gh.mode!=='eyes')gh.fright=true})}pellets[t.y][t.x]=0;pelletCount--;updateHud();if(pelletCount<=0)nextLevel()}}
+function bfsNext(start,target,ghost){const sx=Math.floor(start.x),sy=Math.floor(start.y),tx=Math.max(0,Math.min(COLS-1,Math.floor(target.x))),ty=Math.max(0,Math.min(ROWS-1,Math.floor(target.y)));if(sx===tx&&sy===ty)return ghost.dir;const q=[[sx,sy,null]],seen=new Set([sx+','+sy]);let qi=0;while(qi<q.length){const [x,y,first]=q[qi++];for(const [name,d] of Object.entries(dirs)){if(name==='none'||name===opposite[ghost.dir])continue;let nx=x+d[0],ny=y+d[1];if(ny===14&&nx<0)nx=COLS-1;if(ny===14&&nx>=COLS)nx=0;if(!pass(nx,ny))continue;const key=nx+','+ny;if(seen.has(key))continue;const f=first||name;if(nx===tx&&ny===ty)return f;seen.add(key);q.push([nx,ny,f])}}return ghost.dir}
+function playerAhead(n){const d=dirs[player.dir];return{x:player.x+d[0]*n,y:player.y+d[1]*n}}
+function ghostTarget(gh){const c=corners()[gh.id],p={x:player.x,y:player.y};if(mode==='scatter')return c;if(gh.id===0)return p;if(gh.id===1)return playerAhead(4);if(gh.id===2){const a=playerAhead(2),red=ghosts[0];return{x:a.x+(a.x-red.x)*2,y:a.y+(a.y-red.y)*2}}const dist=Math.hypot(gh.x-p.x,gh.y-p.y);return dist<8?c:p}
+function updateMode(dt){modeTime+=dt;const scatter=Math.max(1.5,7-(level-1)*.35),chase=20;const durations=[scatter,chase,scatter*.55,chase,scatter*.25,Infinity];if(modeTime>=durations[cycleIndex]){modeTime=0;cycleIndex=Math.min(cycleIndex+1,durations.length-1);mode=cycleIndex%2===0?'scatter':'chase'}}
+function moveGhosts(dt){updateMode(dt);const remaining=pelletCount,elroy=remaining<Math.max(20,Math.floor(maze.flat().length*.08));ghosts.forEach((gh)=>{if(gh.mode==='house'){gh.release-=dt;if(gh.release<=0)gh.mode='normal';else{gh.y+=Math.sin(performance.now()/170+gh.id)*.002;return}}if(gh.mode==='eyes'){const home={x:13.5,y:14.5};gh.dir=bfsNext(gh,home,gh);gh.x+=dirs[gh.dir][0]*7*dt;gh.y+=dirs[gh.dir][1]*7*dt;if(Math.hypot(gh.x-home.x,gh.y-home.y)<.5){gh.mode='house';gh.release=1.2;gh.fright=false}return}
+ const atCenter=nearCenter(gh.x)&&nearCenter(gh.y);if(atCenter){gh.x=center(gh.x);gh.y=center(gh.y);const target=ghostTarget(gh);gh.dir=gh.fright?'':bfsNext(gh,target,gh);if(gh.fright){const opts=Object.keys(dirs).filter(k=>k!=='none'&&k!==opposite[gh.dir]&&canMove(gh.x,gh.y,k));gh.dir=opts[Math.floor(Math.random()*Math.max(1,opts.length))]||gh.dir}}
+ let speed=2.75+(level-1)*.12;if(gh.id===0&&elroy)speed+=.65+(level-1)*.035;if(gh.fright)speed*=.58;advance(gh,gh.dir,speed,dt);
+ if(Math.hypot(gh.x-player.x,gh.y-player.y)<.55){if(gh.fright&&performance.now()<powerUntil){score+=200;gh.mode='eyes';gh.fright=false;updateHud()}else if(gh.mode!=='eyes')loseLife()}
+ })}
+function loseLife(){if(!running)return;lives--;updateHud();if(lives<=0){endGame();return}resetPositions()}
+function nextLevel(){level++;resetPellets();resetPositions();updateHud()}
+function updateHud(){$('score').textContent=score;$('high').textContent=high;$('level').textContent=level;$('lives').textContent='♥ '.repeat(lives).trim()||'0'}
+function drawWall(x,y){const px=x*TILE,py=y*TILE;g.strokeStyle=BLUE;g.lineWidth=2;g.strokeRect(px+1,py+1,TILE-2,TILE-2);g.strokeStyle='#5555ff';g.lineWidth=1;g.strokeRect(px+4,py+4,TILE-8,TILE-8)}
+function draw(){g.fillStyle='#000';g.fillRect(0,0,canvas.width,canvas.height);for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){if(maze[y][x]==='#')drawWall(x,y);else if(pellets[y][x]){g.fillStyle=PEACH;g.beginPath();const big=pellets[y][x]===2;g.arc(x*TILE+10,y*TILE+10,big?5.4:2.1,0,Math.PI*2);g.fill()}}
+ const blink=Math.floor(performance.now()/260)%2===0; if(blink)for(const [x,y] of [[1.5,3.5],[26.5,3.5],[1.5,27.5],[26.5,27.5]]){g.fillStyle=PEACH;g.beginPath();g.arc(x*TILE,y*TILE,6,0,Math.PI*2);g.fill()}
+ drawPlayer();ghosts.forEach(drawGhost);
+ if(!running){g.fillStyle='rgba(0,0,0,.65)';g.fillRect(0,260,560,100);g.fillStyle=YELLOW;g.textAlign='center';g.font='bold 26px Arial';g.fillText(gameOver?'GAME OVER':'READY!',280,302);g.fillStyle='#fff';g.font='14px Arial';g.fillText(gameOver?'Pulsa JUGAR para volver a intentarlo':'Pulsa JUGAR para comenzar',280,330)}
+ if(paused){g.fillStyle='rgba(0,0,0,.7)';g.fillRect(0,260,560,100);g.fillStyle=YELLOW;g.textAlign='center';g.font='bold 26px Arial';g.fillText('PAUSA',280,318)}
+}
+function drawPlayer(){const x=player.x*TILE,y=player.y*TILE,r=8.5;const mouth=(Math.sin(player.anim)+1)*.19+.025;const angle={right:0,left:Math.PI,up:-Math.PI/2,down:Math.PI/2,none:0}[player.dir];g.fillStyle=YELLOW;g.beginPath();g.moveTo(x,y);g.arc(x,y,r,angle+mouth,angle+Math.PI*2-mouth);g.closePath();g.fill()}
+function drawGhost(gh){const x=gh.x*TILE,y=gh.y*TILE,r=8.5;const vulnerable=gh.fright&&performance.now()<powerUntil;const im=customImages[gh.id];if(im&&gh.mode!=='eyes'&&!vulnerable){g.drawImage(im,x-r,y-r,r*2,r*2);return}const color=vulnerable?'#2121FF':colors[gh.id];if(gh.mode==='eyes'){g.fillStyle='#fff';g.beginPath();g.arc(x-3,y-1,3.4,0,7);g.arc(x+3,y-1,3.4,0,7);g.fill();g.fillStyle='#111';g.fillRect(x-3,y-1,2,3);g.fillRect(x+3,y-1,2,3);return}g.fillStyle=color;g.beginPath();g.arc(x,y-1,r,Math.PI,0);g.lineTo(x+r,y+8);for(let i=0;i<3;i++){g.lineTo(x+r-(i*6+3),y+5);g.lineTo(x+r-(i*6+6),y+8)}g.lineTo(x-r,y+8);g.closePath();g.fill();g.fillStyle='#fff';g.beginPath();g.arc(x-3,y-2,3,0,7);g.arc(x+3,y-2,3,0,7);g.fill();g.fillStyle='#111';g.beginPath();g.arc(x-3,y-2,1.3,0,7);g.arc(x+3,y-2,1.3,0,7);g.fill()}
+function frame(now){if(!running||paused)return;const dt=Math.min(.04,(now-last)/1000||0);last=now;if(powerUntil&&now>powerUntil){ghosts.forEach(gh=>gh.fright=false);powerUntil=0}movePlayer(dt);moveGhosts(dt);draw();raf=requestAnimationFrame(frame)}
+function start(){if(gameOver){score=0;level=1;lives=3;gameOver=false;resetPellets();resetPositions();updateHud()}if(!running){running=true;paused=false;$('start').textContent='▶ EN CURSO';last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}}
+function pause(){if(!running)return;paused=!paused;$('pause').textContent=paused?'▶ CONTINUAR':'Ⅱ PAUSA';if(paused)cancelAnimationFrame(raf);else{last=performance.now();raf=requestAnimationFrame(frame)}draw()}
+function endGame(){running=false;paused=false;gameOver=true;cancelAnimationFrame(raf);if(score>high){high=score;localStorage.setItem('kingo-pacman-high',String(high))}$('start').textContent='↻ VOLVER A JUGAR';updateHud();draw()}
+function resetGame(){running=false;paused=false;gameOver=false;score=0;level=1;lives=3;resetPellets();resetPositions();$('start').textContent='▶ JUGAR';$('pause').textContent='Ⅱ PAUSA';updateHud();draw()}
+function setDirection(dir){player.want=dir}
+window.addEventListener('keydown',e=>{const map={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down'};if(map[e.key]){e.preventDefault();setDirection(map[e.key]);if(!running)start()}if(e.key.toLowerCase()==='p'){e.preventDefault();pause()}});
+$('start').onclick=start;$('pause').onclick=pause;$('restart').onclick=resetGame;
+canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,dx=x-.5,dy=y-.5;setDirection(Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down'));if(!running)start()});
+resetPellets();resetPositions();updateHud();draw();loadImages();
+})();
+</script>
+</body></html>
