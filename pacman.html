@@ -89,6 +89,7 @@ const MAP=[
 '############################'
 ];
 const maze=MAP.map((row,y)=>Array.from({length:COLS},(_,x)=>{let ch=row[x]||'#';return ch===' '||ch==='-'?'.':ch}));
+[20,21,23,24,25,26].forEach(y=>{maze[y][13]='.';maze[y][14]='.'});
 function pass(x,y){if(y<0||y>=ROWS)return false;if(x<0||x>=COLS)return y===14;return maze[y][x]!=='#'}
 function resetPellets(){pellets=maze.map(r=>r.map(c=>c==='.'?1:c==='o'?2:0));pelletCount=pellets.flat().reduce((a,b)=>a+b,0)}
 let pellets=[],pelletCount=0,score=0,high=Number(localStorage.getItem('kingo-pacman-high')||0),level=1,lives=3,running=false,paused=false,gameOver=false,last=0,raf=0,powerUntil=0,mode='scatter',modeTime=0,cycleIndex=0,player,ghosts=[];
