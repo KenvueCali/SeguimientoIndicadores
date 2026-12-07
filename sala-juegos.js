@@ -90,7 +90,7 @@
         <div class="row" style="gap:6px"><button type="button" class="sec" onclick="salaJuegosAdminToggleBird('${b.id}',${!b.active})">${b.active?'Ocultar':'Publicar'}</button><button type="button" class="sec" style="color:var(--coral)" onclick="salaJuegosAdminDeleteBird('${b.id}')">Eliminar</button></div>
       </div>`).join(''):'<p class="mute">Todavía no hay imágenes. Agrega la primera arriba.</p>'}
     </div>
-    <div class="card"><h2 style="margin-top:0">🟡 Pac-Man · Personajes</h2><p class="mute">Carga las imágenes personalizadas de los cuatro enemigos. Los cambios se guardan para todos los usuarios.</p><iframe title="Administración de Pac-Man" src="pacman.html?admin=1&v=20261208-5" style="display:block;width:100%;height:850px;border:0;border-radius:10px;background:#000"></iframe></div>\n    <div class="card"><h2 style="margin-top:0">🏆 Récords de usuarios</h2>
+    <div class="card"><h2 style="margin-top:0">🟡 Pac-Man · Personajes</h2><p class="mute">Carga las imágenes personalizadas de los cuatro enemigos. Los cambios se guardan para todos los usuarios.</p><iframe title="Administración de Pac-Man" src="pacman.html?admin=1&v=20261208-audio-transition" style="display:block;width:100%;height:850px;border:0;border-radius:10px;background:#000"></iframe></div>\n    <div class="card"><h2 style="margin-top:0">🏆 Récords de usuarios</h2>
       ${a.records.length?a.records.slice(0,20).map((r,i)=>`<div class="rk"><span class="n">${i+1}</span><span>${esc(r.nombre)}</span><span><b>${r.record}</b> · ${r.points} pts</span></div>`).join(''):'<p class="mute">Aún no hay partidas registradas.</p>'}
     </div>`;
   }
