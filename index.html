@@ -703,6 +703,8 @@ async function rpc(fn,body){
       const err=new Error((j&&j.message)||'Error de conexión');
       if(!isStop||![408,429,500,502,503,504].includes(r.status)||attempt===maxAttempts-1)throw err;
       lastError=err;
+      // Fall through to the bounded backoff below for transient server responses.
+
     }catch(e){
       lastError=e;
       const retryable=isStop&&(e?.name==='AbortError'||e instanceof TypeError||/network|fetch|timeout|temporar/i.test(String(e?.message||'')));
