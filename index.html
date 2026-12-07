@@ -681,24 +681,32 @@ let bellOpen=false;
 let editIndId=null, editIncId=null, editUsrCed=null;
 let pollTimer=null, clockTimer=null, misionAlertTimer=null, rtChannel=null, syncDebounce=null, lastSignature=null;
 let rtConnected=false;
-let syncInFlight=false, pendingSyncRender=false, syncRenderTimer=null;
+let syncInFlight=false, pendingSyncRender=false, syncRenderTimer=null, lastUserInteractionAt=0;
 function isUserEditing(){
   const el=document.activeElement;
   return !!(el && (el.matches?.('input,textarea,select') || el.isContentEditable));
 }
 function canApplyBackgroundRender(){
-  return !window.salaJuegosIsActive?.() && !document.hidden && !isUserEditing();
+  return !window.salaJuegosIsActive?.() && !document.hidden && !isUserEditing()
+    && (Date.now()-lastUserInteractionAt)>1800;
 }
 function flushPendingSyncRender(){
-  if(!pendingSyncRender || !S || !canApplyBackgroundRender()) return;
+  if(!pendingSyncRender || !S || document.hidden || window.salaJuegosIsActive?.()) return;
   if(syncRenderTimer) clearTimeout(syncRenderTimer);
   syncRenderTimer=setTimeout(()=>{
     syncRenderTimer=null;
-    if(!pendingSyncRender || !S || !canApplyBackgroundRender()) return;
+    if(!pendingSyncRender || !S) return;
+    if(!canApplyBackgroundRender()){
+      flushPendingSyncRender();
+      return;
+    }
     pendingSyncRender=false;
     draw();
-  },450);
+  },650);
 }
+['pointerdown','keydown','input','wheel','touchstart'].forEach(evt=>{
+  document.addEventListener(evt,()=>{ lastUserInteractionAt=Date.now(); },{capture:true,passive:true});
+});
 document.addEventListener('focusout',()=>setTimeout(flushPendingSyncRender,80),true);
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden) flushPendingSyncRender();
