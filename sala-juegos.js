@@ -41,8 +41,8 @@
         </div>
       </div>
       <div class="row" style="padding:12px 4px 2px">
-        <span class="mute">Control: clic del mouse o tecla S</span>
-        <button id="sj-start" type="button" onclick="salaJuegosStart()">▶ Jugar</button>
+        <span class="mute">Control: clic / S para volar · P para pausar o continuar</span>
+        <div class="row" style="gap:6px"><button id="sj-pause" class="sec" type="button" onclick="salaJuegosPauseToggle()" disabled>⏸ Pausar (P)</button><button id="sj-start" type="button" onclick="salaJuegosStart()">▶ Jugar</button></div>
       </div>
       <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos. Máximo: 100 puntos de recompensa al día.</p>
     </div>
@@ -116,13 +116,18 @@
   function renderCanvas(){
     canvas=$('sj-canvas'); if(!canvas)return;
     ctx=canvas.getContext('2d'); drawIdle();
-    canvas.onmousedown=e=>{e.preventDefault();if(game&&game.running)flap();};canvas.style.cursor='pointer';
+    canvas.onmousedown=e=>{e.preventDefault();if(game&&game.running&&!game.paused)flap();};canvas.style.cursor='pointer';
   }
   document.addEventListener('keydown',e=>{
-    if(String(e.key||'').toLowerCase()!=='s'||e.repeat||!game||!game.running)return;
+    const key=String(e.key||'').toLowerCase();
     const target=e.target;
-    if(target&&(/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)||target.isContentEditable))return;
-    e.preventDefault();flap();
+    if(target&&(/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)||target.isContentEditable))return;
+    if(key==='p'&&!e.repeat&&game&&game.running){
+      e.preventDefault();togglePause();return;
+    }
+    if(key==='s'&&!e.repeat&&game&&game.running&&!game.paused){
+      e.preventDefault();flap();
+    }
   });
   function loadPipeImages(config){
     pipeTopImage=null;pipeBottomImage=null;
@@ -152,14 +157,34 @@
     if(b&&b.image){const im=new Image();im.onload=()=>{birdImage=im;drawIdle();};im.src=b.image;}
     else drawIdle();
   }
-  function sound(type){if(!soundEnabled)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime;const cfg={flap:[520,.07,'sine',.045],pass:[760,.11,'triangle',.06],score:[980,.14,'sine',.07],hit:[150,.24,'sawtooth',.08],start:[640,.09,'sine',.04]};const v=cfg[type]||cfg.flap;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=v[2];o.frequency.setValueAtTime(v[0],now);if(type==='hit')o.frequency.exponentialRampToValueAtTime(65,now+v[1]);if(type==='score')o.frequency.exponentialRampToValueAtTime(1350,now+v[1]);g.gain.setValueAtTime(v[3],now);g.gain.exponentialRampToValueAtTime(.001,now+v[1]);o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+v[1]);}catch(e){}}function toggleSound(){soundEnabled=!soundEnabled;const b=$('sj-sound-toggle');if(b)b.textContent=soundEnabled?'🔊 Sonidos activados':'🔇 Sonidos desactivados';if(soundEnabled)sound('start');}function flap(){if(!game||!game.running)return;game.vy=-7.1;sound('flap');}
+  function sound(type){if(!soundEnabled)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime;const cfg={flap:[520,.07,'sine',.045],pass:[760,.11,'triangle',.06],score:[980,.14,'sine',.07],hit:[150,.24,'sawtooth',.08],start:[640,.09,'sine',.04]};const v=cfg[type]||cfg.flap;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=v[2];o.frequency.setValueAtTime(v[0],now);if(type==='hit')o.frequency.exponentialRampToValueAtTime(65,now+v[1]);if(type==='score')o.frequency.exponentialRampToValueAtTime(1350,now+v[1]);g.gain.setValueAtTime(v[3],now);g.gain.exponentialRampToValueAtTime(.001,now+v[1]);o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+v[1]);}catch(e){}}function toggleSound(){soundEnabled=!soundEnabled;const b=$('sj-sound-toggle');if(b)b.textContent=soundEnabled?'🔊 Sonidos activados':'🔇 Sonidos desactivados';if(soundEnabled)sound('start');}function flap(){if(!game||!game.running||game.paused)return;game.vy=-7.1;sound('flap');}
+  function togglePause(){
+    if(!game||!game.running||game.finishing)return;
+    game.paused=!game.paused;
+    const overlay=$('sj-overlay'),button=$('sj-pause');
+    if(game.paused){
+      cancelAnimationFrame(raf);
+      drawFrame();
+      if(overlay){overlay.style.display='flex';overlay.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:20px 26px;border-radius:16px;max-width:330px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><div style="font-size:2rem">⏸️</div><b>Partida pausada</b><div style="font-size:.92rem;margin-top:5px">Tu recorrido está guardado en pantalla. Pulsa <b>P</b> para continuar cuando estés listo.</div><div style="font-size:1.05rem;margin-top:8px">Puntaje actual: <b>'+game.score+'</b></div></div>';}
+      if(button){button.textContent='▶ Continuar (P)';button.disabled=false;}
+      setText('sj-message','Partida pausada. Pulsa P o Continuar para retomar exactamente donde quedaste.');
+    }else{
+      game.lastTime=0;
+      if(overlay)overlay.style.display='none';
+      if(button){button.textContent='⏸ Pausar (P)';button.disabled=false;}
+      setText('sj-message','¡Seguimos! Tu recorrido continúa desde el mismo punto.');
+      cancelAnimationFrame(raf);loop();
+    }
+  }
+  function pauseToggle(){togglePause();}
   async function start(){
     if(game&&game.running)return;
     const c=context();if(!c?.S)return;
     const button=$('sj-start');if(button){button.disabled=true;button.textContent='Preparando…';}
     try{
       sessionId=await window.rpc('sala_juegos_iniciar_partida',{p_ced:c.S.ced,p_clave:c.S.clave});
-      game={running:true,finishing:false,score:0,vy:0,y:190,frame:0,spawnClock:0,pipes:[],lastTime:0};sound('start');
+      game={running:true,paused:false,finishing:false,score:0,vy:0,y:190,frame:0,spawnClock:0,pipes:[],lastTime:0};sound('start');
+      const pauseButton=$('sj-pause');if(pauseButton){pauseButton.disabled=false;pauseButton.textContent='⏸ Pausar (P)';}
       const ov=$('sj-overlay');if(ov)ov.style.display='none';
       setText('sj-message','¡A volar! Haz clic con el botón izquierdo del mouse sobre el juego para impulsarte.');
       if(button){button.disabled=false;button.textContent='Partida en curso';button.blur();}
@@ -167,7 +192,7 @@
     }catch(e){if(button){button.disabled=false;button.textContent='▶ Jugar';}alert(e.message||'No se pudo iniciar la partida.');}
   }
   function loop(timestamp=0){
-    if(!game||!game.running||game.finishing)return;
+    if(!game||!game.running||game.finishing||game.paused)return;
     const w=canvas.width,h=canvas.height;
     const elapsed=game.lastTime?Math.min((timestamp-game.lastTime)/16.667,2):1;
     game.lastTime=timestamp;game.frame+=elapsed;
@@ -245,7 +270,8 @@
     ctx.fillStyle='#17384a';ctx.font='800 48px system-ui';ctx.textAlign='center';ctx.fillText(String(game.score),w/2,65);
   }
   async function endGame(){
-    game.running=false;game.finishing=true;cancelAnimationFrame(raf);sound('hit');
+    game.running=false;game.paused=false;game.finishing=true;cancelAnimationFrame(raf);sound('hit');
+    const pauseButton=$('sj-pause');if(pauseButton){pauseButton.disabled=true;pauseButton.textContent='⏸ Pausar (P)';}
     const score=game.score;const button=$('sj-start');if(button){button.disabled=true;button.textContent='Guardando…';}
     const ov=$('sj-overlay');if(ov){ov.style.display='flex';ov.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:18px 24px;border-radius:16px;max-width:330px"><div style="font-size:2rem">💥</div><b>¡Fin de la partida!</b><div style="font-size:1.1rem;margin:6px 0">Puntaje: '+score+'</div><div class="mute">Guardando tu resultado…</div></div>';}
     try{
@@ -411,6 +437,7 @@
   window.salaJuegosAdminInit=async function(){try{await adminLoad();}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
   window.salaJuegosStart=start;
   window.salaJuegosSelectBird=selectBird;
+  window.salaJuegosPauseToggle=pauseToggle;
   
   
   window.salaJuegosAdminPreview=adminPreview;window.salaJuegosAdminDragOver=adminDragOver;window.salaJuegosAdminDragLeave=adminDragLeave;window.salaJuegosAdminDrop=adminDrop;window.salaJuegosToggleSound=toggleSound;window.salaJuegosAdminSaveLevel=saveLevel;window.salaJuegosAdminEditLevel=editLevel;window.salaJuegosAdminToggleLevel=toggleLevel;window.salaJuegosAdminDeleteLevel=deleteLevel;
