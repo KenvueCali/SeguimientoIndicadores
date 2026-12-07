@@ -173,6 +173,14 @@
   function resetPhrase(){editPhraseId=null;const id=$('mg-phrase-id');if(id)id.value='';const t=$('mg-phrase-text');if(t)t.value='';const o=$('mg-phrase-order');if(o)o.value=String((adminState?.phrases||[]).length+1);}
   const validGames=['flappybird','typing','puzzle','pacman'];
   let selectedGame=(()=>{try{const saved=sessionStorage.getItem('kingo-sala-juego-activo');return validGames.includes(saved)?saved:'flappybird';}catch(_){return 'flappybird';}})();
+  // La sincronización de fondo no debe reconstruir el DOM mientras un juego está visible.
+  // Esto mantiene vivo el iframe de Pac-Man y evita reiniciar cualquier juego seleccionado.
+  const previousGameActivity=window.salaJuegosIsActive;
+  window.salaJuegosIsActive=()=>{
+    const panel=document.getElementById('sj-game-'+selectedGame);
+    const selectedPanelVisible=!!panel&&panel.style.display!=='none'&&panel.getClientRects().length>0;
+    return selectedPanelVisible||!!previousGameActivity?.();
+  };
   function showGame(game){
     const nextGame=validGames.includes(game)?game:'flappybird';
     const changed=nextGame!==selectedGame;selectedGame=nextGame;
