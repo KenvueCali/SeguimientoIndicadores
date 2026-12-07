@@ -690,7 +690,8 @@ async function rpc(fn,body){
     rpcName='sala_juegos_iniciar_nivel';
     rpcBody={...body,p_nivel_id:window.__sjKenvueSelectedLevelId};
   }
-  const isStop=String(rpcName).startsWith('stop_');
+  const retrySafeStop=['stop_estado','stop_listar_invitaciones','stop_config_juego','stop_buscar_codigo','stop_unirse_sala','stop_guardar_respuestas','stop_votar'].includes(rpcName);
+  const isStop=retrySafeStop;
   const maxAttempts=isStop?3:1;
   let lastError=null;
   for(let attempt=0;attempt<maxAttempts;attempt++){
