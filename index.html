@@ -379,6 +379,7 @@ const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6
 const sb = createClient(URL_, KEY, {
   realtime: { params: { eventsPerSecond: 20 } }
 });
+window.__kingoSb=sb;
 
 const EQUIPOS = {
   tradicional: ['andres reina', 'jefry betancur', 'nikol munoz', 'valentina delgado'],
