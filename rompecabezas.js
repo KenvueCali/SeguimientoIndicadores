@@ -4,7 +4,7 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const ctx=()=>window.getSalaJuegosContext?.();
   const rpc=(name,args)=>window.rpc(name,args);
-  let userState=null,adminState=null,editLevelId=null,game=null;
+  let userState=null,adminState=null,editLevelId=null,game=null,saveTimer=null,saveInFlight=Promise.resolve();
   function styles(){
     if($('rp-styles'))return;
     const s=document.createElement('style');s.id='rp-styles';
@@ -30,7 +30,8 @@
         const disabled=Number(l.images_count)<1;
         html+='<article class="rp-level"><div class="row"><b>'+esc(l.name)+'</b><span class="tag">'+(l.completed?'✓ Completado':l.active===false?'Inactivo':'Disponible')+'</span></div>';
         html+='<div style="margin:10px 0 7px;font-size:1.55rem">🧩 '+Number(l.pieces)+' fichas</div><div class="mute">'+Number(l.images_count)+' imagen(es) · Recompensa: <b>'+Number(l.points)+' puntos</b></div>';
-        html+='<button type="button" '+(disabled?'disabled':'')+' data-play-level="'+l.id+'" style="width:100%;margin-top:12px">'+(disabled?'Sin imágenes':l.completed?'↻ Repetir nivel':'▶ Comenzar')+'</button>';
+        html+='<button type="button" '+(disabled?'disabled':'')+' data-play-level="'+l.id+'" style="width:100%;margin-top:12px">'+(disabled?'Sin imágenes':l.has_progress?'↩ Continuar partida':l.completed?'↻ Repetir nivel':'▶ Comenzar')+'</button>';
+        if(l.has_progress)html+='<p class="mute" style="margin:7px 0 0">Tienes una partida guardada. Continuarás desde la última ficha ubicada.</p>';
         if(l.completed)html+='<p class="mute" style="margin:7px 0 0">Ya recibiste la recompensa de este nivel. Puedes repetirlo, pero no volverá a sumar puntos.</p>';
         html+='</article>';
       });
@@ -45,7 +46,7 @@
     try{
       const data=await rpc('rompecabezas_iniciar',{p_ced:c.S.ced,p_clave:c.S.clave,p_nivel_id:id});
       const image=new Image();
-      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');game={...data,image,side:n,slotToPiece:Array(Number(data.pieces)).fill(null),trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i)),selectedPiece:null,completed:false,pieceImages:[]};game.pieceImages=Array.from({length:Number(data.pieces)},(_,i)=>makePieceImage(i));renderGame();};
+      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');const restored=Array.isArray(data.solution)?data.solution.map(v=>Number(v)<0?null:Number(v)):Array(Number(data.pieces)).fill(null);game={...data,image,side:n,slotToPiece:restored,trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i).filter(i=>!restored.includes(i))),selectedPiece:null,completed:false,pieceImages:[],saveStatus:'guardado'};game.pieceImages=Array.from({length:Number(data.pieces)},(_,i)=>makePieceImage(i));renderGame();};
       image.onerror=()=>{root.innerHTML='<p class="err">No se pudo cargar la imagen del rompecabezas.</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver</button>';};
       image.src=data.image_data;
     }catch(e){root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver a niveles</button>';}
@@ -72,14 +73,14 @@
     const root=$('rp-root');if(!root||!game)return;
     const n=game.side;
     let html='<div class="row" style="align-items:flex-start"><div><div class="mute">NIVEL · '+esc(game.level_name)+'</div><h2 style="margin:3px 0">🧩 '+esc(game.image_name)+'</h2><p class="mute" style="margin:0">'+n+' × '+n+' · '+game.pieces+' fichas · '+game.points+' puntos al completar</p></div><button type="button" class="sec" onclick="rompecabezasBack()">Salir</button></div>';
-    html+='<div class="rp-help" style="margin:12px 0">Cada ficha es un recorte rectangular de la imagen. Arrástrala al cuadro correspondiente o selecciónala y pulsa el cuadro donde debe ir. Puedes mover las fichas cuando lo necesites.</div>';
+    html+='<div class="rp-help" style="margin:12px 0">Cada ficha es un recorte rectangular de la imagen. Arrástrala al cuadro correspondiente o selecciónala y pulsa el cuadro donde debe ir. Puedes mover las fichas cuando lo necesites. <b>Tu avance se guarda automáticamente.</b></div>';
     html+='<div class="row" style="margin:8px 0"><b>Tablero</b><span class="tag">'+game.slotToPiece.filter((v,i)=>v===i).length+' / '+game.pieces+' correctas</span></div>';
     html+='<div id="rp-board" class="rp-board" style="grid-template-columns:repeat('+n+',minmax(0,1fr));grid-template-rows:repeat('+n+',minmax(0,1fr));aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+'">';
     game.slotToPiece.forEach((piece,i)=>{
       if(piece===null)html+='<button type="button" class="rp-slot" data-slot="'+i+'" aria-label="Cuadro vacío '+(i+1)+'"></button>';
       else html+='<button type="button" draggable="true" class="rp-slot rp-filled" data-slot="'+i+'" data-slot-piece="'+piece+'" aria-label="Mover ficha '+(piece+1)+' desde casilla '+(i+1)+'" style="'+pieceStyle(piece)+'">'+pieceMarkup(piece)+'</button>';
     });
-    html+='</div><div class="row" style="margin-top:16px"><b>Fichas mezcladas</b><span class="mute">'+game.trayOrder.length+' por ubicar</span></div>';
+    html+='</div><div class="row" style="margin-top:8px"><span id="rp-save-status" class="mute" aria-live="polite">'+(game.saveStatus==='guardando'?'Guardando avance…':'✓ Progreso guardado')+'</span><span class="mute">'+game.trayOrder.length+' por ubicar</span></div><div class="row" style="margin-top:16px"><b>Fichas mezcladas</b></div>';
     html+='<div id="rp-tray" class="rp-tray">';
     game.trayOrder.forEach(id=>html+='<button type="button" draggable="true" class="rp-piece '+(game.selectedPiece===id?'selected':'')+'" data-piece="'+id+'" aria-label="Ficha '+(id+1)+'" style="'+pieceStyle(id)+'">'+pieceMarkup(id)+'</button>');
     html+='</div>';
@@ -106,7 +107,7 @@
         const id=Number(raw);if(!Number.isInteger(id))return;
         const from=game.slotToPiece.indexOf(id);
         if(from>=0){game.slotToPiece[from]=null;if(!game.trayOrder.includes(id))game.trayOrder.push(id);}
-        game.selectedPiece=null;renderGame();
+        game.selectedPiece=null;renderGame();scheduleSave();
       });
     }
   }
@@ -123,10 +124,10 @@
     game.slotToPiece[slot]=piece;
     game.selectedPiece=null;
     if(game.slotToPiece.every((v,i)=>v===i)){finishGame();return;}
-    renderGame();
+    renderGame();scheduleSave();
   }
   async function finishGame(){
-    if(!game||game.completed)return;game.completed=true;
+    if(!game||game.completed)return;await saveProgress();game.completed=true;
     const root=$('rp-root');if(root)root.innerHTML='<div class="card" style="text-align:center"><div style="font-size:3rem">🏆</div><h2>¡Rompecabezas completado!</h2><p class="mute">Validando tu resultado y los puntos…</p></div>';
     const c=ctx();
     try{
@@ -136,7 +137,9 @@
       game=null;
     }catch(e){game.completed=false;if(root)root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" onclick="rompecabezasRetryFinish()">Volver a validar</button><button type="button" class="sec" onclick="rompecabezasBack()">Volver a niveles</button>';}
   }
-  function back(){game=null;loadUser();}
+  function scheduleSave(){if(!game||game.completed)return;game.saveStatus='pendiente';const el=$('rp-save-status');if(el)el.textContent='Cambios pendientes de guardar…';if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;saveProgress();},350);}
+  function saveProgress(){if(!game||game.completed)return Promise.resolve();if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}const c=ctx();if(!c?.S?.ced)return Promise.resolve();const snapshot=game.slotToPiece.map(v=>v===null?-1:v);game.saveStatus='guardando';const el=$('rp-save-status');if(el)el.textContent='Guardando avance…';saveInFlight=saveInFlight.catch(()=>{}).then(()=>rpc('rompecabezas_guardar_progreso',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:game.attempt_id,p_solucion:snapshot})).then(()=>{if(game&&game.attempt_id){game.saveStatus='guardado';const status=$('rp-save-status');if(status)status.textContent='✓ Progreso guardado';}}).catch(e=>{if(game){game.saveStatus='error';const status=$('rp-save-status');if(status)status.textContent='No se pudo guardar. Mantén esta pantalla abierta e inténtalo de nuevo.';}console.error('Rompecabezas: error de autoguardado',e);});return saveInFlight;}
+  async function back(){await saveProgress();game=null;loadUser();}
   function retryFinish(){if(game)finishGame();}
   function showReference(){const el=$('rp-reference');if(el)el.style.display=el.style.display==='none'?'block':'none';}
   async function compressImage(file,max,quality){
