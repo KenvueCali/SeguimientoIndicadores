@@ -2864,32 +2864,61 @@ function tiempoRestante(fechaLimite, fechaInicio=''){
   return `Quedan ${hrs}h ${mins}m`;
 }
 
-window.filtroMisionesEstado = window.filtroMisionesEstado || 'todas';
+window.filtroMisionesEstado = window.filtroMisionesEstado || 'activas';
 window.filtroMisionesDificultad = window.filtroMisionesDificultad || 'todas';
 
 // El proyecto usa <script type="module">: los onchange inline no pueden acceder
 // a funciones del módulo. Delegamos el evento para que ambos filtros funcionen.
+document.addEventListener('click', e => {
+  const btn = e.target && e.target.closest ? e.target.closest('[data-mission-view]') : null;
+  if(!btn || !S || S.a) return;
+  const view = btn.getAttribute('data-mission-view');
+  if(!['activas','validacion','completadas','proximas','cerradas'].includes(view)) return;
+  window.filtroMisionesEstado = view;
+  drawUser();
+});
 document.addEventListener('change', e => {
   const el = e.target;
   if(!el || !S || S.a) return;
-  if(el.id === 'filtro-misiones-estado'){
-    window.filtroMisionesEstado = ['todas','completadas','no_completadas'].includes(el.value) ? el.value : 'todas';
-    drawUser();
-  }else if(el.id === 'filtro-misiones-dificultad'){
+  if(el.id === 'filtro-misiones-dificultad'){
     window.filtroMisionesDificultad = ['todas','facil','medio','dificil','extremo'].includes(el.value) ? el.value : 'todas';
     drawUser();
   }
 });
+function categoriaMisionUsuario(m){
+  const now = new Date();
+  if(m._yaValidada || m._est === 'aprobada' || m.completada) return 'completadas';
+  if(m._est === 'pendiente') return 'validacion';
+  if(m._est === 'rechazada' || (m.fecha_limite && new Date(m.fecha_limite) < now)) return 'cerradas';
+  if(m.fecha_inicio && new Date(m.fecha_inicio) > now) return 'proximas';
+  return 'activas';
+}
 function seccionRetosUsuario(){
   const BIGM = 8.64e15;
   const todas = getMisionesVisiblesUsuario();
-  const ef = window.filtroMisionesEstado, df = window.filtroMisionesDificultad;
-  const lista = todas.filter(m => {const ok=!!m._yaValidada||m._est==='aprobada'||!!m.completada;return (ef==='todas'||(ef==='completadas'?ok:!ok))&&(df==='todas'||normalizarDificultadMision(m.dificultad)===df);}).sort((a,b) => prioridadMision(a)-prioridadMision(b)||(a.fecha_limite?new Date(a.fecha_limite).getTime():BIGM)-(b.fecha_limite?new Date(b.fecha_limite).getTime():BIGM));
-  const filtros = '<div class="card" style="margin-bottom:12px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="filtro-misiones-estado">Estado</label><select id="filtro-misiones-estado" ><option value="todas" '+(ef==='todas'?'selected':'')+'>Todas</option><option value="completadas" '+(ef==='completadas'?'selected':'')+'>Completadas</option><option value="no_completadas" '+(ef==='no_completadas'?'selected':'')+'>No completadas</option></select></div><div><label for="filtro-misiones-dificultad">Dificultad</label><select id="filtro-misiones-dificultad" ><option value="todas" '+(df==='todas'?'selected':'')+'>Todos los niveles</option><option value="facil" '+(df==='facil'?'selected':'')+'>🟢 Fácil</option><option value="medio" '+(df==='medio'?'selected':'')+'>🟤 Medio</option><option value="dificil" '+(df==='dificil'?'selected':'')+'>🏆 Difícil</option><option value="extremo" '+(df==='extremo'?'selected':'')+'>💎 Extremo</option></select></div></div><div class="mute" style="font-size:.8rem;margin-top:5px">Mostrando '+lista.length+' de '+todas.length+' misiones</div></div>';
-  if(!todas.length)return filtros+'<div class="card"><p class="mute">No hay misiones para mostrar.</p></div>';
-  if(!lista.length)return filtros+'<div class="card"><p class="mute">No hay misiones que coincidan con esos filtros.</p></div>';
-
-  return filtros + lista.map(m => {
+  const ef = window.filtroMisionesEstado || 'activas';
+  const df = window.filtroMisionesDificultad || 'todas';
+  const q = norm(window.filtroMisionesTexto || '');
+  const conteos = {activas:0,validacion:0,completadas:0,proximas:0,cerradas:0};
+  todas.forEach(m=>{const k=categoriaMisionUsuario(m);conteos[k]=(conteos[k]||0)+1;});
+  const lista = todas.filter(m=>{
+    const categoria=categoriaMisionUsuario(m);
+    const texto=norm([m.titulo,m.descripcion,m.insignia_nombre].join(' '));
+    return categoria===ef && (df==='todas'||normalizarDificultadMision(m.dificultad)===df) && (!q||texto.includes(q));
+  }).sort((a,b)=>(a.fecha_limite?new Date(a.fecha_limite).getTime():BIGM)-(b.fecha_limite?new Date(b.fecha_limite).getTime():BIGM));
+  const tabs = '<div class="tabs" id="misiones-vistas" style="flex-wrap:wrap;margin-bottom:12px">'+
+    '<button type="button" data-mission-view="activas" class="'+(ef==='activas'?'on':'')+'">🟢 Por hacer ('+conteos.activas+')</button>'+
+    '<button type="button" data-mission-view="validacion" class="'+(ef==='validacion'?'on':'')+'">⏳ En revisión ('+conteos.validacion+')</button>'+
+    '<button type="button" data-mission-view="completadas" class="'+(ef==='completadas'?'on':'')+'">🏅 Completadas ('+conteos.completadas+')</button>'+
+    '<button type="button" data-mission-view="proximas" class="'+(ef==='proximas'?'on':'')+'">🗓️ Próximas ('+conteos.proximas+')</button>'+
+    '<button type="button" data-mission-view="cerradas" class="'+(ef==='cerradas'?'on':'')+'">📦 Cerradas ('+conteos.cerradas+')</button></div>';
+  const intro='<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><div><b>🚀 Tus misiones, organizadas por estado</b><p class="mute" style="margin:4px 0 0">Aquí solo aparecen las misiones asignadas a ti y visibles para los usuarios. Una misión está disponible cuando figura en “Por hacer”; las demás se agrupan según su estado.</p></div><div class="tag aceptada">'+todas.length+' en total</div></div></div>';
+  const filtros='<div class="card" style="margin-bottom:12px"><label for="filtro-misiones-texto">Buscar una misión</label><input id="filtro-misiones-texto" value="'+esc(window.filtroMisionesTexto||'')+'" placeholder="Escribe el nombre de una misión..." oninput="window.filtroMisionesTexto=this.value;clearTimeout(window._misionSearchTimer);window._misionSearchTimer=setTimeout(()=>drawUser(),220)"><div style="display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px"><div><label for="filtro-misiones-dificultad">Filtrar por dificultad</label><select id="filtro-misiones-dificultad"><option value="todas" ${df==='todas'?'selected':''}>Todos los niveles</option><option value="facil" ${df==='facil'?'selected':''}>🟢 Fácil</option><option value="medio" ${df==='medio'?'selected':''}>🟤 Medio</option><option value="dificil" ${df==='dificil'?'selected':''}>🏆 Difícil</option><option value="extremo" ${df==='extremo'?'selected':''}>💎 Extremo</option></select></div></div><div class="mute" style="font-size:.8rem;margin-top:6px">Mostrando '+lista.length+' de '+conteos[ef]+' en esta categoría</div></div>';
+  if(!todas.length)return intro+'<div class="card"><p class="mute">Todavía no tienes misiones asignadas y visibles.</p></div>';
+  if(!conteos[ef])return intro+tabs+filtros+'<div class="card"><p class="mute">'+({activas:'¡Excelente! No tienes misiones pendientes por hacer.',validacion:'No tienes misiones esperando validación.',completadas:'Aún no tienes misiones completadas.',proximas:'No hay misiones programadas para más adelante.',cerradas:'No tienes misiones cerradas.'}[ef]||'No hay misiones en esta sección.')+'</p></div>';
+  if(!lista.length)return intro+tabs+filtros+'<div class="card"><p class="mute">No hay misiones que coincidan con la búsqueda o dificultad elegida.</p></div>';
+  return intro+tabs+filtros+
+  return lista.map(m => {
     const now = new Date();
     const noIniciada = !!(m.fecha_inicio && new Date(m.fecha_inicio) > now);
     const completada = !!m._yaValidada || m._est === 'aprobada' || !!m.completada;
