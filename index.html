@@ -4075,7 +4075,7 @@ function tarjetaAdminMision(m,usuariosList){
   const labelEstado=estado==='programada'?'Programada':estado==='vencida'?'Vencida':'Activa';
   const textoBusqueda=[m.id,m.titulo,m.descripcion,...pendientes.map(p=>p.nombre+' '+p.cedula),...completados].join(' ');
   let html='<div class="card reto-card '+(m.obligatoria?'oblig-card':'')+'" data-admin-mision-card data-search="'+esc(textoBusqueda)+'" data-dificultad="'+esc(normalizarDificultadMision(m.dificultad))+'" data-estado="'+estado+'">';
-  html+='<div class="row"><div style="min-width:0"><div><span class="mute">Misión #'+Number(m.id)+'</span> <span class="tag '+(estado==='activa'?'aceptada':estado==='vencida'?'rechazada':'pendiente')+'">'+labelEstado+'</span></div><b>'+esc(m.titulo)+'</b> <span class="tag aprobada">+'+Number(m.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(m.dificultad))+'</span> <span class="tag badge-pill">'+esc(m.insignia_icono||'🏅')+' '+esc(m.insignia_nombre||'Insignia')+'</span> '+(m.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>')+'</div><button type="button" class="sec" style="color:var(--coral)" onclick="g(\'admin_borrar_mision\',{p_id:'+Number(m.id)+'})">Borrar</button></div>';
+  html+='<div class="row"><div style="min-width:0"><div><span class="mute">Misión #'+Number(m.id)+'</span> <span class="tag '+(estado==='activa'?'aceptada':estado==='vencida'?'rechazada':'pendiente')+'">'+labelEstado+'</span> '+(m.visible===false?'<span class="tag rechazada">Oculta para usuarios</span>':'<span class="tag aceptada">Visible para usuarios</span>')+'</div><b>'+esc(m.titulo)+'</b> <span class="tag aprobada">+'+Number(m.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(m.dificultad))+'</span> <span class="tag badge-pill">'+esc(m.insignia_icono||'🏅')+' '+esc(m.insignia_nombre||'Insignia')+'</span> '+(m.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>')+'</div><div class="row"><button type="button" class="sec" onclick="alternarVisibilidadMision('+Number(m.id)+','+(m.visible===false?'true':'false')+')">'+(m.visible===false?'Mostrar misión':'Ocultar misión')+'</button><button type="button" class="sec" style="color:var(--coral)" onclick="g(\\'admin_borrar_mision\\',{p_id:'+Number(m.id)+'})">Borrar</button></div></div>';
   html+='<p class="mute" style="margin:6px 0">'+esc(m.descripcion||'Sin descripción')+'<br><b>'+esc(resumenAsignacion(m))+'</b> · '+esc(resumenVigencia(m.fecha_inicio,m.fecha_limite))+' · '+esc(tiempoRestante(m.fecha_limite,m.fecha_inicio))+'</p>';
   html+='<div class="ind-meta"><span class="pill-ind">📥 '+pendientes.length+' por validar</span><span class="pill-ind">🏅 '+completados.length+' aprobadas</span></div>';
   if(pendientes.length){
@@ -4133,6 +4133,15 @@ function adminMisionesView(){
   return '<div class="card"><h2 style="margin-top:0">🗂️ Centro de gestión de misiones</h2><p class="mute">Administra cada etapa por separado: propuestas de creadores, entregas de usuarios, catálogo de misiones e historial. Cada solicitud queda identificada por persona, misión y fecha.</p></div>'+resumen+tabs+contenido;
 }
 
+async function alternarVisibilidadMision(misionId,visible){
+  if(!confirm('¿'+(visible?'Volver a mostrar':'Ocultar')+' esta misión? '+(visible?'Los usuarios asignados podrán verla nuevamente.':'Dejará de aparecer para los usuarios. Las entregas y puntos ya registrados se conservan.')))return;
+  try{
+    await rpc('admin_mision_visibilidad_guardar',{p_admin:S.clave,p_mision_id:Number(misionId),p_visible:!!visible});
+    await syncState({silent:false,allowNotif:false});
+    notify(visible?'Misión visible':'Misión oculta',visible?'La misión volvió a estar disponible para los usuarios.':'La misión ya no aparece para los usuarios.','success');
+    drawAdmin();
+  }catch(e){alert('No se pudo actualizar la visibilidad: '+e.message)}
+}
 async function crearMision(){
   const titulo = $('#m-tit').value.trim();
   const descripcion = $('#m-desc').value.trim();
@@ -4610,7 +4619,7 @@ Object.assign(window, {
   editarInd, limpiarInd, guardarInd, toggleTipoMetaForm,
   editarInc, limpiarInc, guardarInc, solicitarValidacionIncentivo, validarIncentivoLider,
   guardarPuntosIncreible, editarPersona, cancelarEditarPersona, guardarPersona, cambiarEquipoPersona,
-  toggleBell, irATabValidacion, toggleSelectorAlgunos, crearMision, aprobarMision, aprobarMisionDirecto,
+  toggleBell, irATabValidacion, toggleSelectorAlgunos, crearMision, aprobarMision, aprobarMisionDirecto, alternarVisibilidadMision,
   agregarOpcionConducta, borrarOpcionConducta, borrarFecha, avisoFecha,
   popTz, popOpenF, popClose, popPost, g, del, evaluar, lote
 });
