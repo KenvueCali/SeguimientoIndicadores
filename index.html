@@ -2926,8 +2926,7 @@ function seccionRetosUsuario(){
   if(!todas.length)return intro+'<div class="card"><p class="mute">Todavía no tienes misiones asignadas y visibles.</p></div>';
   if(!conteos[ef])return intro+tabs+filtros+'<div class="card"><p class="mute">'+({activas:'¡Excelente! No tienes misiones pendientes por hacer.',validacion:'No tienes misiones esperando validación.',completadas:'Aún no tienes misiones completadas.',proximas:'No hay misiones programadas para más adelante.',cerradas:'No tienes misiones cerradas.'}[ef]||'No hay misiones en esta sección.')+'</p></div>';
   if(!lista.length)return intro+tabs+filtros+'<div class="card"><p class="mute">No hay misiones que coincidan con la búsqueda o dificultad elegida.</p></div>';
-  return intro+tabs+filtros+
-  return lista.map(m => {
+  return intro+tabs+filtros+ lista.map(m => {
     const now = new Date();
     const noIniciada = !!(m.fecha_inicio && new Date(m.fecha_inicio) > now);
     const completada = !!m._yaValidada || m._est === 'aprobada' || !!m.completada;
