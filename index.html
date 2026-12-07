@@ -368,10 +368,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 <main id="app"></main>
 <script src="sala-juegos.js?v=20261204-level-pipes"></script>
 <script src="sala-juegos-kenvue.js?v=20261204-level-pipes"></script>
-<script src="mecanografia.js?v=20261207-stop-visible-1"></script>
+<script src="mecanografia.js?v=20261207-visible-1"></script>
 <script src="rompecabezas.js?v=20261207-autosave-3"></script>
 <script src="sala-juegos-admin.js?v=20261204-1"></script>
-<script src="stop.js?v=20261207-stop-multiplayer-fix-2"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -720,30 +719,10 @@ async function rpc(fn,body){
     rpcName='sala_juegos_iniciar_nivel';
     rpcBody={...body,p_nivel_id:window.__sjKenvueSelectedLevelId};
   }
-  const isStop=String(rpcName).startsWith('stop_');
-  const retrySafeStop=['stop_estado','stop_listar_invitaciones','stop_config_juego','stop_buscar_codigo','stop_unirse_sala','stop_guardar_respuestas'].includes(rpcName);
-  const maxAttempts=retrySafeStop?3:1;
-  let lastError=null;
-  for(let attempt=0;attempt<maxAttempts;attempt++){
-    const controller=isStop&&typeof AbortController!=='undefined'?new AbortController():null;
-    const timeout=controller?setTimeout(()=>controller.abort(),15000):null;
-    try{
-      const r=await fetch(`${URL_}/rest/v1/rpc/${rpcName}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(rpcBody),...(controller?{signal:controller.signal}:{})});
-      const tx=await r.text(); let j=null; try{j=tx?JSON.parse(tx):null}catch(e){j={message:tx}}
-      if(r.ok)return j;
-      const err=new Error((j&&j.message)||'Error de conexión');
-      if(!isStop||![408,429,500,502,503,504].includes(r.status)||attempt===maxAttempts-1)throw err;
-      lastError=err;
-      // Fall through to the bounded backoff below for transient server responses.
-
-    }catch(e){
-      lastError=e;
-      const retryable=isStop&&(e?.name==='AbortError'||e instanceof TypeError||/network|fetch|timeout|temporar/i.test(String(e?.message||'')));
-      if(!retryable||attempt===maxAttempts-1)throw new Error(e?.name==='AbortError'?'La conexión está tardando más de lo esperado. La sala sigue activa; vuelve a intentar.':String(e?.message||'Error de conexión'));
-    }finally{if(timeout)clearTimeout(timeout);}
-    await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
-  }
-  throw lastError||new Error('No fue posible conectar con la sala.');
+  const r=await fetch(`${URL_}/rest/v1/rpc/${rpcName}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(rpcBody)});
+  const tx=await r.text(); let j=null; try{j=tx?JSON.parse(tx):null}catch(e){j={message:tx}}
+  if(r.ok)return j;
+  throw new Error((j&&j.message)||'Error de conexión');
 }
 
 window.rpc=rpc;
