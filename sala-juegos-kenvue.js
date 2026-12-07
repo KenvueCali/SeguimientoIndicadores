@@ -30,7 +30,7 @@
     const host=$('sj-world-map');if(!host)return;
     const worlds=window.__sjKenvueWorlds||[],levels=getLevels();
     if(!worlds.length){host.innerHTML='<b>🌎 Tu recorrido Kenvue</b><p class="mute">No hay mundos activos disponibles.</p>';return;}
-    const current=levels.find(l=>l.id===selectedId);if(!selectedId||!current||!current.unlocked||current.completed){
+    const current=levels.find(l=>l.id===selectedId);if(!selectedId||!current||!current.unlocked){
       const next=levels.find(l=>l.unlocked&&!l.completed)||levels.find(l=>l.unlocked);selectedId=next?next.id:null;
     }
     window.__sjKenvueSelectedLevelId=selectedId;
@@ -43,7 +43,7 @@
       html+='</div></section>';
     });
     const chosen=getLevels().find(l=>l.id===selectedId);window.__sjKenvueSelectedLevelData=chosen||null;setSelectedLevelPipes(chosen||null);
-    html+='<p class="mute">Nivel seleccionado: <b>'+esc(chosen?.name||'Ninguno')+'</b>. Consigue el récord objetivo en una partida para completarlo.</p>';
+    html+='<p class="mute">Nivel seleccionado: <b>'+esc(chosen?.name||'Ninguno')+'</b>. '+(chosen?.completed?'Este nivel ya está completado. Puedes repetirlo para mejorar tu récord; las repeticiones no entregan puntos.':'Consigue el récord objetivo en una partida para completarlo.')+'</p>';
     host.innerHTML=html;
     const btn=$('sj-start');if(btn&&!window.salaJuegosIsActive?.()){btn.disabled=!chosen;btn.textContent=chosen?'▶ Jugar · '+chosen.name:'Sin niveles disponibles';}
     const world=worlds.find(w=>(w.levels||[]).some(l=>l.id===selectedId));
