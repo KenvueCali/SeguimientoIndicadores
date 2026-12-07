@@ -220,7 +220,7 @@ begin
   if cardinality(winners)>0 and s.puntos_ganador>0 then
    month_key:=to_char(now() at time zone 'America/Bogota','YYYY-MM');
    foreach winner_ced in array winners loop
-    insert into public.sala_juegos_partidas(cedula,iniciada_en,finalizada_en,puntaje,puntos_otorgados) values(winner_ced,s.iniciada_en,now(),high_n,s.puntos_ganador) returning id into partida;
+    insert into public.sala_juegos_partidas(cedula,iniciada_en,finalizada_en,puntaje,puntos_otorgados) values(winner_ced,s.iniciada_en,now(),least(high_n,500),s.puntos_ganador) returning id into partida;
     insert into public.sala_juegos_recompensas(cedula,partida_id,mes,puntos) values(winner_ced,partida,month_key,s.puntos_ganador);
    end loop;
   end if;
