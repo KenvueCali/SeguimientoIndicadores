@@ -194,7 +194,7 @@
   const oldUserHtml=window.salaJuegosHtml;
   if(oldUserHtml)window.salaJuegosHtml=function(){
     const active=selectedGame;
-    const btn=(id,icon,title,desc)=>'<button type="button" data-sj-game="'+id+'" aria-pressed="'+(active===id?'true':'false')+'" onclick="mecanografiaShowGame(\\''+id+'\\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:'+(active===id?'#174c72':'#fff')+';color:'+(active===id?'#fff':'#174c72')+';border:2px solid '+(active===id?'#174c72':'#c6d9e7')+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">'+icon+'</span><b>'+title+'</b><small style="font-weight:400;opacity:.9">'+desc+'</small></button>';
+    const btn=(id,icon,title,desc)=>'<button type="button" data-sj-game="'+id+'" aria-pressed="'+(active===id?'true':'false')+'" onclick="mecanografiaShowGame(\''+id+'\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:'+(active===id?'#174c72':'#fff')+';color:'+(active===id?'#fff':'#174c72')+';border:2px solid '+(active===id?'#174c72':'#c6d9e7')+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">'+icon+'</span><b>'+title+'</b><small style="font-weight:400;opacity:.9">'+desc+'</small></button>';
     const panel=(id,html)=>'<div id="sj-game-'+id+'" style="display:'+(active===id?'':'none')+'">'+html+'</div>';
     return '<section class="card" style="padding:16px;margin-bottom:16px;border:1px solid #d5e3ec;background:linear-gradient(135deg,#f8fbfd,#edf5fa)">'+
       '<h2 style="margin:0 0 5px;color:#174c72">🎮 Elige tu juego</h2>'+
