@@ -27,9 +27,9 @@ label{display:block;font-weight:700;margin-bottom:6px}input[type=file]{max-width
 <div id="app">
  <header><h1>ᗧ PAC-MAN</h1><div class="stats">
   <div><span>SCORE</span><b id="score">0</b></div><div><span>HIGH SCORE</span><b id="high">0</b></div>
-  <div><span>LEVEL</span><b id="level">1</b></div><div><span>LIVES</span><b id="lives">3</b></div>
+  <div><span>LEVEL</span><b id="level">1</b></div>
  </div></header>
- <div class="game-wrap"><canvas id="board" width="560" height="620" aria-label="Pac-Man. Usa las flechas o WASD para moverte."></canvas></div>
+ <div class="game-wrap"><canvas id="board" width="560" height="620" aria-label="Pac-Man. Usa las flechas o WASD para moverte."></canvas></div><div style="text-align:center;color:#fff;font-weight:800;letter-spacing:2px;padding:10px">LIVES <b id="lives" style="color:#FFFF00;margin-left:8px">♥ ♥ ♥</b></div>
  <div class="controls"><button class="primary" id="start">▶ JUGAR</button><button id="pause">Ⅱ PAUSA</button><button id="restart">↻ REINICIAR</button></div>
  <p class="hint">Flechas o WASD para moverte · P para pausar · Come todos los puntos y evita a los cuatro perseguidores.<br>Las píldoras de poder te permiten comer enemigos durante unos segundos.</p>
  <div id="admin" class="hidden"><button class="back" id="back">← Volver a Sala de juegos</button><h2>Administración · Personajes enemigos</h2>
@@ -54,7 +54,7 @@ async function adminInit(){ $('board').classList.add('hidden');document.querySel
  const grid=$('admin-grid');grid.innerHTML=names.map((n,i)=>'<div class="admin-item"><b>'+n+'</b><img id="preview'+i+'" alt="Vista previa"><input type="file" id="file'+i+'" accept="image/png,image/jpeg,image/webp"><button id="save'+i+'" style="margin-top:8px">Guardar imagen</button><p class="hint" style="text-align:left">Color base: '+colors[i]+'</p></div>').join('');
  try{const c=appContext();if(!c?.S?.a)throw Error('Solo un administrador puede configurar los personajes.');const data=await appRpc('pacman_admin_estado',{p_admin:c.S.clave});for(let i=0;i<4;i++){if(data?.images?.[i])$('preview'+i).src=data.images[i];$('file'+i).addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{const url=await compress(f);$('preview'+i).src=url;$('status').textContent='Imagen preparada. Pulsa Guardar imagen.'; $('save'+i).dataset.image=url}catch(err){$('status').textContent=err.message}});$('save'+i).onclick=async()=>{const url=$('save'+i).dataset.image;if(!url)return $('status').textContent='Selecciona una imagen primero.';try{const c=appContext();await appRpc('pacman_admin_imagen_guardar',{p_admin:c.S.clave,p_enemigo:i+1,p_imagen:url});$('status').textContent=names[i]+' guardado para todos los usuarios.';$('save'+i).dataset.image='';$('file'+i).value=''}catch(err){$('status').textContent='No se pudo guardar: '+err.message}}}}catch(e){$('status').textContent=e.message;grid.innerHTML=''}
 }
-if(adminMode){adminInit();return}
+if(adminMode){$('back').classList.add('hidden');adminInit();return}
 const MAP=[
 '############################',
 '#............##............#',
@@ -113,7 +113,7 @@ function moveGhosts(dt){updateMode(dt);const remaining=pelletCount,elroy=remaini
  let speed=2.75+(level-1)*.12;if(gh.id===0&&elroy)speed+=.65+(level-1)*.035;if(gh.fright)speed*=.58;advance(gh,gh.dir,speed,dt);
  if(Math.hypot(gh.x-player.x,gh.y-player.y)<.55){if(gh.fright&&performance.now()<powerUntil){score+=200;gh.mode='eyes';gh.fright=false;updateHud()}else if(gh.mode!=='eyes')loseLife()}
  })}
-function loseLife(){if(!running)return;lives--;updateHud();if(lives<=0){endGame();return}resetPositions()}
+function loseLife(){if(!running||performance.now()<invulnerableUntil)return;invulnerableUntil=performance.now()+1300;lives--;updateHud();if(lives<=0){endGame();return}resetPositions()}
 function nextLevel(){level++;resetPellets();resetPositions();updateHud()}
 function updateHud(){$('score').textContent=score;$('high').textContent=high;$('level').textContent=level;$('lives').textContent='♥ '.repeat(lives).trim()||'0'}
 function drawWall(x,y){const px=x*TILE,py=y*TILE;g.strokeStyle=BLUE;g.lineWidth=2;g.strokeRect(px+1,py+1,TILE-2,TILE-2);g.strokeStyle='#5555ff';g.lineWidth=1;g.strokeRect(px+4,py+4,TILE-8,TILE-8)}
@@ -128,7 +128,7 @@ function drawGhost(gh){const x=gh.x*TILE,y=gh.y*TILE,r=8.5;const vulnerable=gh.f
 function frame(now){if(!running||paused)return;const dt=Math.min(.04,(now-last)/1000||0);last=now;if(powerUntil&&now>powerUntil){ghosts.forEach(gh=>gh.fright=false);powerUntil=0}movePlayer(dt);moveGhosts(dt);draw();raf=requestAnimationFrame(frame)}
 function start(){if(gameOver){score=0;level=1;lives=3;gameOver=false;resetPellets();resetPositions();updateHud()}if(!running){running=true;paused=false;$('start').textContent='▶ EN CURSO';last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}}
 function pause(){if(!running)return;paused=!paused;$('pause').textContent=paused?'▶ CONTINUAR':'Ⅱ PAUSA';if(paused)cancelAnimationFrame(raf);else{last=performance.now();raf=requestAnimationFrame(frame)}draw()}
-function endGame(){running=false;paused=false;gameOver=true;cancelAnimationFrame(raf);if(score>high){high=score;localStorage.setItem('kingo-pacman-high',String(high))}$('start').textContent='↻ VOLVER A JUGAR';updateHud();draw()}
+function endGame(){running=false;paused=false;gameOver=true;cancelAnimationFrame(raf);if(score>high){high=score;try{localStorage.setItem('kingo-pacman-high',String(high))}catch(e){}}$('start').textContent='↻ VOLVER A JUGAR';updateHud();draw()}
 function resetGame(){running=false;paused=false;gameOver=false;score=0;level=1;lives=3;resetPellets();resetPositions();$('start').textContent='▶ JUGAR';$('pause').textContent='Ⅱ PAUSA';updateHud();draw()}
 function setDirection(dir){player.want=dir}
 window.addEventListener('keydown',e=>{const map={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down'};if(map[e.key]){e.preventDefault();setDirection(map[e.key]);if(!running)start()}if(e.key.toLowerCase()==='p'){e.preventDefault();pause()}});
