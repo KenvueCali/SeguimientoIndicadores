@@ -5,12 +5,12 @@
   let userState=null, userStateCed=null, adminState=null, selectedBird=null;
   let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
   let soundEnabled=true, audioCtx=null, pipeTopImage=null, pipeBottomImage=null;
-  window.salaJuegosIsActive=()=>!!(game&&(game.running||game.finishing));
+  let pacmanActive=false;\n  window.salaJuegosIsActive=()=>pacmanActive||!!(game&&(game.running||game.finishing));
 
   function context(){ return window.getSalaJuegosContext ? window.getSalaJuegosContext() : null; }
   function userHtml(){
     const r=userState||{};
-    return `
+    return `\n    <div class="card" style="border:1px solid #2929bd;background:#080817"><div class="row"><div><b style="color:#ffff00">🟡 Nuevo juego · Pac-Man</b><p class="mute" style="margin:4px 0">El clásico laberinto arcade llega a KinGo.</p></div><button type="button" onclick="salaJuegosOpenPacman()">▶ Jugar Pac-Man</button></div></div>\n    <div id="sj-flappy-view">
     <div class="card" style="background:linear-gradient(130deg,#153a57,#176b70);color:#fff;border:0;padding:22px">
       <div class="row"><div><div style="font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;opacity:.8">Sala de juegos · Juego 01</div><h2 style="font-size:1.8rem;margin:4px 0;color:#fff">🐤 Flappy Bird</h2><p style="margin:0;color:#d8f3f0">¡Vuela entre las tuberías y supera tu última partida!</p></div><div style="font-size:3rem">🏆</div></div>
     </div>
@@ -46,7 +46,7 @@
       </div>
       <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos. Máximo: 100 puntos de recompensa al día.</p>
     </div>
-    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic sobre el área del juego o pulsa la tecla <b>S</b> para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
+    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic sobre el área del juego o pulsa la tecla <b>S</b> para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>\n    </div>\n    <div id="sj-pacman-view" style="display:none"><div class="row" style="margin:8px 0"><b>🟡 Pac-Man</b><button class="sec" type="button" onclick="salaJuegosClosePacman()">← Volver a juegos</button></div><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-1" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;border-radius:12px;background:#000" allow="fullscreen"></iframe></div>`;
   }
   function adminHtml(){
     const a=adminState;
@@ -90,7 +90,7 @@
         <div class="row" style="gap:6px"><button type="button" class="sec" onclick="salaJuegosAdminToggleBird('${b.id}',${!b.active})">${b.active?'Ocultar':'Publicar'}</button><button type="button" class="sec" style="color:var(--coral)" onclick="salaJuegosAdminDeleteBird('${b.id}')">Eliminar</button></div>
       </div>`).join(''):'<p class="mute">Todavía no hay imágenes. Agrega la primera arriba.</p>'}
     </div>
-    <div class="card"><h2 style="margin-top:0">🏆 Récords de usuarios</h2>
+    <div class="card"><h2 style="margin-top:0">🟡 Pac-Man · Personajes</h2><p class="mute">Carga las imágenes personalizadas de los cuatro enemigos. Los cambios se guardan para todos los usuarios.</p><iframe title="Administración de Pac-Man" src="pacman.html?admin=1&v=20261208-1" style="display:block;width:100%;height:650px;border:0;border-radius:10px;background:#000"></iframe></div>\n    <div class="card"><h2 style="margin-top:0">🏆 Récords de usuarios</h2>
       ${a.records.length?a.records.slice(0,20).map((r,i)=>`<div class="rk"><span class="n">${i+1}</span><span>${esc(r.nombre)}</span><span><b>${r.record}</b> · ${r.points} pts</span></div>`).join(''):'<p class="mute">Aún no hay partidas registradas.</p>'}
     </div>`;
   }
@@ -431,7 +431,7 @@
     const c=context();try{await window.rpc('sala_juegos_admin_ave_eliminar',{p_admin:c.S.clave,p_id:id});await adminLoad();}
     catch(e){alert(e.message);}
   }
-  window.salaJuegosHtml=userHtml;
+  window.salaJuegosOpenPacman=function(){pacmanActive=true;const a=$('sj-flappy-view'),b=$('sj-pacman-view');if(a)a.style.display='none';if(b){b.style.display='block';b.scrollIntoView({behavior:'smooth',block:'start'});}};\n  window.salaJuegosClosePacman=function(){pacmanActive=false;const a=$('sj-flappy-view'),b=$('sj-pacman-view');if(a)a.style.display='block';if(b)b.style.display='none';};\n  window.salaJuegosHtml=userHtml;
   window.salaJuegosAdminHtml=adminHtml;
   window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
   window.salaJuegosAdminInit=async function(){try{await adminLoad();}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
