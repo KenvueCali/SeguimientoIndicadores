@@ -19,7 +19,7 @@ begin
     raise exception 'El perfil creador no participa en la Sala de juegos';
   end if;
   return jsonb_build_object(
-    'images',coalesce((select jsonb_agg((select imagen_data from public.pacman_personajes p where p.enemigo=i) order by i) from generate_series(1,4) as i),'[]'::jsonb)
+    'images',coalesce((select jsonb_agg((select p.imagen_data from public.pacman_personajes p where p.enemigo=slots.slot) order by slots.slot) from generate_series(1,4) as slots(slot)),'[]'::jsonb)
   );
 end;
 $function$;
