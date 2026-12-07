@@ -12,11 +12,13 @@ create table if not exists public.pacman_recompensas_partidas (
 alter table public.pacman_recompensas_partidas enable row level security;
 revoke all on public.pacman_recompensas_partidas from public, anon, authenticated;
 
-create or replace function public.pacman_subnivel_recompensa_reclamar(
+drop function if exists public.pacman_subnivel_recompensa_reclamar(text,text,text,integer,integer);
+-- Recompensa de Pac-Man por completar cada nivel principal (3 subniveles).
+create or replace function public.pacman_nivel_recompensa_reclamar(
   p_ced text,
   p_clave text,
   p_sesion text,
-  p_subnivel integer,
+  p_nivel integer,
   p_puntaje integer
 ) returns jsonb
 language plpgsql
@@ -33,8 +35,8 @@ begin
   if p_sesion is null or length(btrim(p_sesion)) < 8 or length(btrim(p_sesion)) > 100 then
     raise exception 'Identificador de partida no válido';
   end if;
-  if p_subnivel is null or p_subnivel < 1 or p_subnivel > 15 then
-    raise exception 'Subnivel de Pac-Man no válido';
+  if p_nivel is null or p_nivel < 1 or p_nivel > 5 then
+    raise exception 'Nivel de Pac-Man no válido';
   end if;
   if p_puntaje is null or p_puntaje < 0 or p_puntaje > 10000000 then
     raise exception 'Puntaje de Pac-Man no válido';
@@ -42,7 +44,7 @@ begin
 
   insert into public.pacman_recompensas_partidas
     (cedula, sesion_id, subnivel, puntaje_alcanzado, puntos_otorgados)
-  values (p_ced, btrim(p_sesion), p_subnivel, p_puntaje, 10)
+  values (p_ced, btrim(p_sesion), p_nivel * 3, p_puntaje, 10)
   on conflict (cedula, sesion_id, subnivel) do nothing
   returning id into v_inserted;
 
@@ -56,15 +58,15 @@ begin
     p_ced,
     'sala_juegos',
     10,
-    'Pac-Man: subnivel ' || ceil(p_subnivel::numeric / 3)::integer || '.' || (((p_subnivel - 1) % 3) + 1) || ' completado',
+    'Pac-Man: nivel ' || p_nivel || ' completado (3 subniveles)',
     to_char(now() at time zone 'America/Bogota', 'YYYY-MM'),
     'Pac-Man'
   );
 
-  return jsonb_build_object('awarded', true, 'points', 10, 'subnivel', p_subnivel, 'registro', v_inserted);
+  return jsonb_build_object('awarded', true, 'points', 10, 'nivel', p_nivel, 'registro', v_inserted);
 end;
 $function$;
 
-revoke all on function public.pacman_subnivel_recompensa_reclamar(text,text,text,integer,integer) from public;
-grant execute on function public.pacman_subnivel_recompensa_reclamar(text,text,text,integer,integer) to anon, authenticated;
+revoke all on function public.pacman_nivel_recompensa_reclamar(text,text,text,integer,integer) from public;
+grant execute on function public.pacman_nivel_recompensa_reclamar(text,text,text,integer,integer) to anon, authenticated;
 notify pgrst, 'reload schema';
