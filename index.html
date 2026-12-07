@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ranking de Indicadores Foundever</title>
+<title>KinGo | Kimberly-Clark · Kenvue · Foundever</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef2f6;--card:#fff;--ink:#0f2a43;--mute:#5b6f82;--line:#d5dee8;--teal:#0e8f83;--gold:#e0a526;--coral:#d6543f;--purple:#7c4dff}
-@media(prefers-color-scheme:dark){:root{--bg:#0c1a29;--card:#12263a;--ink:#e8eef5;--mute:#93a7ba;--line:#24405a}}
+:root{--bg:#f1f5fa;--card:#fff;--ink:#12345a;--mute:#61758c;--line:#d6e0ec;--teal:#087f8c;--gold:#f2b632;--coral:#d94b50;--purple:#6554a4;--kc-blue:#005a9c;--kc-deep:#003b70;--kenvue-teal:#00a6a6;--foundever-violet:#6554a4;--brand-gradient:linear-gradient(115deg,#005a9c 0%,#087f8c 58%,#6554a4 100%)}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1d31;--card:#122b45;--ink:#edf5fc;--mute:#a9bbcc;--line:#29445e}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Bricolage+Grotesque',system-ui,sans-serif;padding:18px}
@@ -21,14 +21,19 @@ h2{font-size:1.15rem;margin:26px 0 10px}
 .hero b{font-size:3.2rem;font-weight:800;display:block;line-height:1}
 .hero span{color:#b9c7d6}
 input,textarea,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;margin:4px 0 10px}
-button{font:inherit;font-weight:600;border:0;border-radius:9px;padding:10px 16px;background:var(--teal);color:#fff;cursor:pointer;transition:transform .15s ease,opacity .2s ease}
+button{font:inherit;font-weight:600;border:0;border-radius:9px;padding:10px 16px;background:var(--kc-blue);color:#fff;cursor:pointer;transition:transform .15s ease,opacity .2s ease}
 button:hover{opacity:.94;transform:translateY(-1px)}
 button:active{transform:none}
 button.sec{background:transparent;color:var(--mute);border:1px solid var(--line)}
-button.gold{background:linear-gradient(135deg,#f4c44e,#e0a526);color:#1d1808}
+button.gold{background:linear-gradient(135deg,#f7c64b,#e9a91c);color:#18324d}
 button.coral{background:var(--coral);color:#fff}
 button.purp{background:var(--purple);color:#fff}
-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--kenvue-teal);outline-offset:2px}
+.kingo-brand{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding:14px 16px;border-radius:13px;background:var(--brand-gradient);color:#fff;box-shadow:0 8px 22px rgba(0,59,112,.16)}
+.kingo-mark{font-size:1.7rem;font-weight:800;letter-spacing:-.06em;line-height:1}
+.kingo-brand small{display:block;font-size:.76rem;line-height:1.35;opacity:.92;letter-spacing:.02em}
+.kingo-brand .brand-partners{margin-left:auto;text-align:right;font-size:.72rem;line-height:1.45;font-weight:700;max-width:48%}
+.special-points{border-left:5px solid var(--foundever-violet)!important;background:linear-gradient(110deg,rgba(101,84,164,.07),var(--card) 55%)}
 .track{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0 4px}
 .track i{display:block;height:100%;background:var(--teal);border-radius:6px;transition:width .6s}
 .track.ok i{background:linear-gradient(90deg,#e0a526,#ffd56b)}
@@ -1519,7 +1524,7 @@ function login(err=''){
   if(clockTimer)clearInterval(clockTimer);
   stopMisionAlerts();
   cleanupRealtime();
-  popHide();app.className='';app.innerHTML=`<div class="card" style="margin-top:8vh"><h1>Ranking de indicadores</h1>
+  popHide();app.className='';app.innerHTML=`<div class="kingo-brand" style="margin-top:8vh"><div class="kingo-mark">KinGo</div><div><small>Conectamos logros, equipos y crecimiento</small><small>Una iniciativa conjunta</small></div><div class="brand-partners">Kimberly-Clark<br>Kenvue · Foundever</div></div><div class="card"><h1>Bienvenido a KinGo</h1>
   <p class="mute">Ingresa con tu cédula y tu clave.</p>
   <label for="c">Cédula</label><input id="c" inputmode="numeric" autocomplete="username">
   <label for="k">Clave</label><input id="k" type="password" autocomplete="current-password">
@@ -3443,7 +3448,8 @@ async function asignarPuntosAdmin(){
     indicadores:'Indicadores',
     misiones:'Misiones',
     atenciones_increibles:'Atenciones increíbles',
-    sala_juegos:'Sala de juegos'
+    sala_juegos:'Sala de juegos',
+    acciones_especiales:'Acciones especiales'
   };
   const usuario = ((D && D.usuarios) || []).find(u => String(u.cedula) === cedula);
   if(!usuario){ alert('Selecciona un usuario válido.'); return; }
@@ -3802,7 +3808,7 @@ function drawAdmin(){
     }).join(''),
   pts:()=>`<div class="card" style="border-left:5px solid var(--gold)">
     <h3 style="margin-bottom:6px">🎁 Asignar puntos manualmente</h3>
-    <p class="mute" style="margin-top:0">Selecciona un usuario, una categoría existente del ranking y la cantidad exacta. La asignación queda registrada y suma al ranking del mes actual.</p>
+    <p class="mute" style="margin-top:0">Selecciona un usuario, una categoría y la cantidad exacta. La asignación queda registrada y suma al ranking del mes actual.</p>
     <label for="ap-usuario">Usuario</label>
     <select id="ap-usuario">
       <option value="">Selecciona un usuario</option>
@@ -3820,7 +3826,7 @@ function drawAdmin(){
     <label for="ap-motivo">Motivo / justificación</label>
     <textarea id="ap-motivo" rows="2" maxlength="300" placeholder="Describe por qué se asignan estos puntos"></textarea>
     <button type="button" class="gold" onclick="asignarPuntosAdmin()">Asignar puntos</button>
-    <p class="mute" style="margin-bottom:0">Los perfiles de creador no participan en el ranking y no pueden recibir puntos. El ajuste no modifica las recompensas automáticas de juegos, misiones o indicadores.</p>
+    <p class="mute" style="margin-bottom:0">✨ <b>Acciones especiales</b> son puntos extraordinarios que únicamente puede entregar el administrador. No se generan automáticamente ni pueden ser solicitados o asignados por usuarios. Los perfiles de creador no participan en el ranking y no pueden recibir puntos.</p>
   </div>`,
   ind:()=>`<div class="card">
     <h3 style="margin-bottom:8px">${editIndId ? 'Editar indicador #' + editIndId : 'Nuevo indicador'}</h3>
