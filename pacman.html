@@ -105,7 +105,7 @@ const center=(n)=>Math.round(n-.5)+.5;
 function newPlayer(){return{x:13.5,y:17.5,dir:'left',want:'left',speed:5.1*stageMultiplier(),anim:0}}
 function corners(){return[{x:25.5,y:1.5},{x:1.5,y:1.5},{x:26.5,y:29.5},{x:1.5,y:29.5}]}
 function newGhosts(){const starts=[{x:13.5,y:11.5},{x:12.5,y:14.5},{x:13.5,y:14.5},{x:14.5,y:14.5}];return starts.map((p,i)=>({...p,dir:['left','up','up','up'][i],id:i,mode:'house',release:2+i*2,fright:false}))}
-function resetPositions(){player=newPlayer();ghosts=newGhosts();powerUntil=0;mode='scatter';modeTime=0;cycleIndex=0}
+function resetPositions(){player=newPlayer();ghosts=newGhosts();powerUntil=0;invulnerableUntil=0;mode='scatter';modeTime=0;cycleIndex=0}
 function tileAt(x,y){return{x:Math.floor(x),y:Math.floor(y)}}
 function canMove(x,y,dir){const d=dirs[dir];if(!d||dir==='none')return false;const nx=Math.floor(x+d[0]*.53),ny=Math.floor(y+d[1]*.53);return pass(nx,ny)}
 function nearCenter(n){return Math.abs((n-Math.floor(n))-.5)<.25}
