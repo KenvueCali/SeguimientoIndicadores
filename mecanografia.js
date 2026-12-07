@@ -173,9 +173,9 @@
   function resetPhrase(){editPhraseId=null;const id=$('mg-phrase-id');if(id)id.value='';const t=$('mg-phrase-text');if(t)t.value='';const o=$('mg-phrase-order');if(o)o.value=String((adminState?.phrases||[]).length+1);}
   let selectedGame='flappybird';
   function showGame(game){
-    const nextGame=['typing','puzzle','stop'].includes(game)?game:'flappybird';
+    const nextGame=['typing','puzzle','pacman'].includes(game)?game:'flappybird';
     const changed=nextGame!==selectedGame;selectedGame=nextGame;
-    const panels={flappybird:$('sj-game-flappybird'),typing:$('sj-game-typing'),puzzle:$('sj-game-puzzle'),stop:$('sj-game-stop')};
+    const panels={flappybird:$('sj-game-flappybird'),typing:$('sj-game-typing'),puzzle:$('sj-game-puzzle'),pacman:$('sj-game-pacman')};
     Object.entries(panels).forEach(([id,el])=>{if(el)el.style.display=selectedGame===id?'':'none';});
     document.querySelectorAll('[data-sj-game]').forEach(btn=>{
       const active=btn.getAttribute('data-sj-game')===selectedGame;
@@ -187,7 +187,7 @@
     });
     if(selectedGame==='typing'&&changed)loadUser().catch(e=>feedback('No se pudo cargar el reto: '+e.message,true));
     if(selectedGame==='puzzle'&&changed)window.rompecabezasLoadUser?.();
-    if(selectedGame==='stop'&&changed)window.kingoStopLoad?.();
+
   }
   const oldUserHtml=window.salaJuegosHtml;
   if(oldUserHtml)window.salaJuegosHtml=function(){
@@ -198,12 +198,12 @@
       '<button type="button" data-sj-game="flappybird" aria-pressed="true" onclick="mecanografiaShowGame(\'flappybird\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#174c72;color:#fff;border:2px solid #174c72;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">🐤</span><b>Flappy Bird</b><small style="font-weight:400;opacity:.9">Vuela y supera tu récord</small></button>'+
       '<button type="button" data-sj-game="typing" aria-pressed="false" onclick="mecanografiaShowGame(\'typing\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">⌨️</span><b>Reto de Mecanografía</b><small style="font-weight:400">Escribe y gana puntos</small></button>'+
       '<button type="button" data-sj-game="puzzle" aria-pressed="false" onclick="mecanografiaShowGame(\'puzzle\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">🧩</span><b>Rompecabezas</b><small style="font-weight:400">Arma imágenes y gana puntos</small></button>'+
-      '<button type="button" data-sj-game="stop" aria-pressed="false" onclick="mecanografiaShowGame(\'stop\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">🛑</span><b>STOP</b><small style="font-weight:400">Compite en tiempo real</small></button>'+
+      '<button type="button" data-sj-game="pacman" aria-pressed="false" onclick="mecanografiaShowGame('pacman')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">🟡</span><b>Pac-Man</b><small style="font-weight:400">Arcade clásico de laberinto</small></button>'+
       '</div></section>'+
       '<div id="sj-game-flappybird">'+oldUserHtml()+'</div>'+
       '<div id="sj-game-typing" style="display:none">'+userPanel()+'</div>'+
       '<div id="sj-game-puzzle" style="display:none"><section class="card" id="rp-root"><p class="mute">Selecciona Rompecabezas para cargar los niveles.</p></section></div>'+
-      '<div id="sj-game-stop" style="display:none"><section class="card" id="stop-root"><p class="mute">Selecciona STOP para cargar las partidas.</p></section></div>';
+      '<div id="sj-game-pacman" style="display:none"><section class="card" style="padding:0;overflow:hidden"><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-1" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;background:#000" allow="fullscreen"></iframe></section></div>';
   };
   const oldUserInit=window.salaJuegosInit;
   if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();};
