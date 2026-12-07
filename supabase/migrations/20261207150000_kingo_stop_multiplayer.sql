@@ -155,7 +155,7 @@ begin
  'players',coalesce((select jsonb_agg(jsonb_build_object('cedula',j.cedula,'name',j.nombre,'joined',j.unido,'points',j.puntos_ronda) order by j.unido_en nulls last,j.nombre) from public.stop_jugadores j where j.sala_id=p_sala),'[]'::jsonb),
  'my_answers',(select r.respuestas from public.stop_respuestas r where r.sala_id=p_sala and r.cedula=p_ced),
  'answers',case when s.estado in ('revision','finalizada') then coalesce((select jsonb_agg(jsonb_build_object('cedula',r.cedula,'name',j.nombre,'answers',r.respuestas) order by j.nombre) from public.stop_respuestas r join public.stop_jugadores j on j.sala_id=r.sala_id and j.cedula=r.cedula where r.sala_id=p_sala),'[]'::jsonb) else '[]'::jsonb end,
- 'votes',case when s.estado in ('revision','finalizada') then coalesce((select jsonb_agg(jsonb_build_object('reviewer',v.revisor_cedula,'author',v.autor_cedula,'category',v.categoria,'valid',v.valida) from public.stop_votos v where v.sala_id=p_sala),'[]'::jsonb) else '[]'::jsonb end
+ 'votes',case when s.estado in ('revision','finalizada') then coalesce((select jsonb_agg(jsonb_build_object('reviewer',v.revisor_cedula,'author',v.autor_cedula,'category',v.categoria,'valid',v.valida)) from public.stop_votos v where v.sala_id=p_sala),'[]'::jsonb) else '[]'::jsonb end
  );
 end; $$;
 
