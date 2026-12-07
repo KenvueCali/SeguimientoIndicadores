@@ -216,7 +216,7 @@
       panel('flappybird',oldUserHtml())+
       panel('typing',userPanel())+
       panel('puzzle','<section class="card" id="rp-root"><p class="mute">Selecciona Rompecabezas para cargar los niveles.</p></section>')+
-      panel('pacman','<section class="card" style="padding:0;overflow:hidden"><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-5" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;background:#000" allow="fullscreen"></iframe></section>');
+      panel('pacman','<section class="card" style="padding:0;overflow:hidden"><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-audio-transition" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;background:#000" allow="fullscreen"></iframe></section>');
   };
   const oldUserInit=window.salaJuegosInit;
   if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();};
