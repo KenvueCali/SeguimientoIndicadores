@@ -28,9 +28,11 @@ s.textContent += '.st-podium{margin:16px 0;padding:16px;border-radius:16px;backg
     if(remaining<=0&&!timeoutRequested){
       timeoutRequested=true;
       const c=ctx();
-      rpc('stop_revision_timeout',{p_ced:c.S.ced,p_clave:c.S.clave,p_sala:roomId})
-        .then(()=>{signalRoom();return refresh(true);})
-        .catch(()=>refresh(true));
+      refresh(true).then(()=>{
+        if(roomState?.room?.status==='revision'){
+          setTimeout(()=>{timeoutRequested=false;if(roomState?.room?.status==='revision')refresh(true);},1000);
+        }
+      }).catch(()=>{timeoutRequested=false;});
     }
     return;
   }
