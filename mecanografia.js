@@ -171,10 +171,12 @@
   function editPhrase(id){const p=(adminState?.phrases||[]).find(x=>x.id===id);if(!p)return;editPhraseId=id;$('mg-phrase-id').value=id;$('mg-phrase-text').value=p.phrase;$('mg-phrase-order').value=p.order;$('mg-phrase-text').focus();}
   async function togglePhrase(id,active){const p=(adminState?.phrases||[]).find(x=>x.id===id);if(!p)return;const c=ctx();try{await rpc('mecanografia_admin_frase_guardar',{p_admin:c.S.clave,p_id:id,p_frase:p.phrase,p_orden:p.order,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
   function resetPhrase(){editPhraseId=null;const id=$('mg-phrase-id');if(id)id.value='';const t=$('mg-phrase-text');if(t)t.value='';const o=$('mg-phrase-order');if(o)o.value=String((adminState?.phrases||[]).length+1);}
-  let selectedGame='flappybird';
+  const validGames=['flappybird','typing','puzzle','pacman'];
+  let selectedGame=(()=>{try{const saved=sessionStorage.getItem('kingo-sala-juego-activo');return validGames.includes(saved)?saved:'flappybird';}catch(_){return 'flappybird';}})();
   function showGame(game){
-    const nextGame=['typing','puzzle','pacman'].includes(game)?game:'flappybird';
+    const nextGame=validGames.includes(game)?game:'flappybird';
     const changed=nextGame!==selectedGame;selectedGame=nextGame;
+    try{sessionStorage.setItem('kingo-sala-juego-activo',selectedGame);}catch(_){}
     const panels={flappybird:$('sj-game-flappybird'),typing:$('sj-game-typing'),puzzle:$('sj-game-puzzle'),pacman:$('sj-game-pacman')};
     Object.entries(panels).forEach(([id,el])=>{if(el)el.style.display=selectedGame===id?'':'none';});
     document.querySelectorAll('[data-sj-game]').forEach(btn=>{
@@ -191,19 +193,22 @@
   }
   const oldUserHtml=window.salaJuegosHtml;
   if(oldUserHtml)window.salaJuegosHtml=function(){
+    const active=selectedGame;
+    const btn=(id,icon,title,desc)=>'<button type="button" data-sj-game="'+id+'" aria-pressed="'+(active===id?'true':'false')+'" onclick="mecanografiaShowGame(\\''+id+'\\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:'+(active===id?'#174c72':'#fff')+';color:'+(active===id?'#fff':'#174c72')+';border:2px solid '+(active===id?'#174c72':'#c6d9e7')+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">'+icon+'</span><b>'+title+'</b><small style="font-weight:400;opacity:.9">'+desc+'</small></button>';
+    const panel=(id,html)=>'<div id="sj-game-'+id+'" style="display:'+(active===id?'':'none')+'">'+html+'</div>';
     return '<section class="card" style="padding:16px;margin-bottom:16px;border:1px solid #d5e3ec;background:linear-gradient(135deg,#f8fbfd,#edf5fa)">'+
       '<h2 style="margin:0 0 5px;color:#174c72">🎮 Elige tu juego</h2>'+
-      '<p class="mute" style="margin:0 0 14px">Selecciona una opción para jugar. Cada juego se abre por separado.</p>'+
+      '<p class="mute" style="margin:0 0 14px">Selecciona una opción para jugar. Tu juego activo se mantiene seleccionado mientras navegas por la plataforma.</p>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px">'+
-      '<button type="button" data-sj-game="flappybird" aria-pressed="true" onclick="mecanografiaShowGame(\'flappybird\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#174c72;color:#fff;border:2px solid #174c72;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">🐤</span><b>Flappy Bird</b><small style="font-weight:400;opacity:.9">Vuela y supera tu récord</small></button>'+
-      '<button type="button" data-sj-game="typing" aria-pressed="false" onclick="mecanografiaShowGame(\'typing\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">⌨️</span><b>Reto de Mecanografía</b><small style="font-weight:400">Escribe y gana puntos</small></button>'+
-      '<button type="button" data-sj-game="puzzle" aria-pressed="false" onclick="mecanografiaShowGame(\'puzzle\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">🧩</span><b>Rompecabezas</b><small style="font-weight:400">Arma imágenes y gana puntos</small></button>'+
-      '<button type="button" data-sj-game="pacman" aria-pressed="false" onclick="mecanografiaShowGame(\'pacman\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">🟡</span><b>Pac-Man</b><small style="font-weight:400">Arcade clásico de laberinto</small></button>'+
+      btn('flappybird','🐤','Flappy Bird','Vuela y supera tu récord')+
+      btn('typing','⌨️','Reto de Mecanografía','Escribe y gana puntos')+
+      btn('puzzle','🧩','Rompecabezas','Arma imágenes y gana puntos')+
+      btn('pacman','🟡','Pac-Man','Arcade clásico de laberinto')+
       '</div></section>'+
-      '<div id="sj-game-flappybird">'+oldUserHtml()+'</div>'+
-      '<div id="sj-game-typing" style="display:none">'+userPanel()+'</div>'+
-      '<div id="sj-game-puzzle" style="display:none"><section class="card" id="rp-root"><p class="mute">Selecciona Rompecabezas para cargar los niveles.</p></section></div>'+
-      '<div id="sj-game-pacman" style="display:none"><section class="card" style="padding:0;overflow:hidden"><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-5" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;background:#000" allow="fullscreen"></iframe></section></div>';
+      panel('flappybird',oldUserHtml())+
+      panel('typing',userPanel())+
+      panel('puzzle','<section class="card" id="rp-root"><p class="mute">Selecciona Rompecabezas para cargar los niveles.</p></section>')+
+      panel('pacman','<section class="card" style="padding:0;overflow:hidden"><iframe title="Juego Pac-Man" src="pacman.html?v=20261208-5" style="display:block;width:100%;height:min(900px,85vh);min-height:680px;border:0;background:#000" allow="fullscreen"></iframe></section>');
   };
   const oldUserInit=window.salaJuegosInit;
   if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();};
