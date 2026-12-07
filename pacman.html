@@ -113,7 +113,7 @@ function updateMode(dt){modeTime+=dt;const scatter=Math.max(1.5,7-(level-1)*.35)
 function moveGhosts(dt){updateMode(dt);const remaining=pelletCount,elroy=remaining<Math.max(20,Math.floor(maze.flat().length*.08));ghosts.forEach((gh)=>{if(gh.mode==='house'){gh.release-=dt;if(gh.release<=0)gh.mode='normal';else{gh.y+=Math.sin(performance.now()/170+gh.id)*.002;return}}if(gh.mode==='eyes'){const home={x:13.5,y:14.5};if(decisionPoint(gh))gh.dir=bfsNext(gh,home,gh);advance(gh,gh.dir,7,dt);if(Math.hypot(gh.x-home.x,gh.y-home.y)<.5){gh.mode='house';gh.release=1.2;gh.fright=false;gh._decision=null}return}
  const atCenter=decisionPoint(gh);if(atCenter){const target=ghostTarget(gh);gh.dir=bfsNext(gh,target,gh);if(gh.fright){const opts=Object.keys(dirs).filter(k=>k!=='none'&&k!==opposite[gh.dir]&&canMove(gh.x,gh.y,k));gh.dir=opts[Math.floor(Math.random()*Math.max(1,opts.length))]||gh.dir}}
  let speed=2.75+(level-1)*.12;if(gh.id===0&&elroy)speed+=.65+(level-1)*.035;if(gh.fright)speed*=.58;advance(gh,gh.dir,speed,dt);
- if(Math.hypot(gh.x-player.x,gh.y-player.y)<.55){if(gh.fright&&performance.now()<powerUntil){score+=200;gh.mode='eyes';gh.fright=false;updateHud()}else if(gh.mode!=='eyes')loseLife()}
+ if(Math.hypot(gh.x-player.x,gh.y-player.y)<.55){if(gh.fright&&performance.now()<powerUntil){score+=200;gh.mode='eyes';gh.fright=false;gh._decision=null;updateHud()}else if(gh.mode!=='eyes')loseLife()}
  })}
 function loseLife(){if(!running||performance.now()<invulnerableUntil)return;invulnerableUntil=performance.now()+1300;lives--;updateHud();if(lives<=0){endGame();return}resetPositions()}
 function nextLevel(){level++;resetPellets();resetPositions();updateHud()}
