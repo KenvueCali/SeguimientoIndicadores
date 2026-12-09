@@ -449,7 +449,7 @@
     if(flappy)flappy.hidden=game!=='flappy';
     if(drawing)drawing.hidden=game!=='dibujo';
     document.querySelectorAll('[data-kg-game]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-kg-game')===game));
-    if(game==='dibujo')window.kingoDibujoInit?.();else window.kingoDibujoPause?.();
+    if(game==='dibujo')window.kingoDibujoInit?.();else{window.kingoDibujoPause?.();window.salaJuegosInit?.();}
   };
   window.salaJuegosHtml=userHtml;
   window.salaJuegosAdminHtml=adminHtml;
