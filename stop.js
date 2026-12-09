@@ -145,7 +145,7 @@ document.head.appendChild(s);}
       attentionToast('🛑 STOP · Ronda '+Number(room.round||1)+' · Letra '+String(room.letter||'—'),
         'Tiempo restante: '+Math.floor(Number(room.remaining_seconds||0)/60)+':'+String(Number(room.remaining_seconds||0)%60).padStart(2,'0')+'. '+(top||'¡Completa tus categorías!'));
     }else{
-      const progress=validationProgress(),who=players.find(p=>p.cedula===room.stop_by)?.name;
+      const progress=validationProgress(),who=getStopperName(roomState);
       attentionToast('⚡ Validación en vivo · '+progress.done+'/'+progress.total,
         (who?who+' cerró la ronda. ':'')+'Cada jugador revisa en paralelo. '+(top||'¡Registra tus votos antes de que termine el tiempo!'));
     }
