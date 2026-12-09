@@ -2803,7 +2803,7 @@ function drawUser(){
     const actions='<div class="kingo-actionbar"><button data-user-tab="misiones">🚀 Ver mi misión</button><button class="gold" data-user-action="post">✨ Postular</button><button data-user-tab="juegos">🎮 Abrir Sala de Juegos</button><button class="sec" data-user-tab="dias">📅 Abrir Mi Día a Día</button><button class="sec" data-user-action="help">💡 ¿Cómo sumo puntos?</button></div>';
     const mission=act?'<div class="kg-mission"><span>🎯</span><div><small>MISIÓN ACTIVA</small><b>'+esc(act.titulo)+'</b><p>+'+Number(act.puntos||0)+' pts · '+esc(tiempoRestante(act.fecha_limite,act.fecha_inicio))+'</p></div><button class="gold" data-user-tab="misiones">Ver mi misión →</button></div>':'<div class="kg-mission"><span>🏅</span><div><small>MISIONES</small><b>No tienes misiones activas</b><p>Consulta próximas misiones disponibles.</p></div><button data-user-tab="misiones">Ver misiones →</button></div>';
     const post='<div class="kg-post" id="postular"><div class="row"><b>✨ Postular una atención increíble</b><span class="tag">+'+PTS_INCREIBLE+' pts si se aprueba</span></div><div class="kg-post-form"><label>Número de caso<input id="nc" maxlength="60" placeholder="Ej.: número de caso"></label><label>¿Qué hizo especial esta atención?<textarea id="t" rows="2" maxlength="2000" placeholder="Describe qué ocurrió y cómo ayudaste."></textarea><small id="kg-count">0 / 2000</small></label><button onclick="postular()">✨ Postular</button></div></div>';
-    const games='<div class="kg-games"><div class="row"><b>🎮 Sala de Juegos</b><button data-user-tab="juegos">Abrir juegos →</button></div><div class="kg-game-list"><span>🐤 Flappy Bird</span><span>⌨️ Mecanografía</span><span>🧩 Rompecabezas</span><span>👻 Pac-Man</span><span>🛑 STOP</span></div></div>';
+    const games='<div class="kg-games"><div class="row"><b>🎮 Sala de Juegos</b><button data-user-tab="juegos">Abrir juegos →</button></div><div class="kg-game-list"><span>🐤 Flappy Bird</span><span>⌨️ Mecanografía</span><span>🧩 Rompecabezas</span><span>🛑 STOP</span></div></div>';
     cuerpoUser='<div class="kg-home"><aside class="kg-zone kg-ranking"><div class="row"><h2>🏆 Ranking</h2><div class="seg-switch"><button data-rk="global" class="'+(vistaRk==='global'?'on':'')+'">Global</button><button data-rk="equipo" class="'+(vistaRk==='equipo'?'on':'')+'">Equipo</button></div></div><p class="mute">Puntos acumulados · '+esc(vistaRk==='global'?'Toda la operación':nomEquipo)+'</p>'+podio(rkActivo)+'<div class="kg-rank-scroll">'+rankList(rkActivo.filter((q,i)=>i>=3&&!q.yo),vistaRk==='global',4)+'</div>'+(me?'<div class="kg-me-row"><span><b>#'+(iAct+1)+' · '+esc(me.nombre)+' (tú)</b><small>'+(vistaRk==='global'?deltaTxt:'Posición dentro de '+esc(nomEquipo))+'</small></span><strong>'+Number(me.puntos||0)+' pts</strong></div>':'')+'<button class="kg-help" data-user-action="help">💡 ¿Cómo sumo puntos?</button></aside><section class="kg-zone kg-center"><div class="kg-greet"><div><small>MI DÍA</small><h1>Hola '+esc(String(nombreUsr).split(' ')[0])+' 👋</h1><p>'+(gap!==null?'Te faltan <b>'+gap+' pts</b> para el puesto '+(iAct)+'.':'Sigue sumando para avanzar en el ranking.')+'</p></div><b class="kg-points">'+pts+'<small> puntos</small></b></div><div class="kg-progress"><i style="width:'+pr+'%"></i></div><div class="kg-meta"><span>Puesto '+(iAct+1)+' de '+rkActivo.length+(vistaRk==='global'?' · Global':' · Equipo')+'</span><span>🔥 Racha perfecta: '+calcRachaPerfecta()+' días</span><span>'+esc(mesAct)+'</span></div>'+mission+post+games+'</section><aside class="kg-zone kg-indicators"><h2>📊 Indicadores</h2><div class="kg-legend"><span>⚪ Sin registro</span><span>🟡 En progreso</span><span>🟢 Cumplido</span></div><div class="kg-ind-head"><span>Indicador</span><span>Pts/día</span><span>Hoy</span><span>Mes</span><span>7 días</span></div>'+(rows||'<p class="mute">No hay indicadores configurados.</p>')+'<div class="kg-prize"><small>🎁 PRÓXIMO PREMIO</small>'+(prize?'<b>'+esc(prize.premio||prize.nombre)+'</b><strong>Faltan '+Math.max(0,Number(prize.meta)-pts)+' pts</strong>':'<b>Aún no hay premio con meta de puntos configurada.</b>')+'</div><button class="sec" data-user-tab="dias">Abrir Mi Día a Día →</button></aside></div>';
   }
 
@@ -4456,8 +4456,7 @@ function posView(){
       const pMec = Number(fuente.pts_mecanografia) || 0;
       const pAjustes = Number(fuente.pts_ajustes_admin) || 0;
       const pPuzzle = Number(fuente.pts_rompecabezas) || 0;
-      const pPacman = Number(fuente.pts_pacman) || 0;
-      const pGames = pSala + pBonos + pMec + pPuzzle + pPacman;
+      const pGames = pSala + pBonos + pMec + pPuzzle;
       const pOtros = Math.max(0,totalIntegrado-pInd-pMis-pInc-pGames-pAjustes);
       return {
         ...per,
@@ -4466,7 +4465,7 @@ function posView(){
         _cantMis: per.misiones_ok != null ? (Number(per.misiones_ok) || 0) : misInfo.cantidad,
         _pInc: pInc,
         _pGames: pGames, _pSala: pSala, _pBonos: pBonos, _pMec: pMec,
-        _pAjustes: pAjustes, _pPuzzle: pPuzzle, _pPacman: pPacman, _pOtros: pOtros,
+        _pAjustes: pAjustes, _pPuzzle: pPuzzle, _pOtros: pOtros,
         puntos: totalIntegrado
       };
     })
@@ -4516,7 +4515,7 @@ function posView(){
     <div class="kpi-card k-mis">
       <div class="k-lbl">🎮 Puntos de juegos</div>
       <div class="k-val" style="color:#269b59">${totGamesEquipo} <small style="font-size:1rem">pts</small></div>
-      <div class="k-sub">Sala, bonos, mecanografía, Pac-Man y Rompecabezas</div>
+      <div class="k-sub">Sala, bonos, mecanografía y Rompecabezas</div>
     </div>
     <div class="kpi-card">
       <div class="k-lbl">🛠 Ajustes administrativos</div>
@@ -4544,9 +4543,9 @@ function posView(){
     if(!dif)return `Empatado en ${p.puntos} pts totales con ${esc(corto(u.nombre))}; el desempate es por nombre.${a}`;
     const cs=[...ord.map(k=>({n:ind[k].nombre,d:ip(u,k)-ip(p,k)})),{n:'Misiones',d:u._pMis-p._pMis},{n:'Atenciones increíbles',d:u._pInc-p._pInc}].filter(x=>x.d>0).sort((x,y)=>y.d-x.d).slice(0,2);
     return `A ${dif} pts totales del puesto ${j}.${cs.length?' Donde más se separa: '+cs.map(x=>`${esc(x.n)} (−${x.d} pts)`).join(' y ')+'.':''}${a}`;};
-  const tabla=`<div style="overflow-x:auto"><table class="pz"><tr><th>#</th><th>Persona</th><th>Total</th><th>Pts Indicadores</th><th>Pts Misiones</th>${ord.map(k=>`<th>${esc(ind[k].nombre)}<br><span style="font-weight:400">días</span></th>`).join('')}<th>Atenc. aprobadas</th><th>Sala</th><th>Bonos</th><th>Mecanografía</th><th>Pac-Man</th><th>Rompecabezas</th><th>Ajustes</th></tr>`
+  const tabla=`<div style="overflow-x:auto"><table class="pz"><tr><th>#</th><th>Persona</th><th>Total</th><th>Pts Indicadores</th><th>Pts Misiones</th>${ord.map(k=>`<th>${esc(ind[k].nombre)}<br><span style="font-weight:400">días</span></th>`).join('')}<th>Atenc. aprobadas</th><th>Sala</th><th>Bonos</th><th>Mecanografía</th><th>Rompecabezas</th><th>Ajustes</th></tr>`
    +P.map((p,j)=>{
-     return `<tr><td class="n">${j+1}</td><td><b>${esc(p.nombre)}</b> ${equipoLabel(getEquipo(p.nombre, p.cedula))}</td><td class="n">${p.puntos}</td><td><b style="color:var(--teal)">${p._pInd} pts</b></td><td><b style="color:var(--purple)">${p._pMis} pts</b><br><span class="mute">${p._cantMis} ${p._cantMis===1?'misión':'misiones'}</span></td>${ord.map(k=>{const x=p.por_indicador[k];return `<td>${x.dias_ok}/${x.dias_total}<br><span class="mute">${ip(p,k)} pts</span></td>`}).join('')}<td>${p.aprobadas}${p.pendientes?` <span class="mute">(+${p.pendientes})</span>`:''}<br><span class="mute">${p._pInc} pts</span></td><td>${p._pSala}</td><td>${p._pBonos}</td><td>${p._pMec}</td><td>${p._pPacman}</td><td>${p._pPuzzle}</td><td>${p._pAjustes}</td></tr><tr class="mv"><td></td><td colspan="${11+ord.length}">${motivo(j)}</td></tr>`;
+     return `<tr><td class="n">${j+1}</td><td><b>${esc(p.nombre)}</b> ${equipoLabel(getEquipo(p.nombre, p.cedula))}</td><td class="n">${p.puntos}</td><td><b style="color:var(--teal)">${p._pInd} pts</b></td><td><b style="color:var(--purple)">${p._pMis} pts</b><br><span class="mute">${p._cantMis} ${p._cantMis===1?'misión':'misiones'}</span></td>${ord.map(k=>{const x=p.por_indicador[k];return `<td>${x.dias_ok}/${x.dias_total}<br><span class="mute">${ip(p,k)} pts</span></td>`}).join('')}<td>${p.aprobadas}${p.pendientes?` <span class="mute">(+${p.pendientes})</span>`:''}<br><span class="mute">${p._pInc} pts</span></td><td>${p._pSala}</td><td>${p._pBonos}</td><td>${p._pMec}</td><td>${p._pPuzzle}</td><td>${p._pAjustes}</td></tr><tr class="mv"><td></td><td colspan="${10+ord.length}">${motivo(j)}</td></tr>`;
    }).join('')+'</table></div>';
   const heat=nf?`<div style="overflow-x:auto"><table class="hm"><tr><th></th>${G.fechas.map(f=>`<th>${f.slice(8)}/${f.slice(5,7)}</th>`).join('')}</tr>`
    +P.map((p,j)=>{const m={};p.dias.forEach(d=>m[d.fecha]=d);return `<tr><td class="nm">${j+1}. ${esc(corto(p.nombre))}</td>${G.fechas.map(f=>{const d=m[f];return d?`<td style="background:rgba(14,143,131,${(0.12+0.88*d.ok/d.total).toFixed(2)});${d.ok===d.total?'outline:2px solid '+GOLD+';':''}" title="${esc(p.nombre)} · ${f}: ${d.ok} de ${d.total} · ${d.pts} pts">${d.ok}</td>`:'<td style="background:var(--line)" title="Sin registros">·</td>'}).join('')}</tr>`}).join('')+'</table></div><p class="mute" style="margin:8px 0 0">Número = indicadores cumplidos ese día. Más oscuro = más cumplimiento. Borde dorado = día perfecto. Gris = sin registros.</p>':'<p class="mute">Aún no hay días cargados este mes.</p>';
@@ -4564,7 +4563,7 @@ function posView(){
    ${ord.map(k=>{const x=p.por_indicador[k],r=x.dias_total?x.dias_ok/x.dias_total*100:0;return `<div class="cmpb"><span>${esc(x.nombre)}</span><span class="tr"><i style="width:${r}%;background:${col(k)}"></i></span><span>${x.dias_ok} de ${x.dias_total} días × ${x.puntos} = <b>${ip(p,k)}</b></span></div>`}).join('')}
    <div class="cmpb"><span>🚀 Misiones</span><span class="tr"><i style="width:${p._pMis?100:0}%;background:${MIS_COL}"></i></span><span>${p._cantMis} ${p._cantMis===1?'misión validada':'misiones validadas'} = <b>${p._pMis} pts</b></span></div>
    <div class="cmpb"><span>🌟 Atenciones increíbles</span><span class="tr"><i style="width:${p.aprobadas?100:0}%;background:${GOLD}"></i></span><span>${p.aprobadas} aprobadas × ${PTS_INCREIBLE} = <b>${p._pInc}</b>${p.pendientes?` · ${p.pendientes} en revisión`:''}${p.con_feedback?` · ${p.con_feedback} con feedback`:''}</span></div>
-   <div class="cmpb"><span>🎮 Juegos y recompensas</span><span class="tr"><i style="width:${p._pGames?100:0}%;background:#269b59"></i></span><span><b>${p._pGames} pts</b> · Recompensas ${p._pSala} · Bonos ${p._pBonos} · Mecanografía ${p._pMec} · Pac-Man ${p._pPacman} · Rompecabezas ${p._pPuzzle}</span></div>
+   <div class="cmpb"><span>🎮 Juegos y recompensas</span><span class="tr"><i style="width:${p._pGames?100:0}%;background:#269b59"></i></span><span><b>${p._pGames} pts</b> · Recompensas ${p._pSala} · Bonos ${p._pBonos} · Mecanografía ${p._pMec} · Rompecabezas ${p._pPuzzle}</span></div>
    <div class="cmpb"><span>🛠 Ajustes administrativos</span><span class="tr"><i style="width:${p._pAjustes?100:0}%;background:#64748b"></i></span><span><b>${p._pAjustes} pts</b></span></div>
    ${p._pOtros?`<div class="cmpb"><span>Otros / sin clasificar</span><span class="tr"><i style="width:100%;background:var(--mute)"></i></span><span><b>${p._pOtros} pts</b></span></div>`:''}
    ${movsHtml}
