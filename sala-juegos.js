@@ -11,6 +11,14 @@
   function userHtml(){
     const r=userState||{};
     return `
+    <div class="card" style="padding:12px">
+      <b>Elige tu juego</b>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:9px">
+        <button type="button" data-kg-game="flappy" class="sec" onclick="salaJuegosSelectGame('flappy')">🐤 Flappy Bird</button>
+        <button type="button" data-kg-game="dibujo" class="sec" onclick="salaJuegosSelectGame('dibujo')">✏️ Dibuja y Adivina</button>
+      </div>
+    </div>
+    <section id="sj-game-flappy">
     <div class="card" style="background:linear-gradient(130deg,#153a57,#176b70);color:#fff;border:0;padding:22px">
       <div class="row"><div><div style="font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;opacity:.8">Sala de juegos · Juego 01</div><h2 style="font-size:1.8rem;margin:4px 0;color:#fff">🐤 Flappy Bird</h2><p style="margin:0;color:#d8f3f0">¡Vuela entre las tuberías y supera tu última partida!</p></div><div style="font-size:3rem">🏆</div></div>
     </div>
@@ -93,7 +101,8 @@
     <div class="card"><h2 style="margin-top:0">🟡 Pac-Man · Personajes</h2><p class="mute">Carga las imágenes personalizadas de los cuatro enemigos. Los cambios se guardan para todos los usuarios.</p><iframe title="Administración de Pac-Man" src="pacman.html?admin=1&v=20261208-audio-transition" style="display:block;width:100%;height:850px;border:0;border-radius:10px;background:#000"></iframe></div>\n    <div class="card"><h2 style="margin-top:0">🏆 Récords de usuarios</h2>
       ${a.records.length?a.records.slice(0,20).map((r,i)=>`<div class="rk"><span class="n">${i+1}</span><span>${esc(r.nombre)}</span><span><b>${r.record}</b> · ${r.points} pts</span></div>`).join(''):'<p class="mute">Aún no hay partidas registradas.</p>'}
     </div>
-    <div id="kingo-dibujo-root"><div class="card"><b>✏️ KinGo Dibuja y Adivina</b><p class="mute">Cargando el juego clásico…</p></div></div>`;
+    </section>
+    <div id="kingo-dibujo-root" hidden><div class="card"><b>✏️ KinGo Dibuja y Adivina</b><p class="mute">Cargando el juego clásico…</p></div></div>`;
   }
   async function loadUser(){
     const c=context(); if(!c||!c.S||!c.S.ced)return;
@@ -432,6 +441,16 @@
     const c=context();try{await window.rpc('sala_juegos_admin_ave_eliminar',{p_admin:c.S.clave,p_id:id});await adminLoad();}
     catch(e){alert(e.message);}
   }
+  window.kingoSalaJuegosSeleccion=window.kingoSalaJuegosSeleccion||'flappy';
+  window.salaJuegosSelectGame=function(which){
+    const game=which==='dibujo'?'dibujo':'flappy';
+    window.kingoSalaJuegosSeleccion=game;
+    const flappy=document.getElementById('sj-game-flappy'),drawing=document.getElementById('kingo-dibujo-root');
+    if(flappy)flappy.hidden=game!=='flappy';
+    if(drawing)drawing.hidden=game!=='dibujo';
+    document.querySelectorAll('[data-kg-game]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-kg-game')===game));
+    if(game==='dibujo')window.kingoDibujoInit?.();else window.kingoDibujoPause?.();
+  };
   window.salaJuegosHtml=userHtml;
   window.salaJuegosAdminHtml=adminHtml;
   window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
