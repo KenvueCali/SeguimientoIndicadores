@@ -3975,7 +3975,7 @@ function drawAdmin(){
     if(k==='post' && pendientesList.length) badge = ` (${pendientesList.length})`;
     if(k==='mis' && totalSolicitudesMis) badge = ` (${totalSolicitudesMis})`;
     if(k==='inc' && totalSolicitudesInc) badge = ` (${totalSolicitudesInc})`;
-    return `<button type="button" data-action="admin-tab" data-tab="${k}" class="${k===tab?'on':''}" onclick="bellOpen=false;editIndId=null;editIncId=null;editUsrCed=null;tab='${k}';drawAdmin()">${n}${badge}</button>`;
+    return `<button type="button" data-action="admin-tab" data-tab="${k}" class="${k===tab?'on':''}">${n}${badge}</button>`;
   }).join('')}</div>
   ${v}
   <div class="row" style="margin:28px 0 10px">
@@ -4139,7 +4139,13 @@ function estadoAdminMision(m){
 }
 function tarjetaAdminMision(m,usuariosList){
   const pendientes=m.pendientes_validacion||[];
-  const completados=(m.completados||[]).map(c=>typeof c==='string'?c:(c.nombre||c.cedula||'Usuario'));
+  const completados=(m.completados||[]).map(c=>{
+    if(typeof c==='string'){
+      const byId=usuariosList.find(u=>String(u.cedula||'')===String(c));
+      return byId?.nombre || (String(c).toLowerCase()==='subject'?'Usuario':c);
+    }
+    return resolverDatosUsuario(c.cedula,c.nombre||c.name||c.persona||'').nombre;
+  });
   const estado=estadoAdminMision(m);
   const labelEstado=estado==='programada'?'Programada':estado==='vencida'?'Vencida':'Activa';
   const textoBusqueda=[m.id,m.titulo,m.descripcion,...pendientes.map(p=>p.nombre+' '+p.cedula),...completados].join(' ');
@@ -4211,7 +4217,15 @@ function adminMisionesView(){
       const estado=pr.estado==='aprobada'?'Aprobada y publicada':'Rechazada';
       return '<div class="sol-row" data-admin-mision-card data-search="'+esc([pr.prop_id,pr.titulo,pr.creador_nombre,pr.creador_ced].join(' '))+'"><div><b>'+esc(pr.titulo)+'</b> <span class="tag '+(pr.estado==='aprobada'?'aceptada':'rechazada')+'">'+estado+'</span><div class="mute">Propuesta '+esc(pr.prop_id)+' · enviada por '+esc(pr.creador_nombre||'Creador')+' (CC '+esc(pr.creador_ced||'N/A')+') · '+(fecha?new Date(fecha).toLocaleString('es'):'')+'</div></div></div>';
     }).join(''):'<p class="mute">No hay propuestas resueltas en el historial.</p>';
-    const histUsers=(MISIONES_REVISION_HIST||[]).length?MISIONES_REVISION_HIST.map(x=>{const ok=x.estado==='aprobada';const enviada=x.solicitada_en?new Date(x.solicitada_en).toLocaleString('es'):'fecha no disponible';const validada=x.validada_en?new Date(x.validada_en).toLocaleString('es'):'sin fecha de validación';return '<div class="sol-row" data-admin-mision-card data-search="'+esc([x.mision_titulo,x.nombre,x.cedula,x.mision_id,x.estado].join(' '))+'"><div><b>'+esc(x.nombre||'Usuario')+'</b> <span class="mute">CC '+esc(x.cedula||'N/A')+'</span><div class="mute">Misión #'+Number(x.mision_id)+' · '+esc(x.mision_titulo||'Misión')+'</div><div class="mute" style="font-size:.8rem">Enviada: '+esc(enviada)+' · Revisada: '+esc(validada)+'</div>'+(x.evidencia_nota?'<div class="mute">Evidencia: '+esc(x.evidencia_nota)+'</div>':'')+'</div><span class="tag '+(ok?'aceptada':'rechazada')+'">'+(ok?'Aprobada':'Rechazada')+(ok?' · +'+Number(x.mision_puntos||0)+' pts':'')+'</span></div>';}).join(''):'<p class="mute">Todavía no hay entregas revisadas para mostrar.</p>';
+    const histUsers=(MISIONES_REVISION_HIST||[]).length?MISIONES_REVISION_HIST.map(x=>{
+        const persona=resolverDatosUsuario(x.cedula,x.nombre||x.name||x.persona||'');
+        const nombre=persona.nombre;
+        const cedula=persona.cedula||x.cedula||'';
+        const ok=x.estado==='aprobada';
+        const enviada=x.solicitada_en?new Date(x.solicitada_en).toLocaleString('es'):'fecha no disponible';
+        const validada=x.validada_en?new Date(x.validada_en).toLocaleString('es'):'sin fecha de validación';
+        return '<div class="sol-row" data-admin-mision-card data-search="'+esc([x.mision_titulo,nombre,cedula,x.mision_id,x.estado].join(' '))+'"><div><b>'+esc(nombre)+'</b> <span class="mute">CC '+esc(cedula||'N/A')+'</span><div class="mute">Misión #'+Number(x.mision_id)+' · '+esc(x.mision_titulo||'Misión')+'</div><div class="mute" style="font-size:.8rem">Enviada: '+esc(enviada)+' · Revisada: '+esc(validada)+'</div>'+(x.evidencia_nota?'<div class="mute">Evidencia: '+esc(x.evidencia_nota)+'</div>':'')+'</div><span class="tag '+(ok?'aceptada':'rechazada')+'">'+(ok?'Aprobada':'Rechazada')+(ok?' · +'+Number(x.mision_puntos||0)+' pts':'')+'</span></div>';
+      }).join(''):'<p class="mute">Todavía no hay entregas revisadas para mostrar.</p>';
     contenido=buscador+'<div class="card"><h3>📚 Propuestas resueltas</h3>'+histProps+'</div><div class="card"><h3>🗃️ Entregas revisadas (aprobadas y rechazadas)</h3>'+histUsers+'</div>';
   }
   const tabs='<div class="tabs"><button type="button" class="'+(vista==='revision'?'on':'')+'" onclick="setAdminMisionesVista(\'revision\')">📥 Bandeja de revisión ('+totalPend+')</button><button type="button" class="'+(vista==='catalogo'?'on':'')+'" onclick="setAdminMisionesVista(\'catalogo\')">🗂️ Catálogo ('+MISIONES.length+')</button><button type="button" class="'+(vista==='crear'?'on':'')+'" onclick="setAdminMisionesVista(\'crear\')">➕ Crear misión</button><button type="button" class="'+(vista==='historial'?'on':'')+'" onclick="setAdminMisionesVista(\'historial\')">🕘 Historial</button></div>';
@@ -4732,7 +4746,7 @@ Object.assign(window, {
   nivelEdit, nivelAgregar, nivelQuitar, nivelesRestaurar, guardarNiveles,
   alternarRolCreador, guardarClaveCreador, yaTieneMisionValidada,
   setUserTab, setVistaRk, setVistaNeg,
-  guardarNovedad, editarNovedad, limpiarNovedad, cambiarEstadoNovedad, setAdminMisionesVista, filtrarAdminMisiones,
+  guardarNovedad, editarNovedad, limpiarNovedad, cambiarEstadoNovedad, setAdminMisionesVista, setAdminCatalogoFiltro, filtrarAdminMisiones,
   toggleSelectorAlgunosCreador, enviarPropuestaMision, resolverPropuestaMision,
   aceptarMision, omitirMision, marcarMisionCompletada, copiarImagenLogro,
   reportarNegativo, postular,
