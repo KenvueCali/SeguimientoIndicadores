@@ -2781,6 +2781,8 @@ function drawUser(){
       + bloqueInsignias
       + `<div class="card"><h2 style="margin-top:0">🚀 Apartado de Misiones y Retos</h2><p class="mute">Recibes alertas al instante cuando se publica una nueva misión. Las misiones <b>obligatorias</b> no pueden omitirse y las ya <b>validadas</b> no pueden repetirse.</p></div>`
       + seccionRetosUsuario();
+  }else if(userTab === 'resultados'){
+    cuerpoUser = `<div class="card"><div class="row"><div><span class="mute">RECOMPENSAS</span><h2 style="margin:2px 0">🏆 Premios e incentivos</h2><p class="mute" style="margin:3px 0">Consulta las metas activas, tu avance y los reconocimientos de periodos anteriores.</p></div><span class="tag">${pts} pts acumulados</span></div></div><h2 class="shd">🎁 Premios activos</h2>${incCards(pts)}<h2 class="shd">🏅 Premios anteriores y ganadores</h2>${historialIncentivosHtml()}${bloqueInsignias}`;
   }else if(userTab === 'negativos'){
     cuerpoUser = `<div class="card">
       <h2 style="margin-top:0">⚠️ Tablero General de Mal Comportamiento</h2>
