@@ -265,7 +265,8 @@
     }finally{saving=false;}
   }
   async function sendTurn(){
-    if(saving||!state?.my_turn||state.my_turn.completed)return;
+    if(saving){const status=$('#kgd-save-status',root());if(status)status.textContent='Espera a que termine el guardado automático.';return;}
+    if(!state?.my_turn||state.my_turn.completed)return;
     if(draftTimer){clearTimeout(draftTimer);draftTimer=null;}
     const payload=currentPayload();
     const btn=$('[onclick="kingoDibujoEnviar()"]',root());
@@ -313,7 +314,9 @@
     if(!roomId||loading||paused)return;
     loading=true;
     try{
+      const previousPhase=state?.room?.phase;
       const next=await rpc('kingo_dibujo_estado',{...creds(),p_sala:roomId});
+      if(previousPhase!==undefined && Number(next?.room?.phase)!==Number(previousPhase)){if(draftTimer)clearTimeout(draftTimer);draftTimer=null;activeTurnKey='';}
       state=next;lastError='';renderState(force);
     }catch(e){
       lastError=e.message||'No se pudo actualizar la sala';
@@ -367,7 +370,7 @@
     try{
       const max=Number($('#kgd-max',root())?.value||12),duration=Number($('#kgd-duration',root())?.value||90);
       const result=await rpc('kingo_dibujo_crear_sala',{...creds(),p_max_jugadores:max,p_duracion_segundos:duration});
-      state=null;lastSignature='';await openRoom(result.id);
+      state=null;lastSignature='';await openRoom(result.id);signal();
     }catch(e){renderLobby(e.message||'No se pudo crear la sala.');}
   }
   async function join(){
@@ -375,7 +378,7 @@
     if(!/^[A-F0-9]{6}$/.test(code)){renderLobby('Escribe el código de seis caracteres de la sala.');return;}
     try{
       const result=await rpc('kingo_dibujo_unirse_sala',{...creds(),p_codigo:code});
-      state=null;lastSignature='';await openRoom(result.id);
+      state=null;lastSignature='';await openRoom(result.id);signal();
     }catch(e){renderLobby(e.message||'No se pudo ingresar a la sala.');}
   }
   async function start(){
