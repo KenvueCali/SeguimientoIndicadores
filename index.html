@@ -2822,7 +2822,7 @@ function drawUser(){
   ${navUser}
   ${!S.creador?actionsGlobal:''}
   ${cuerpoUser}`;
-  if(userTab==='juegos'){window.salaJuegosInit?.();window.kingoDibujoInit?.();}else{window.kingoDibujoPause?.();}
+  if(userTab==='juegos'){window.salaJuegosInit?.();window.salaJuegosSelectGame?.(window.kingoSalaJuegosSeleccion||'flappy');}else{window.kingoDibujoPause?.();}
 }
 
 function tiempoRestante(fechaLimite, fechaInicio=''){
