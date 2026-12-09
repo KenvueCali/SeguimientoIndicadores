@@ -167,7 +167,7 @@ end; $$;
 
 create or replace function public.kingo_dibujo_estado(p_ced text,p_clave text,p_sala uuid)
 returns jsonb language plpgsql security definer set search_path to public,extensions as $$
-declare s public.kingo_dibujo_salas%rowtype; me_turn jsonb; album jsonb;
+declare s public.kingo_dibujo_salas%rowtype; me_turn jsonb; album jsonb; progress jsonb;
 begin
   perform public._user(p_ced,p_clave);
   if not exists(select 1 from public.kingo_dibujo_jugadores where sala_id=p_sala and cedula=p_ced) then raise exception 'No perteneces a esta sala'; end if;
@@ -181,6 +181,14 @@ begin
       where prev.sala_id=t.sala_id and prev.cadena_id=t.cadena_id and prev.fase=t.fase-1
     ) end) into me_turn
   from public.kingo_dibujo_turnos t where t.sala_id=p_sala and t.fase=s.fase_actual and t.jugador_cedula=p_ced;
+  select jsonb_build_object(
+    'completed',count(*) filter(where t.completado),
+    'total',count(*),
+    'players',coalesce(jsonb_agg(jsonb_build_object('name',j.nombre,'done',t.completado) order by j.orden),'[]'::jsonb)
+  ) into progress
+  from public.kingo_dibujo_turnos t join public.kingo_dibujo_jugadores j
+    on j.sala_id=t.sala_id and j.cedula=t.jugador_cedula
+  where t.sala_id=p_sala and t.fase=s.fase_actual;
   if s.estado='finalizada' then
     select coalesce(jsonb_agg(jsonb_build_object('owner',owner.nombre,
       'steps',(select coalesce(jsonb_agg(jsonb_build_object('kind',t.tipo,'author',author.nombre,'payload',t.payload,'skipped',t.omitido) order by t.fase),'[]'::jsonb)
@@ -198,9 +206,11 @@ begin
       'remaining_seconds',case when s.estado='jugando' then greatest(0,ceil(extract(epoch from (s.fase_vence_en-now())))::integer) else 0 end),
     'players',(select coalesce(jsonb_agg(jsonb_build_object('name',j.nombre,'order',j.orden,'joined_at',j.unido_en) order by j.orden),'[]'::jsonb)
       from public.kingo_dibujo_jugadores j where j.sala_id=p_sala),
-    'my_turn',me_turn,'album',album
+    'my_turn',me_turn,'progress',coalesce(progress,'{"completed":0,"total":0,"players":[]}'::jsonb),'album',album
   );
 end; $$;
+revoke all on function public.kingo_dibujo_estado(text,text,uuid) from public,authenticated;
+grant execute on function public.kingo_dibujo_estado(text,text,uuid) to anon;
 
 create or replace function public.kingo_dibujo_guardar(p_ced text,p_clave text,p_sala uuid,p_fase integer,p_payload jsonb,p_completar boolean default false)
 returns jsonb language plpgsql security definer set search_path to public,extensions as $$
