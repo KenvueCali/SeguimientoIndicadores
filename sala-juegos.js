@@ -5,7 +5,7 @@
   let userState=null, userStateCed=null, adminState=null, selectedBird=null;
   let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
   let soundEnabled=true, audioCtx=null, pipeTopImage=null, pipeBottomImage=null;
-  window.salaJuegosIsActive=()=>!!(game&&(game.running||game.finishing));
+  window.salaJuegosIsActive=()=>!!((game&&(game.running||game.finishing))||window.kingoDibujoIsActive?.());
 
   function context(){ return window.getSalaJuegosContext ? window.getSalaJuegosContext() : null; }
   function userHtml(){
@@ -449,7 +449,7 @@
     if(flappy)flappy.hidden=game!=='flappy';
     if(drawing)drawing.hidden=game!=='dibujo';
     document.querySelectorAll('[data-kg-game]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-kg-game')===game));
-    if(game==='dibujo')window.kingoDibujoInit?.();else{window.kingoDibujoPause?.();window.salaJuegosInit?.();}
+    if(game==='dibujo'){window.salaJuegosPauseIfRunning?.();window.kingoDibujoInit?.();}else{window.kingoDibujoPause?.();window.salaJuegosInit?.();}
   };
   window.salaJuegosHtml=userHtml;
   window.salaJuegosAdminHtml=adminHtml;
@@ -458,6 +458,7 @@
   window.salaJuegosStart=start;
   window.salaJuegosSelectBird=selectBird;
   window.salaJuegosPauseToggle=pauseToggle;
+  window.salaJuegosPauseIfRunning=function(){if(game&&game.running&&!game.paused&&!game.finishing)togglePause();};
   
   
   window.salaJuegosAdminPreview=adminPreview;window.salaJuegosAdminDragOver=adminDragOver;window.salaJuegosAdminDragLeave=adminDragLeave;window.salaJuegosAdminDrop=adminDrop;window.salaJuegosToggleSound=toggleSound;window.salaJuegosAdminSaveLevel=saveLevel;window.salaJuegosAdminEditLevel=editLevel;window.salaJuegosAdminToggleLevel=toggleLevel;window.salaJuegosAdminDeleteLevel=deleteLevel;
