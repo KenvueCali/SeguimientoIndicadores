@@ -1852,31 +1852,16 @@ function calcularPuntajeTotalIntegrado(entry, ptsPostExtra=0){
 }
 
 function getRankingConsolidado(rawRanking){
-  const postExtraYo = (!S?.a && D && Array.isArray(D.postulaciones))
-    ? D.postulaciones.filter(p => p.estado === 'aprobada' && postulacionEsDelMes(p)).reduce((acc, p) => acc + (Number(p.puntos) || PTS_INCREIBLE), 0)
-    : 0;
-
+  // Fuente única: el total mensual calculado por Supabase (_ranking).
+  // Ranking, podio, posición personal y dashboard deben mostrar exactamente el mismo valor.
   return (rawRanking || [])
-    .map(item => {
-      const detalleMatch = (G && Array.isArray(G.personas))
-        ? G.personas.find(p => (item.cedula && p.cedula && String(p.cedula) === String(item.cedula)) || norm(p.nombre) === norm(item.nombre))
-        : null;
-      const sourceObj = detalleMatch ? { ...item, ...detalleMatch, yo: item.yo } : item;
-      const extraPost = item.yo ? postExtraYo : 0;
-      // El servidor ya entrega el total consolidado mensual. No recalcularlo
-      // con el desglose parcial del navegador: eso excluía Sala de juegos,
-      // mecanografía, bonos y ajustes administrativos.
-      const totalServidor = Number(item.puntos) || 0;
-      const totalCalculado = calcularPuntajeTotalIntegrado(sourceObj, extraPost);
-      const totalPts = Math.max(totalServidor, totalCalculado);
-      return {
-        ...item,
-        puntos: totalPts
-      };
-    })
-    .sort((a, b) => (Number(b.puntos) || 0) - (Number(a.puntos) || 0) || String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+    .map(item => ({
+      ...item,
+      puntos: Math.max(0, Number(item?.puntos) || 0)
+    }))
+    .sort((a, b) => (Number(b.puntos) || 0) - (Number(a.puntos) || 0)
+      || String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
 }
-
 function rankList(rk, showTeamBadge=false){
   const list = rk || [];
   const mx=list[0]?list[0].puntos:0,med=['🥇','🥈','🥉'];
@@ -4460,7 +4445,10 @@ function posView(){
       const pMis = per.pts_misiones != null ? (Number(per.pts_misiones) || 0) : misInfo.puntos;
       const pInc = Number(per.pts_post) || 0;
       const rankingMes = (D?.ranking || []).find(r => String(r.cedula) === String(per.cedula));
-      const totalIntegrado = Math.max(calcularPuntajeTotalIntegrado({ ...per, pts_misiones: pMis, pts_post: pInc }), Number(rankingMes?.puntos) || 0);
+      // Igualar exactamente el total del ranking global/podio; el desglose nunca recalcula el total.
+      const totalIntegrado = rankingMes
+        ? Math.max(0, Number(rankingMes.puntos) || 0)
+        : Math.max(0, calcularPuntajeTotalIntegrado({ ...per, pts_misiones: pMis, pts_post: pInc }));
       const fuente = (G?.fuentes_puntos || []).find(x => String(x.cedula) === String(per.cedula)) || {};
       const pSala = Number(fuente.pts_sala_juegos) || 0;
       const pBonos = Number(fuente.pts_bonos_finalizacion) || 0;
