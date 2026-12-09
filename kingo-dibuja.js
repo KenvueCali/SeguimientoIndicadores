@@ -319,6 +319,8 @@
       state=next;lastError='';renderState(force);
     }catch(e){
       lastError=e.message||'No se pudo actualizar la sala';
+      if(!state&&root())root().innerHTML=shell('<div class="kgd-error"><b>No pudimos recuperar la sala.</b><p>'+esc(lastError)+'</p><button type="button" onclick="kingoDibujoRetry()">Reintentar conexión</button><button type="button" class="sec" onclick="kingoDibujoSalir()">Volver</button></div>');
+      if(!state)throw e;
       const status=$('#kgd-sync-status',root());if(status)status.textContent='Conexión interrumpida. Reintentando…';
     }finally{loading=false;}
   }
