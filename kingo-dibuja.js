@@ -252,12 +252,13 @@
   async function saveDraft(){
     if(!roomId||!state?.my_turn||state.my_turn.completed||saving)return;
     const payload=currentPayload();
+    const phase=Number(state.room.phase), chainId=state.my_turn.chain_id, savedRoom=roomId;
     saving=true;
     try{
-      await rpc('kingo_dibujo_guardar',{...creds(),p_sala:roomId,p_fase:Number(state.room.phase),p_payload:payload,p_completar:false});
-      updateLocalPayload(payload);
+      await rpc('kingo_dibujo_guardar',{...creds(),p_sala:savedRoom,p_fase:phase,p_payload:payload,p_completar:false});
+      if(roomId===savedRoom && Number(state?.room?.phase)===phase && state?.my_turn?.chain_id===chainId)updateLocalPayload(payload);
       const status=$('#kgd-save-status');if(status)status.textContent='✓ Borrador guardado';
-      try{localStorage.setItem('kingo-dibujo-draft-'+roomId+'-'+state.room.phase,JSON.stringify(payload));}catch(e){}
+      try{localStorage.setItem('kingo-dibujo-draft-'+savedRoom+'-'+phase,JSON.stringify(payload));}catch(e){}
     }catch(e){
       const status=$('#kgd-save-status');if(status)status.textContent='No se pudo guardar ahora; reintentaremos.';
     }finally{saving=false;}
@@ -267,11 +268,13 @@
     if(!state?.my_turn||state.my_turn.completed)return;
     if(draftTimer){clearTimeout(draftTimer);draftTimer=null;}
     const payload=currentPayload();
+    const submittedPhase=Number(state.room.phase), submittedChain=state.my_turn.chain_id, submittedRoom=roomId;
     const btn=$('[onclick="kingoDibujoEnviar()"]',root());
     if(btn){btn.disabled=true;btn.textContent='Enviando…';}
     try{
-      const next=await rpc('kingo_dibujo_guardar',{...creds(),p_sala:roomId,p_fase:Number(state.room.phase),p_payload:payload,p_completar:true});
-      state=next;signal();renderState();
+      const next=await rpc('kingo_dibujo_guardar',{...creds(),p_sala:submittedRoom,p_fase:submittedPhase,p_payload:payload,p_completar:true});
+      if(roomId===submittedRoom && (!state || Number(state.room.phase)<=Number(next.room.phase)))state=next;
+      signal();renderState(true);
     }catch(e){alert(e.message||'No se pudo enviar el turno.');}
     finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent='Enviar turno';}}
   }
