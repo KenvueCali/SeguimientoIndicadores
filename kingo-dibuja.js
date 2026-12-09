@@ -10,7 +10,7 @@
   const KEY = 'kingo-dibujo-active-room';
   let rootEl=null, roomId=null, state=null, channel=null, pollTimer=null, clockTimer=null;
   let loading=false, saving=false, drawing=false, strokes=[], activeStroke=null, color='#26334a', brushSize=5;
-  let draftTimer=null, lastSignature='', paused=true, lastError='';
+  let draftTimer=null, lastSignature='', paused=true, lastError='', activeTurnKey='';
 
   function creds(){
     const c=context();
@@ -159,6 +159,8 @@
     const phase=Number(room.phase)||0, completed=!!turn.completed;
     strokes=Array.isArray(turn.payload?.strokes)?turn.payload.strokes.map(x=>({color:x.color,size:x.size,points:(x.points||[]).map(p=>[Number(p[0]),Number(p[1])])})):strokes;
     const prev=turn.previous;
+    const turnKey=String(room.phase)+'|'+String(turn.chain_id)+'|'+String(turn.kind);
+    if(turnKey!==activeTurnKey){activeTurnKey=turnKey;strokes=Array.isArray(turn.payload?.strokes)?turn.payload.strokes.map(x=>({color:x.color,size:x.size,points:(x.points||[]).map(p=>[Number(p[0]),Number(p[1])])})):[];}
     const isDrawing=turn.kind==='dibujo';
     const inputArea=isDrawing?`
       <div class="kgd-tools">
@@ -266,7 +268,7 @@
     if(saving||!state?.my_turn||state.my_turn.completed)return;
     if(draftTimer){clearTimeout(draftTimer);draftTimer=null;}
     const payload=currentPayload();
-    const btn=$('#kgd-send-btn',root());
+    const btn=$('[onclick="kingoDibujoEnviar()"]',root());
     if(btn){btn.disabled=true;btn.textContent='Enviando…';}
     try{
       const next=await rpc('kingo_dibujo_guardar',{...creds(),p_sala:roomId,p_fase:Number(state.room.phase),p_payload:payload,p_completar:true});
@@ -399,7 +401,7 @@
     catch(e){alert('Código de la sala: '+code);}
   }
   function leave(){
-    pause();roomId=null;state=null;setRoomId(null);strokes=[];lastSignature='';renderLobby();
+    pause();roomId=null;state=null;setRoomId(null);strokes=[];activeTurnKey='';lastSignature='';renderLobby();
   }
   function retry(){if(roomId)openRoom(roomId);else renderLobby();}
   function boot(){
