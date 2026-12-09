@@ -22,7 +22,7 @@
     const root=$('rp-root');if(!root)return;
     const levels=userState?.levels||[];
     let html='<div class="row"><div><div class="mute">SALA DE JUEGOS · JUEGO 03</div><h2 style="margin:3px 0">🧩 Rompecabezas</h2><p class="mute" style="margin:0">Completa la imagen ubicando cada cuadro en su posición.</p></div><span class="tag">🏆 '+Number(userState?.points_total||0)+' puntos acumulados</span></div>';
-    html+='<div class="stats" style="margin-top:14px"><div><b>'+levels.length+'</b><span>Niveles disponibles</span></div><div><b>'+Number(userState?.completed_count||0)+'</b><span>Niveles completados</span></div><div><b>'+Number(userState?.points_total||0)+'</b><span>Puntos de Sala de Juegos</span></div><div><b>🎲</b><span>Imagen aleatoria</span></div></div>';
+    html+='<div class="rp-help" style="margin-top:12px"><div class="row"><b>🎯 Límite diario de recompensas</b><b>'+Number(userState?.points_today||0)+' / 100 puntos</b></div><div style="height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0"><div style="height:100%;width:'+Math.min(100,Number(userState?.points_today||0))+'%;background:var(--teal);border-radius:99px"></div></div><span class="mute">'+Number(userState?.daily_points_remaining??100)+' puntos disponibles hoy. Puedes seguir jugando aunque alcances el límite.</span></div>';html+='<div class="stats" style="margin-top:14px"><div><b>'+levels.length+'</b><span>Niveles disponibles</span></div><div><b>'+Number(userState?.completed_count||0)+'</b><span>Niveles completados</span></div><div><b>'+Number(userState?.points_total||0)+'</b><span>Puntos de Sala de Juegos</span></div><div><b>🎲</b><span>Imagen aleatoria</span></div></div>';
     if(!levels.length){html+='<div class="rp-help">Todavía no hay niveles publicados. Vuelve más tarde.</div>';}
     else{
       html+='<div class="rp-levels">';
@@ -133,7 +133,9 @@
     try{
       const result=await rpc('rompecabezas_finalizar',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:game.attempt_id,p_solucion:game.slotToPiece});
       await loadUser();
-      if(root)root.innerHTML='<div class="card" style="text-align:center;padding:24px"><div style="font-size:3rem">🎉</div><h2>¡Excelente trabajo!</h2><p>Completaste <b>'+esc(game.level_name)+'</b>.</p><div style="font-size:2rem;font-weight:800;color:var(--teal)">+'+Number(result.points_earned||0)+' puntos</div><p class="mute">'+(result.already_completed?'Este nivel ya estaba completado; no se repitió la recompensa.':'Los puntos se sumaron a tu ranking y a la Sala de Juegos.')+'</p><button type="button" onclick="rompecabezasLoadUser()">Volver a niveles</button></div>';
+      const earned=Number(result.points_earned||0),today=Number(userState?.points_today||0),remaining=Number(userState?.daily_points_remaining??100);
+      const rewardMessage=result.already_completed?'Este nivel ya estaba completado; no se repitió la recompensa.':remaining===0?'Alcanzaste el máximo diario de 100 puntos. Puedes seguir jugando, pero las recompensas se reactivan mañana.':'Hoy llevas '+today+' de 100 puntos diarios. Te quedan '+remaining+' puntos disponibles.';
+      if(root)root.innerHTML='<div class="card" style="text-align:center;padding:24px"><div style="font-size:3rem">🎉</div><h2>¡Excelente trabajo!</h2><p>Completaste <b>'+esc(game.level_name)+'</b>.</p><div style="font-size:2rem;font-weight:800;color:var(--teal)">+'+earned+' puntos</div><p class="mute">'+rewardMessage+'</p><button type="button" onclick="rompecabezasLoadUser()">Volver a niveles</button></div>';
       game=null;
     }catch(e){game.completed=false;if(root)root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" onclick="rompecabezasRetryFinish()">Volver a validar</button><button type="button" class="sec" onclick="rompecabezasBack()">Volver a niveles</button>';}
   }
