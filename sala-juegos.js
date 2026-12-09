@@ -92,7 +92,8 @@
     </div>
     <div class="card"><h2 style="margin-top:0">🟡 Pac-Man · Personajes</h2><p class="mute">Carga las imágenes personalizadas de los cuatro enemigos. Los cambios se guardan para todos los usuarios.</p><iframe title="Administración de Pac-Man" src="pacman.html?admin=1&v=20261208-audio-transition" style="display:block;width:100%;height:850px;border:0;border-radius:10px;background:#000"></iframe></div>\n    <div class="card"><h2 style="margin-top:0">🏆 Récords de usuarios</h2>
       ${a.records.length?a.records.slice(0,20).map((r,i)=>`<div class="rk"><span class="n">${i+1}</span><span>${esc(r.nombre)}</span><span><b>${r.record}</b> · ${r.points} pts</span></div>`).join(''):'<p class="mute">Aún no hay partidas registradas.</p>'}
-    </div>`;
+    </div>
+    <div id="kingo-dibujo-root"><div class="card"><b>✏️ KinGo Dibuja y Adivina</b><p class="mute">Cargando el juego clásico…</p></div></div>`;
   }
   async function loadUser(){
     const c=context(); if(!c||!c.S||!c.S.ced)return;
