@@ -126,7 +126,7 @@
         <p class="kgd-muted">Esperando participantes. Comparte el código de seis caracteres.</p>
         <div class="kgd-players">${players.map((p,i)=>'<span class="kgd-player">'+(i===0?'👑 ':'👤 ')+esc(p.name)+'</span>').join('')}</div>
         <div class="kgd-muted" style="margin-top:10px">${players.length} de ${Number(room.max_players)||12} participantes · mínimo 3</div>
-        ${String(room.creator)===String(state.me)?'<button type="button" style="margin-top:14px" onclick="kingoDibujoIniciar()" '+(players.length<3?'disabled':'')+'>▶ Iniciar partida</button>':'<div class="kgd-wait" style="margin-top:14px">El anfitrión iniciará cuando todos estén listos.</div>'}
+        ${room.is_creator?'<button type="button" style="margin-top:14px" onclick="kingoDibujoIniciar()" '+(players.length<3?'disabled':'')+'>▶ Iniciar partida</button>':'<div class="kgd-wait" style="margin-top:14px">El anfitrión iniciará cuando todos estén listos.</div>'}
       </section>
     `);
   }
@@ -252,8 +252,6 @@
   async function saveDraft(){
     if(!roomId||!state?.my_turn||state.my_turn.completed||saving)return;
     const payload=currentPayload();
-    if(state.my_turn.kind==='frase'&&!String(payload.text||'').trim())return;
-    if(state.my_turn.kind==='dibujo'&&(!payload.strokes||!payload.strokes.length))return;
     saving=true;
     try{
       await rpc('kingo_dibujo_guardar',{...creds(),p_sala:roomId,p_fase:Number(state.room.phase),p_payload:payload,p_completar:false});
@@ -306,6 +304,7 @@
     const r=root();if(!r||!state)return;
     const sig=signature(state);
     if(!force&&sig===lastSignature){startClock();return;}
+    if(state.room.status!=='jugando'&&clockTimer){clearInterval(clockTimer);clockTimer=null;}
     if(state.room.status==='lobby')renderLobbyRoom();
     else if(state.room.status==='finalizada')drawAlbum();
     else renderPlay();
@@ -345,7 +344,7 @@
     paused=true;
     if(pollTimer)clearInterval(pollTimer);pollTimer=null;
     if(clockTimer)clearInterval(clockTimer);clockTimer=null;
-    if(draftTimer)clearTimeout(draftTimer);draftTimer=null;
+    if(draftTimer){clearTimeout(draftTimer);draftTimer=null;saveDraft();}
     if(channel&&window.__kingoSb){try{window.__kingoSb.removeChannel(channel);}catch(e){}}
     channel=null;
   }
@@ -355,7 +354,7 @@
     if(rootEl!==r){rootEl=r;lastSignature='';}
     if(roomId){
       renderState(true);
-      await openRoom(roomId);
+      try{await openRoom(roomId);}catch(e){if(root())root().innerHTML=shell('<div class="kgd-error"><b>No pudimos reconectar.</b><p>'+esc(e.message)+'</p><button type="button" onclick="kingoDibujoRetry()">Reintentar</button></div>');}
       return;
     }
     let saved=null;try{saved=localStorage.getItem(KEY);}catch(e){}
