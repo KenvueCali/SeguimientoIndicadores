@@ -4490,12 +4490,13 @@ function posView(){
   if(!selP||!P.find(p=>p.cedula===selP))selP=P[0].cedula;
   const perfect=ind.reduce((a,x)=>a+x.puntos,0);
 
-  let totIndEquipo=0, totMisEquipo=0, totIncEquipo=0, totGamesEquipo=0, totPtsEquipo=0;
+  let totIndEquipo=0, totMisEquipo=0, totIncEquipo=0, totGamesEquipo=0, totAjustesEquipo=0, totPtsEquipo=0;
   P.forEach(per => {
     totIndEquipo += per._pInd;
     totMisEquipo += per._pMis;
     totIncEquipo += per._pInc;
     totGamesEquipo += per._pGames;
+    totAjustesEquipo += per._pAjustes;
     totPtsEquipo += per.puntos;
   });
 
@@ -4523,6 +4524,16 @@ function posView(){
       <div class="k-val" style="color:#c98a0b">${totIncEquipo} <small style="font-size:1rem">pts</small></div>
       <div class="k-sub">${totPtsEquipo?Math.round(totIncEquipo/totPtsEquipo*100):0}% del total en casos aprobados</div>
     </div>
+    <div class="kpi-card k-mis">
+      <div class="k-lbl">🎮 Puntos de juegos</div>
+      <div class="k-val" style="color:#269b59">${totGamesEquipo} <small style="font-size:1rem">pts</small></div>
+      <div class="k-sub">Sala, bonos, mecanografía, Pac-Man y Rompecabezas</div>
+    </div>
+    <div class="kpi-card">
+      <div class="k-lbl">🛠 Ajustes administrativos</div>
+      <div class="k-val">${totAjustesEquipo} <small style="font-size:1rem">pts</small></div>
+      <div class="k-sub">Puntos asignados manualmente</div>
+    </div>
     <div class="kpi-card k-tot">
       <div class="k-lbl">🏆 Puntaje Total (${adminFiltroEq==='global'?'Operación':adminFiltroEq.toUpperCase()})</div>
       <div class="k-val">${totPtsEquipo} <small style="font-size:1rem">pts</small></div>
@@ -4546,7 +4557,7 @@ function posView(){
     return `A ${dif} pts totales del puesto ${j}.${cs.length?' Donde más se separa: '+cs.map(x=>`${esc(x.n)} (−${x.d} pts)`).join(' y ')+'.':''}${a}`;};
   const tabla=`<div style="overflow-x:auto"><table class="pz"><tr><th>#</th><th>Persona</th><th>Total</th><th>Pts Indicadores</th><th>Pts Misiones</th>${ord.map(k=>`<th>${esc(ind[k].nombre)}<br><span style="font-weight:400">días</span></th>`).join('')}<th>Atenc. aprobadas</th><th>Sala</th><th>Bonos</th><th>Mecanografía</th><th>Pac-Man</th><th>Rompecabezas</th><th>Ajustes</th></tr>`
    +P.map((p,j)=>{
-     return `<tr><td class="n">${j+1}</td><td><b>${esc(p.nombre)}</b> ${equipoLabel(getEquipo(p.nombre, p.cedula))}</td><td class="n">${p.puntos}</td><td><b style="color:var(--teal)">${p._pInd} pts</b></td><td><b style="color:var(--purple)">${p._pMis} pts</b><br><span class="mute">${p._cantMis} ${p._cantMis===1?'misión':'misiones'}</span></td>${ord.map(k=>{const x=p.por_indicador[k];return `<td>${x.dias_ok}/${x.dias_total}<br><span class="mute">${ip(p,k)} pts</span></td>`}).join('')}<td>${p.aprobadas}${p.pendientes?` <span class="mute">(+${p.pendientes})</span>`:''}<br><span class="mute">${p._pInc} pts</span></td><td>${p._pSala}</td><td>${p._pBonos}</td><td>${p._pMec}</td><td>${p._pPacman}</td><td>${p._pPuzzle}</td><td>${p._pAjustes}</td></tr><tr class="mv"><td></td><td colspan="${5+ord.length}">${motivo(j)}</td></tr>`;
+     return `<tr><td class="n">${j+1}</td><td><b>${esc(p.nombre)}</b> ${equipoLabel(getEquipo(p.nombre, p.cedula))}</td><td class="n">${p.puntos}</td><td><b style="color:var(--teal)">${p._pInd} pts</b></td><td><b style="color:var(--purple)">${p._pMis} pts</b><br><span class="mute">${p._cantMis} ${p._cantMis===1?'misión':'misiones'}</span></td>${ord.map(k=>{const x=p.por_indicador[k];return `<td>${x.dias_ok}/${x.dias_total}<br><span class="mute">${ip(p,k)} pts</span></td>`}).join('')}<td>${p.aprobadas}${p.pendientes?` <span class="mute">(+${p.pendientes})</span>`:''}<br><span class="mute">${p._pInc} pts</span></td><td>${p._pSala}</td><td>${p._pBonos}</td><td>${p._pMec}</td><td>${p._pPacman}</td><td>${p._pPuzzle}</td><td>${p._pAjustes}</td></tr><tr class="mv"><td></td><td colspan="${11+ord.length}">${motivo(j)}</td></tr>`;
    }).join('')+'</table></div>';
   const heat=nf?`<div style="overflow-x:auto"><table class="hm"><tr><th></th>${G.fechas.map(f=>`<th>${f.slice(8)}/${f.slice(5,7)}</th>`).join('')}</tr>`
    +P.map((p,j)=>{const m={};p.dias.forEach(d=>m[d.fecha]=d);return `<tr><td class="nm">${j+1}. ${esc(corto(p.nombre))}</td>${G.fechas.map(f=>{const d=m[f];return d?`<td style="background:rgba(14,143,131,${(0.12+0.88*d.ok/d.total).toFixed(2)});${d.ok===d.total?'outline:2px solid '+GOLD+';':''}" title="${esc(p.nombre)} · ${f}: ${d.ok} de ${d.total} · ${d.pts} pts">${d.ok}</td>`:'<td style="background:var(--line)" title="Sin registros">·</td>'}).join('')}</tr>`}).join('')+'</table></div><p class="mute" style="margin:8px 0 0">Número = indicadores cumplidos ese día. Más oscuro = más cumplimiento. Borde dorado = día perfecto. Gris = sin registros.</p>':'<p class="mute">Aún no hay días cargados este mes.</p>';
