@@ -126,6 +126,7 @@
   function renderCanvas(){
     canvas=$('sj-canvas'); if(!canvas)return;
     ctx=canvas.getContext('2d'); drawIdle();
+    if(game&&game.running&&game.paused)showPausedOverlay();
     canvas.onmousedown=e=>{e.preventDefault();if(game&&game.running&&!game.paused)flap();};canvas.style.cursor='pointer';
   }
   document.addEventListener('keydown',e=>{
@@ -168,17 +169,20 @@
     else drawIdle();
   }
   function sound(type){if(!soundEnabled)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime;const cfg={flap:[520,.07,'sine',.045],pass:[760,.11,'triangle',.06],score:[980,.14,'sine',.07],hit:[150,.24,'sawtooth',.08],start:[640,.09,'sine',.04]};const v=cfg[type]||cfg.flap;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=v[2];o.frequency.setValueAtTime(v[0],now);if(type==='hit')o.frequency.exponentialRampToValueAtTime(65,now+v[1]);if(type==='score')o.frequency.exponentialRampToValueAtTime(1350,now+v[1]);g.gain.setValueAtTime(v[3],now);g.gain.exponentialRampToValueAtTime(.001,now+v[1]);o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+v[1]);}catch(e){}}function toggleSound(){soundEnabled=!soundEnabled;const b=$('sj-sound-toggle');if(b)b.textContent=soundEnabled?'🔊 Sonidos activados':'🔇 Sonidos desactivados';if(soundEnabled)sound('start');}function flap(){if(!game||!game.running||game.paused)return;game.vy=-7.1;sound('flap');}
+  function showPausedOverlay(){
+    cancelAnimationFrame(raf);
+    drawFrame();
+    const overlay=$('sj-overlay'),button=$('sj-pause');
+    if(overlay){overlay.style.display='flex';overlay.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:20px 26px;border-radius:16px;max-width:330px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><div style="font-size:2rem">⏸️</div><b>Partida pausada</b><div style="font-size:.92rem;margin-top:5px">Tu recorrido está guardado en pantalla. Pulsa <b>P</b> para continuar cuando estés listo.</div><div style="font-size:1.05rem;margin-top:8px">Puntaje actual: <b>'+game.score+'</b></div></div>';}
+    if(button){button.textContent='▶ Continuar (P)';button.disabled=false;}
+    setText('sj-message','Partida pausada. Pulsa P o Continuar para retomar exactamente donde quedaste.');
+  }
   function togglePause(){
     if(!game||!game.running||game.finishing)return;
     game.paused=!game.paused;
     const overlay=$('sj-overlay'),button=$('sj-pause');
-    if(game.paused){
-      cancelAnimationFrame(raf);
-      drawFrame();
-      if(overlay){overlay.style.display='flex';overlay.innerHTML='<div style="background:rgba(255,255,255,.96);color:#17364b;padding:20px 26px;border-radius:16px;max-width:330px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><div style="font-size:2rem">⏸️</div><b>Partida pausada</b><div style="font-size:.92rem;margin-top:5px">Tu recorrido está guardado en pantalla. Pulsa <b>P</b> para continuar cuando estés listo.</div><div style="font-size:1.05rem;margin-top:8px">Puntaje actual: <b>'+game.score+'</b></div></div>';}
-      if(button){button.textContent='▶ Continuar (P)';button.disabled=false;}
-      setText('sj-message','Partida pausada. Pulsa P o Continuar para retomar exactamente donde quedaste.');
-    }else{
+    if(game.paused)showPausedOverlay();
+    else{
       game.lastTime=0;
       if(overlay)overlay.style.display='none';
       if(button){button.textContent='⏸ Pausar (P)';button.disabled=false;}
