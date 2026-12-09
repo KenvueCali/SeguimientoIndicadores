@@ -193,7 +193,7 @@
           <span class="kgd-muted" id="kgd-save-status" aria-live="polite">Guardado automático activado</span>
         </div>
       </section>
-      <section class="kgd-card"><b>Participantes</b><div class="kgd-players">${(state.players||[]).map(p=>'<span class="kgd-player">'+esc(p.name)+'</span>').join('')}</div></section>
+      <section class="kgd-card"><b>Progreso de la fase</b><div id="kgd-phase-progress" style="margin-top:7px"></div></section>
     `);
     if(prev?.kind==='dibujo'&&!prev.skipped)drawStrokes($('#kgd-prev-canvas',r),prev.payload?.strokes||[]);
     if(isDrawing&&!completed){
@@ -201,11 +201,17 @@
     }else if(!isDrawing&&!completed){
       const input=$('#kgd-text',r);if(input)input.addEventListener('input',()=>{const c=$('#kgd-char-count',r);if(c)c.textContent=String(input.value.length);scheduleDraft();});
     }
+    updateProgress();
     startClock();
   }
   function formatTime(value){
     const n=Math.max(0,Number(value)||0);
     return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+  }
+  function updateProgress(){
+    const el=$('#kgd-phase-progress',root());if(!el)return;
+    const p=state?.progress||{},players=Array.isArray(p.players)?p.players:[];
+    el.innerHTML='<b>'+Number(p.completed||0)+' de '+Number(p.total||0)+' turnos enviados</b><div class="kgd-players">'+players.map(x=>'<span class="kgd-player">'+(x.done?'✓ ':'… ')+esc(x.name)+'</span>').join('')+'</div>';
   }
   function startClock(){
     if(clockTimer)clearInterval(clockTimer);
@@ -306,7 +312,7 @@
   function renderState(force=false){
     const r=root();if(!r||!state)return;
     const sig=signature(state);
-    if(!force&&sig===lastSignature){startClock();return;}
+    if(!force&&sig===lastSignature){updateProgress();startClock();return;}
     if(state.room.status!=='jugando'&&clockTimer){clearInterval(clockTimer);clockTimer=null;}
     if(state.room.status==='lobby')renderLobbyRoom();
     else if(state.room.status==='finalizada')drawAlbum();
