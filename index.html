@@ -361,6 +361,24 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(max-width:420px){.avatar-settings{padding:12px}.avatar-option{padding:9px 3px}.avatar-option img{width:62px;height:62px}.avatar-option span{font-size:.73rem}.avatar-preview{gap:12px;padding:12px}.avatar-preview-image img{width:100px;height:100px}}
 
 
+
+/* Kingo desktop 16:9 */
+body{padding:12px;overflow-x:hidden}main,main.wide{width:100%;max-width:1440px;margin:auto}.card{padding:14px;border-radius:14px}
+.kingo-primary-nav{position:sticky;top:0;z-index:100;display:flex;justify-content:space-between;gap:10px;padding:7px 10px;margin-bottom:10px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:13px;backdrop-filter:blur(12px)}.kingo-primary-tabs{display:flex;gap:6px;overflow:auto}.kingo-primary-tabs button,.kingo-more-nav summary{white-space:nowrap;padding:8px 14px;border-radius:30px;background:transparent;color:var(--mute)}.kingo-primary-tabs button.on{background:var(--kc-blue);color:white}.kingo-more-nav{position:relative}.kingo-more-nav summary{cursor:pointer;border:1px solid var(--line)}.kingo-more-menu{position:absolute;right:0;top:100%;z-index:3;min-width:210px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #12345a22;display:grid}.kingo-more-menu button{text-align:left;background:transparent;color:var(--ink)}
+.kingo-actionbar{position:sticky;top:55px;z-index:90;display:flex;gap:7px;flex-wrap:wrap;padding:7px;margin-bottom:10px;border:1px solid #d6e4f1;border-radius:12px;background:#f4f8fc}.kingo-actionbar button{padding:8px 12px;font-size:.82rem}
+.kg-home{display:grid;grid-template-columns:minmax(240px,1fr) minmax(500px,2.05fr) minmax(260px,1.05fr);gap:12px;align-items:start}.kg-zone{min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 3px 14px #15385808}.kg-zone h2{font-size:1rem;margin:0 0 8px}.kg-ranking,.kg-indicators{position:sticky;top:112px;max-height:calc(100vh - 125px);overflow:hidden}.kg-ranking{display:flex;flex-direction:column}.kg-ranking .podio{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:6px 0}.kg-ranking .podio .c{padding:7px 3px;min-width:0}.kg-ranking .podio .nm{font-size:.7rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kg-ranking .podio small{font-size:.65rem}.kg-rank-scroll{overflow:auto;min-height:0;flex:1}.kg-ranking .rl{grid-template-columns:22px 27px minmax(0,1fr) auto;gap:5px;padding:5px 3px}.kg-ranking .rl .av,.kg-ranking .rl .av img{width:26px!important;height:26px!important}.kg-ranking .rl .nm2{font-size:.73rem}.kg-ranking .rl .pt{font-size:.7rem}.kg-me-row{position:sticky;bottom:0;display:flex;justify-content:space-between;gap:5px;padding:9px;margin-top:6px;background:#e7f7ed;color:#155b39;border:1px solid #8ed4ad;border-radius:9px;font-size:.75rem}.kg-help{width:100%;margin-top:7px;background:#edf5fb;color:#075a91;border:1px solid #d7e5f2;padding:8px}
+.kg-greet{display:flex;justify-content:space-between;align-items:center;gap:10px}.kg-greet small,.kg-mission small,.kg-prize small{font-size:.65rem;letter-spacing:.1em;color:var(--mute);font-weight:800}.kg-greet h1{font-size:1.6rem;margin:2px 0}.kg-greet p{font-size:.85rem;color:var(--mute);margin:0}.kg-points{font-size:2rem;color:var(--teal);white-space:nowrap}.kg-points small{display:block;font-size:.65rem;text-align:right}.kg-progress{height:8px;background:var(--line);border-radius:10px;overflow:hidden;margin:9px 0}.kg-progress i{display:block;height:100%;background:linear-gradient(90deg,#087f8c,#39b88a);transition:width .8s}.kg-meta{display:flex;gap:12px;flex-wrap:wrap;font-size:.7rem;color:var(--mute);margin-bottom:9px}
+.kg-mission{display:flex;align-items:center;gap:10px;padding:12px;margin:8px 0;border:1px solid #f0d48a;border-radius:12px;background:linear-gradient(110deg,#fff8e4,#fff)}.kg-mission>span{font-size:1.7rem}.kg-mission div{flex:1;min-width:0}.kg-mission b{display:block}.kg-mission p{font-size:.76rem;margin:2px 0;color:var(--mute)}.kg-mission button{white-space:nowrap;padding:8px 10px;font-size:.8rem}
+.kg-post,.kg-games{padding:11px;margin:9px 0;border:1px solid var(--line);border-radius:12px}.kg-post-form{display:grid;grid-template-columns:.7fr 1.8fr auto;gap:7px;align-items:end;margin-top:7px}.kg-post-form label{font-size:.72rem;font-weight:700;color:var(--mute)}.kg-post-form input,.kg-post-form textarea{margin:3px 0 0;padding:7px 9px;font-size:.8rem}.kg-post-form textarea{min-height:40px}.kg-post-form button{padding:9px 12px;white-space:nowrap}.kg-post-form label:nth-child(2){position:relative}.kg-post-form small{position:absolute;right:7px;bottom:4px;font-size:.63rem;color:var(--mute)}
+.kg-game-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:8px}.kg-game-list button{padding:8px 3px;background:#f0f5fa;color:#254965;border:1px solid #dbe5ee;font-size:.7rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kg-legend{display:flex;gap:7px;flex-wrap:wrap;font-size:.62rem;color:var(--mute);margin-bottom:7px}.kg-ind-head,.kg-ind-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(58px,.8fr) 28px 44px;gap:4px;align-items:center}.kg-ind-head{font-size:.58rem;color:var(--mute);font-weight:800;border-bottom:1px solid var(--line);padding:4px 0}.kg-ind-row{font-size:.65rem;padding:8px 0;border-bottom:1px solid var(--line)}.kg-ind-row:hover{background:#f5f8fb}.kg-ind-row b{overflow-wrap:anywhere}.kg-ind-row small{font-size:.6rem;color:var(--mute)}.kg-ind-row .empty{color:#929eaa}.kg-ind-row .progress{color:#b17a13}.kg-ind-row .done{color:#238052;font-weight:800}.kg-spark{display:flex;gap:2px}.kg-spark i{width:5px;height:13px;border-radius:3px;background:#b6c0cb}.kg-spark i.ok{background:#2ca66d}.kg-spark i.mid{background:#e7b341}
+.kg-prize{display:grid;gap:4px;margin:10px 0;padding:10px;border:1px solid #dbe8f5;border-radius:10px;background:#f3f8ff;font-size:.8rem}.kg-prize strong{color:var(--teal)}.kg-indicators>button{width:100%;padding:8px}
+button{transition:transform .18s,box-shadow .18s}button:hover{box-shadow:0 5px 14px #12345a20}
+@media(max-width:1120px){.kg-home{grid-template-columns:minmax(220px,.9fr) minmax(0,1.7fr)}.kg-indicators{position:static;grid-column:1/-1;max-height:none}.kg-indicators .kg-ind-row{grid-template-columns:2fr 1fr 1fr 50px 55px}}
+@media(max-width:760px){body{padding:8px}.kg-home{grid-template-columns:1fr}.kg-ranking,.kg-indicators{position:static;max-height:none}.kg-center{order:1}.kg-ranking{order:2}.kg-indicators{order:3}.kingo-actionbar{position:static}.kg-post-form{grid-template-columns:1fr}.kg-game-list{grid-template-columns:repeat(2,minmax(0,1fr))}.kg-mission{flex-wrap:wrap}.kg-mission button{width:100%}}
+@media(max-height:820px) and (min-width:1121px){.kg-zone{padding:9px}.kg-mission,.kg-post,.kg-games{padding:9px;margin:6px 0}.kg-ind-row{padding:6px 0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body>
@@ -683,7 +701,7 @@ let MISIONES_META_LOCAL = JSON.parse(localStorage.getItem('misiones_meta_local')
 let MISIONES_PENDIENTES_LOCAL = JSON.parse(localStorage.getItem('misiones_pendientes_local') || '{}');
 let INCENTIVOS_META_LOCAL = JSON.parse(localStorage.getItem('incentivos_meta_local') || '{}');
 let INCENTIVOS_VAL_LOCAL = JSON.parse(localStorage.getItem('incentivos_val_local') || '{}');
-let selP='', tab='post', userTab='resultados', msg='';
+let selP='', tab='post', userTab='home', msg='';
 let vistaRk='equipo';
 let vistaNeg='global';
 let adminFiltroEq='global';
@@ -2561,6 +2579,8 @@ document.addEventListener('click',e=>{
  if(save){guardarAvatarSeleccionado();return;}
 });
 
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='t'){const c=document.getElementById('kg-count');if(c)c.textContent=e.target.value.length+' / 2000';}});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='t'){const n=document.getElementById('kg-count');if(n)n.textContent=e.target.value.length+' / 2000';}});
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.info-btn');
   document.querySelectorAll('.info-wrap.open').forEach(w => { if(!b || w !== b.parentElement) w.classList.remove('open'); });
@@ -2728,16 +2748,7 @@ function drawUser(){
   celebrarHitosRacha();
   const misPropPend = MISIONES_PROPUESTAS.filter(p => String(p.creador_ced) === String(S.ced) && p.estado === 'pendiente').length;
 
-  const navUser = `<div class="tabs">
-    <button type="button" data-user-tab="resultados" class="${userTab==='resultados'?'on':''}">📊 Resumen y Premios</button>
-    <button type="button" data-user-tab="dashboard" class="${userTab==='dashboard'?'on':''}">📈 Mi Dashboard</button>
-    <button type="button" data-user-tab="dias" class="${userTab==='dias'?'on':''}">📅 Mi Día a Día (${cantDias})</button>
-    <button type="button" data-user-tab="misiones" class="${userTab==='misiones'?'on':''}">🚀 Misiones e Insignias (${misionesVisibles.length}${S.creador&&misPropPend?` · 📝${misPropPend}`:''}${!S.creador&&obligPendientes?` · 🔒${obligPendientes}`:''})</button>
-    <button type="button" data-user-tab="novedades" class="${userTab==='novedades'?'on':''}">📰 Novedades${getNovedadesNoLeidas()?` <span class="bell-badge">${getNovedadesNoLeidas()}</span>`:''}</button>
-    <button type="button" data-user-tab="negativos" class="${userTab==='negativos'?'on':''}">⚠️ Mal comportamiento</button>
-    ${!S.creador?'<button type="button" data-user-tab="avatar" class="'+(userTab==='avatar'?'on':'')+'">🎭 Mi avatar</button>':''}
-    <button type="button" data-user-tab="juegos" class="${userTab==='juegos'?'on':''}">🎮 Sala de juegos</button>
-  </div>`;
+  const navUser = `<nav class="kingo-primary-nav"><div class="kingo-primary-tabs"><button data-user-tab="home" class="${userTab==='home'?'on':''}">☀️ Hoy</button><button data-user-tab="dashboard" class="${userTab==='dashboard'?'on':''}">📈 Mi progreso</button><button data-user-tab="juegos" class="${userTab==='juegos'?'on':''}">🎮 Juegos</button><button data-user-tab="resultados" class="${userTab==='resultados'?'on':''}">🏆 Premios</button></div><details class="kingo-more-nav"><summary>Más secciones</summary><div class="kingo-more-menu"><button data-user-tab="misiones">🚀 Misiones e insignias</button><button data-user-tab="dias">📅 Mi Día a Día</button><button data-user-tab="novedades">📰 Novedades</button><button data-user-tab="negativos">⚠️ Mal comportamiento</button>${!S.creador?'<button data-user-tab="avatar">🎭 Mi avatar</button>':''}</div></details></nav>`;
 
   const bloqueInsignias = vitrinaInsignias(insigniasGanadas, misionesVisibles);
 
@@ -2772,54 +2783,16 @@ function drawUser(){
       <p class="mute">Vista general de todas las personas y sus puntos negativos informativos (<b>1 pt</b> por reporte · <b>no resta puntos</b> del ranking). El envío de reportes es anónimo.</p>
     </div>` + seccionNegativosUsuario(miEq);
   }else{
-    cuerpoUser = heroHoyHtml(rkActivo, iAct, pts, rkGlobal, misionesVisibles, nombreUsr, insigniasGanadas.length) + `
-    <div class="lay">
-    <aside>
-      <div class="row" style="margin-bottom:6px">
-        <h2>🏆 Ranking</h2>
-        <div class="seg-switch" style="margin:0">
-          <button type="button" data-rk="equipo" class="${vistaRk==='equipo'?'on':''}">${esc(nomEquipo)}</button>
-          <button type="button" data-rk="global" class="${vistaRk==='global'?'on':''}">Global</button>
-        </div>
-      </div>
-      <p class="mute" style="margin:0 0 10px">Puntaje total = Indicadores + Misiones + Atenciones increíbles + Sala de juegos (${vistaRk==='global'?'Toda la operación':'Tu equipo'}).</p>
-      ${podio(rkActivo)}${rankList(rkActivo, vistaRk==='global')}
-    </aside>
-    <section>
-    ${compet(rkActivo,iAct,pts)}
-    <div class="card" style="border-left:5px solid var(--purple)">
-      <div class="row">
-        <div>
-          <b>📈 Resumen rápido de tus puntos</b>
-          <div class="mute" style="margin-top:3px">📊 Indicadores: <b>${dgUser.ptsIndicadores} pts</b> · 🚀 Misiones: <b>${dgUser.ptsMisiones} pts</b> · 🌟 Atenciones: <b>${dgUser.ptsAtenciones} pts</b> · 🎮 Sala de juegos: <b>${dgUser.ptsJuegos} pts</b></div>
-        </div>
-        <button type="button" class="sec" data-user-tab="dashboard">Abrir Dashboard</button>
-      </div>
-    </div>
-    ${S.creador ? panelCreadorMisionesHtml() : ''}
-    ${mision()}
-    ${bloqueInsignias}
-    <h2 class="shd">✨ Incentivos activos <span class="tag">${incentivosList.length}</span></h2>
-    ${incCards(pts)}
-    <h2 class="shd">🏅 Incentivos anteriores y ganadores</h2>
-    <p class="mute">Aquí aparecen los incentivos que ya finalizaron o pertenecen a meses anteriores, junto con las personas que los ganaron tras la validación.</p>
-    ${historialIncentivosHtml()}
-    <h2 class="shd">📊 Mis indicadores</h2>${misInd()}
-    <div class="card row" style="margin-top:14px">
-      <div>
-        <b>📅 ¿Quieres ver tu historial detallado día a día?</b>
-        <div class="mute">Consulta cada fecha con el detalle de tus indicadores, promotores y detractores.</div>
-      </div>
-      <button type="button" class="sec" data-user-tab="dias">Abrir Mi Día a Día (${cantDias})</button>
-    </div>
-    <h2 id="postular" class="shd">🌟 Postular una atención increíble</h2>
-    <div class="card"><p class="mute">Indica el número de caso y cuéntanos qué pasó y por qué fue excepcional. Será evaluada: si realmente es una atención increíble, ganas <b>${PTS_INCREIBLE} puntos</b>; si no, recibes feedback con un compromiso.</p>
-    <label for="nc">Número de caso</label><input id="nc" maxlength="60" placeholder="Número de caso">
-    <label for="t">Descripción</label><textarea id="t" rows="4" maxlength="2000" placeholder="Describe la conversación o atención"></textarea>
-    <button type="button" onclick="postular()">Enviar postulación</button> <span class="ok">${esc(msg)}</span></div>
-    ${postulacionesList.map(p=>`<div class="card"><div class="row"><span class="mute">${new Date(p.creada).toLocaleDateString('es')}</span><span class="tag ${p.estado}">${p.estado==='aprobada'?'Aprobada +'+p.puntos+' pts':p.estado==='feedback'?'Con feedback':'En revisión'}</span></div>
-    <p class="mute">Caso ${esc(p.numero_caso||'sin número')}</p><p>${esc(p.descripcion)}</p>${p.feedback?`<p><b>Feedback:</b> ${esc(p.feedback)}</p>`:''}${p.compromiso?`<p><b>Compromiso:</b> ${esc(p.compromiso)}</p>`:''}</div>`).join('')}
-    </section></div>`;
+    const above=iGlob>0?rkGlobal[iGlob-1]:null,gap=above?Math.max(0,Number(above.puntos||0)-pts):null,pr=above?Math.min(100,Math.round(pts/Math.max(1,above.puntos)*100)):100;
+    const act=misionesVisibles.filter(m=>!m._yaValidada&&m._est!=='aprobada'&&m._est!=='rechazada'&&m._est!=='pendiente'&&(!m.fecha_inicio||new Date(m.fecha_inicio)<=new Date())&&(!m.fecha_limite||new Date(m.fecha_limite)>new Date())).sort((a,b)=>(a.fecha_limite?new Date(a.fecha_limite):new Date(8640000000000000))-(b.fecha_limite?new Date(b.fecha_limite):new Date(8640000000000000)))[0];
+    const days=(H&&H.dias)||[],today=days.find(q=>String(q.fecha||'').slice(0,10)===new Date().toISOString().slice(0,10));
+    const rows=((D&&D.indicadores)||[]).map((ind,i)=>{const h=days.slice(-7).map(q=>(q.indicadores||[]).find(z=>z.nombre===ind.nombre)),m=days.flatMap(q=>q.indicadores||[]).filter(z=>z.nombre===ind.nombre),ok=m.filter(z=>z.cumplido).length,t=(today?.indicadores||[]).find(z=>z.nombre===ind.nombre),status=t?(t.cumplido?'done':'progress'):'empty';return '<div class="kg-ind-row" title="Cómo se calcula: '+esc(ind.nombre)+' suma '+Number(ind.puntos||0)+' puntos por día cumplido"><b>'+['☎️','✓','⭐','🙂','📣'][i%5]+' '+esc(ind.nombre)+'</b><small>+'+Number(ind.puntos||0)+' pts/día</small><span class="'+status+'">'+(t?(t.cumplido?'✓ Cumplido':'En progreso'):'Sin registro')+'</span><strong>'+ok+'/'+m.length+'</strong><span class="kg-spark">'+h.map(z=>'<i class="'+(z?(z.cumplido?'ok':'mid'):'none')+'"></i>').join('')+'</span></div>';}).join('');
+    const prizes=((D&&D.incentivos)||[]).map(enrichIncentivo).filter(q=>q.tipo_meta!=='indicador').sort((a,b)=>a.meta-b.meta),prize=prizes.find(q=>Number(q.meta)>pts);
+    const actions='<div class="kingo-actionbar"><button data-user-tab="misiones">🚀 Ver mi misión</button><button class="gold" data-user-action="post">✨ Postular</button><button data-user-tab="juegos">🎮 Crear sala STOP</button><button class="sec" data-user-tab="dias">📅 Abrir Mi Día a Día</button><button class="sec" data-user-action="help">💡 ¿Cómo sumo puntos?</button></div>';
+    const mission=act?'<div class="kg-mission"><span>🎯</span><div><small>MISIÓN ACTIVA</small><b>'+esc(act.titulo)+'</b><p>+'+Number(act.puntos||0)+' pts · '+esc(tiempoRestante(act.fecha_limite,act.fecha_inicio))+'</p></div><button class="gold" data-user-tab="misiones">Ver mi misión →</button></div>':'<div class="kg-mission"><span>🏅</span><div><small>MISIONES</small><b>No tienes misiones activas</b><p>Consulta próximas misiones disponibles.</p></div><button data-user-tab="misiones">Ver misiones →</button></div>';
+    const post='<div class="kg-post" id="postular"><div class="row"><b>✨ Postular una atención increíble</b><span class="tag">+'+PTS_INCREIBLE+' pts si se aprueba</span></div><div class="kg-post-form"><label>Número de caso<input id="nc" maxlength="60" placeholder="Ej.: número de caso"></label><label>¿Qué hizo especial esta atención?<textarea id="t" rows="2" maxlength="2000" placeholder="Describe qué ocurrió y cómo ayudaste."></textarea><small id="kg-count">0 / 2000</small></label><button onclick="postular()">✨ Postular</button></div></div>';
+    const games='<div class="kg-games"><div class="row"><b>🎮 Sala de Juegos</b><button data-user-tab="juegos">Abrir juegos →</button></div><div class="kg-game-list"><button data-user-tab="juegos">🐤 Flappy Bird</button><button data-user-tab="juegos">⌨️ Mecanografía</button><button data-user-tab="juegos">🧩 Rompecabezas</button><button data-user-tab="juegos">👻 Pac-Man</button><button data-user-tab="juegos">🛑 STOP</button></div></div>';
+    cuerpoUser='<div class="kg-home"><aside class="kg-zone kg-ranking"><div class="row"><h2>🏆 Ranking</h2><div class="seg-switch"><button data-rk="global" class="'+(vistaRk==='global'?'on':'')+'">Global</button><button data-rk="equipo" class="'+(vistaRk==='equipo'?'on':'')+'">Equipo</button></div></div><p class="mute">Puntos acumulados · '+esc(vistaRk==='global'?'Toda la operación':nomEquipo)+'</p>'+podio(rkActive)+'<div class="kg-rank-scroll">'+rankList(rkActive.filter((q,i)=>i>=3&&!q.yo),vistaRk==='global')+'</div>'+(me?'<div class="kg-me-row"><b>#'+(iGlob+1)+' · '+esc(me.nombre)+' (tú)</b><strong>'+pts+' pts</strong></div>':'')+'<button class="kg-help" data-user-action="help">💡 ¿Cómo sumo puntos?</button></aside><section class="kg-zone kg-center"><div class="kg-greet"><div><small>MI DÍA</small><h1>Hola '+esc(String(nombreUsr).split(' ')[0])+' 👋</h1><p>'+(gap!==null?'Te faltan <b>'+gap+' pts</b> para el puesto '+iGlob+'.':'Sigue sumando para avanzar en el ranking.')+'</p></div><b class="kg-points">'+pts+'<small> puntos</small></b></div><div class="kg-progress"><i style="width:'+pr+'%"></i></div><div class="kg-meta"><span>Puesto '+(iGlob+1)+' de '+rkGlobal.length+'</span><span>🔥 Racha perfecta: '+calcRachaPerfecta()+' días</span><span>'+esc(mesAct)+'</span></div>'+mission+post+games+'</section><aside class="kg-zone kg-indicators"><h2>📊 Indicadores</h2><div class="kg-legend"><span>⚪ Sin registro</span><span>🟡 En progreso</span><span>🟢 Cumplido</span></div><div class="kg-ind-head"><span>Indicador</span><span>Hoy</span><span>Mes</span><span>7 días</span></div>'+(rows||'<p class="mute">No hay indicadores configurados.</p>')+'<div class="kg-prize"><small>🎁 PRÓXIMO PREMIO</small>'+(prize?'<b>'+esc(prize.premio||prize.nombre)+'</b><strong>Faltan '+Math.max(0,Number(prize.meta)-pts)+' pts</strong>':'<b>Aún no hay premio con meta de puntos configurada.</b>')+'</div><button class="sec" data-user-tab="dias">Abrir Mi Día a Día →</button></aside></div>';
   }
 
   app.innerHTML=`
@@ -2843,6 +2816,7 @@ function drawUser(){
     <span class="em">${em}</span>
   </div>
   ${navUser}
+  ${userTab==='home'?actions:''}
   ${cuerpoUser}`;
   if(userTab==='juegos')window.salaJuegosInit?.();
 }
@@ -4667,7 +4641,7 @@ function popShow(){
 function popTz(){sessionStorage.setItem('pz','1');const t=document.getElementById('tz');if(t)t.remove()}
 function popOpenF(){popTz();popOpen=true;document.getElementById('ov').classList.add('on');const d=document.getElementById('dw');d.classList.add('on');d.querySelector('.cl').focus()}
 function popClose(){popOpen=false;const o=document.getElementById('ov'),d=document.getElementById('dw');if(o)o.classList.remove('on');if(d)d.classList.remove('on')}
-function popPost(){popClose();userTab='resultados';drawUser();const h=document.getElementById('postular');if(h)h.scrollIntoView({behavior:'smooth'});setTimeout(()=>{const n=document.getElementById('nc');if(n)n.focus()},500)}
+function popPost(){popClose();userTab='home';drawUser();const h=document.getElementById('postular');if(h)h.scrollIntoView({behavior:'smooth'});setTimeout(()=>{const n=document.getElementById('nc');if(n)n.focus()},500)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&popOpen)popClose()});
 
 document.addEventListener('click', e => {
