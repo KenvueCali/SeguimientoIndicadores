@@ -4461,14 +4461,23 @@ function posView(){
       const pInc = Number(per.pts_post) || 0;
       const rankingMes = (D?.ranking || []).find(r => String(r.cedula) === String(per.cedula));
       const totalIntegrado = Math.max(calcularPuntajeTotalIntegrado({ ...per, pts_misiones: pMis, pts_post: pInc }), Number(rankingMes?.puntos) || 0);
-      const pGames = Math.max(0,totalIntegrado-pInd-pMis-pInc);
+      const fuente = (G?.fuentes_puntos || []).find(x => String(x.cedula) === String(per.cedula)) || {};
+      const pSala = Number(fuente.pts_sala_juegos) || 0;
+      const pBonos = Number(fuente.pts_bonos_finalizacion) || 0;
+      const pMec = Number(fuente.pts_mecanografia) || 0;
+      const pAjustes = Number(fuente.pts_ajustes_admin) || 0;
+      const pPuzzle = Number(fuente.pts_rompecabezas) || 0;
+      const pPacman = Number(fuente.pts_pacman) || 0;
+      const pGames = pSala + pBonos + pMec + pPuzzle + pPacman;
+      const pOtros = Math.max(0,totalIntegrado-pInd-pMis-pInc-pGames-pAjustes);
       return {
         ...per,
         _pInd: pInd,
         _pMis: pMis,
         _cantMis: per.misiones_ok != null ? (Number(per.misiones_ok) || 0) : misInfo.cantidad,
         _pInc: pInc,
-        _pGames: pGames,
+        _pGames: pGames, _pSala: pSala, _pBonos: pBonos, _pMec: pMec,
+        _pAjustes: pAjustes, _pPuzzle: pPuzzle, _pPacman: pPacman, _pOtros: pOtros,
         puntos: totalIntegrado
       };
     })
@@ -4553,6 +4562,9 @@ function posView(){
    ${ord.map(k=>{const x=p.por_indicador[k],r=x.dias_total?x.dias_ok/x.dias_total*100:0;return `<div class="cmpb"><span>${esc(x.nombre)}</span><span class="tr"><i style="width:${r}%;background:${col(k)}"></i></span><span>${x.dias_ok} de ${x.dias_total} días × ${x.puntos} = <b>${ip(p,k)}</b></span></div>`}).join('')}
    <div class="cmpb"><span>🚀 Misiones</span><span class="tr"><i style="width:${p._pMis?100:0}%;background:${MIS_COL}"></i></span><span>${p._cantMis} ${p._cantMis===1?'misión validada':'misiones validadas'} = <b>${p._pMis} pts</b></span></div>
    <div class="cmpb"><span>🌟 Atenciones increíbles</span><span class="tr"><i style="width:${p.aprobadas?100:0}%;background:${GOLD}"></i></span><span>${p.aprobadas} aprobadas × ${PTS_INCREIBLE} = <b>${p._pInc}</b>${p.pendientes?` · ${p.pendientes} en revisión`:''}${p.con_feedback?` · ${p.con_feedback} con feedback`:''}</span></div>
+   <div class="cmpb"><span>🎮 Juegos y recompensas</span><span class="tr"><i style="width:${p._pGames?100:0}%;background:#269b59"></i></span><span><b>${p._pGames} pts</b> · Recompensas ${p._pSala} · Bonos ${p._pBonos} · Mecanografía ${p._pMec} · Pac-Man ${p._pPacman} · Rompecabezas ${p._pPuzzle}</span></div>
+   <div class="cmpb"><span>🛠 Ajustes administrativos</span><span class="tr"><i style="width:${p._pAjustes?100:0}%;background:#64748b"></i></span><span><b>${p._pAjustes} pts</b></span></div>
+   ${p._pOtros?`<div class="cmpb"><span>Otros / sin clasificar</span><span class="tr"><i style="width:100%;background:var(--mute)"></i></span><span><b>${p._pOtros} pts</b></span></div>`:''}
    <p class="mute" style="margin:14px 0 4px"><b style="color:var(--ink)">Puntos por día</b> (barra dorada = día perfecto; línea = acumulado)</p>
    <svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;color:var(--ink)" role="img" aria-label="Puntos por día y acumulado"><line x1="26" y1="${Hh-20}" x2="${W-6}" y2="${Hh-20}" stroke="var(--line)"/>${sv}${nf?`<polyline points="${pts}" fill="none" stroke="${'#d6543f'}" stroke-width="2"/>`:''}</svg>`;
   return `${filtroBar}${ex}
