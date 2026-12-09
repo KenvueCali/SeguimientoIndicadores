@@ -243,7 +243,8 @@
   function currentPayload(){
     const turn=state?.my_turn;
     if(!turn)return {};
-    if(turn.kind==='frase')return {text:$('#kgd-text',root())?.value||''};
+    const container=rootEl||document;
+    if(turn.kind==='frase')return {text:$('#kgd-text',container)?.value||''};
     return {strokes:strokes};
   }
   function updateLocalPayload(payload){
@@ -252,8 +253,22 @@
   }
   function scheduleDraft(){
     if(draftTimer)clearTimeout(draftTimer);
+    try{if(roomId&&state?.room) localStorage.setItem('kingo-dibujo-draft-'+roomId+'-'+state.room.phase,JSON.stringify(currentPayload()));}catch(e){}
     draftTimer=setTimeout(()=>saveDraft(),1100);
     const status=$('#kgd-save-status');if(status)status.textContent='Guardando cambios…';
+  }
+  function mergeLocalDraft(next){
+    const turn=next?.my_turn,phase=next?.room?.phase;
+    if(!turn||turn.completed||!roomId)return next;
+    try{
+      const raw=localStorage.getItem('kingo-dibujo-draft-'+roomId+'-'+phase);
+      if(!raw)return next;
+      const draft=JSON.parse(raw);
+      if(!draft||typeof draft!=='object')return next;
+      if(turn.kind==='frase'&&typeof draft.text==='string'&&draft.text.length<=220)turn.payload={text:draft.text};
+      if(turn.kind==='dibujo'&&Array.isArray(draft.strokes)&&draft.strokes.length<=1200)turn.payload={strokes:draft.strokes};
+    }catch(e){}
+    return next;
   }
   async function saveDraft(){
     if(!roomId||!state?.my_turn||state.my_turn.completed||saving)return;
@@ -280,6 +295,7 @@
     try{
       const next=await rpc('kingo_dibujo_guardar',{...creds(),p_sala:submittedRoom,p_fase:submittedPhase,p_payload:payload,p_completar:true});
       if(roomId===submittedRoom && (!state || Number(state.room.phase)<=Number(next.room.phase)))state=next;
+      try{localStorage.removeItem('kingo-dibujo-draft-'+submittedRoom+'-'+submittedPhase);}catch(e){}
       signal();renderState(true);
     }catch(e){alert(e.message||'No se pudo enviar el turno.');}
     finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent='Enviar turno';}}
@@ -325,7 +341,7 @@
       const previousPhase=state?.room?.phase;
       const next=await rpc('kingo_dibujo_estado',{...creds(),p_sala:roomId});
       if(previousPhase!==undefined && Number(next?.room?.phase)!==Number(previousPhase)){if(draftTimer)clearTimeout(draftTimer);draftTimer=null;activeTurnKey='';}
-      state=next;lastError='';renderState(force);
+      state=mergeLocalDraft(next);lastError='';renderState(force);
     }catch(e){
       lastError=e.message||'No se pudo actualizar la sala';
       if(!state&&root())root().innerHTML=shell('<div class="kgd-error"><b>No pudimos recuperar la sala.</b><p>'+esc(lastError)+'</p><button type="button" onclick="kingoDibujoRetry()">Reintentar conexión</button><button type="button" class="sec" onclick="kingoDibujoSalir()">Volver</button></div>');
