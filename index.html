@@ -1863,7 +1863,12 @@ function getRankingConsolidado(rawRanking){
         : null;
       const sourceObj = detalleMatch ? { ...item, ...detalleMatch, yo: item.yo } : item;
       const extraPost = item.yo ? postExtraYo : 0;
-      const totalPts = calcularPuntajeTotalIntegrado(sourceObj, extraPost);
+      // El servidor ya entrega el total consolidado mensual. No recalcularlo
+      // con el desglose parcial del navegador: eso excluía Sala de juegos,
+      // mecanografía, bonos y ajustes administrativos.
+      const totalServidor = Number(item.puntos) || 0;
+      const totalCalculado = calcularPuntajeTotalIntegrado(sourceObj, extraPost);
+      const totalPts = Math.max(totalServidor, totalCalculado);
       return {
         ...item,
         puntos: totalPts
