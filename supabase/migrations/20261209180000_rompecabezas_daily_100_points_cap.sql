@@ -37,3 +37,25 @@ $replace$;
   EXECUTE v_def;
 END;
 $migration$;
+-- Keep the RPC response accurate even when the level was already completed.
+DO $response$
+DECLARE
+  v_def text;
+  v_old text := ' select coalesce(sum(puntos),0) into v_total from public.sala_juegos_recompensas where cedula=p_ced;';
+  v_new text := $replacement$
+ select coalesce(sum(puntos),0) into v_total from public.sala_juegos_recompensas where cedula=p_ced;
+ select coalesce(sum(c.puntos),0)::integer into v_daily
+ from public.rompecabezas_completados c
+ where c.cedula=p_ced
+   and (c.completado_en at time zone 'America/Bogota')::date=(now() at time zone 'America/Bogota')::date;
+$replacement$;
+BEGIN
+ v_def:=pg_get_functiondef('public.rompecabezas_finalizar(text,text,uuid,integer[])'::regprocedure);
+ IF position(v_old in v_def)>0 THEN
+   v_def:=replace(v_def,v_old,v_new);
+   v_def:=replace(v_def,'''points_today'',v_daily+v_reward,''daily_points_remaining'',greatest(0,100-v_daily-v_reward)',
+                         '''points_today'',v_daily,''daily_points_remaining'',greatest(0,100-v_daily)');
+   EXECUTE v_def;
+ END IF;
+END;
+$response$;
