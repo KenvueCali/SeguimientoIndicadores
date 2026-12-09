@@ -412,6 +412,7 @@
   }
   function retry(){if(roomId)openRoom(roomId);else renderLobby();}
   function boot(){
+    window.kingoDibujoIsActive=()=>!!(roomId&&state?.room?.status==='jugando'&&!paused);
     window.kingoDibujoInit=init;
     window.kingoDibujoPause=pause;
     window.kingoDibujoCrear=create;
