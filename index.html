@@ -379,6 +379,9 @@ button{transition:transform .18s,box-shadow .18s}button:hover{box-shadow:0 5px 1
 @media(max-height:820px) and (min-width:1121px){.kg-zone{padding:9px}.kg-mission,.kg-post,.kg-games{padding:9px;margin:6px 0}.kg-ind-row{padding:6px 0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
+
+/* compact header and ranking podium avatars */
+.top{margin-bottom:8px;gap:8px}.top h1{font-size:1.35rem}.top .mute{font-size:.76rem}.upd{padding:6px 10px;margin-bottom:8px;font-size:.78rem}.upd button{padding:4px 9px}.kg-ranking .podio .nm{display:flex;align-items:center;justify-content:center;gap:4px}.kg-ranking .podio .nm img{width:25px;height:25px;border-radius:50%;object-fit:cover;flex:0 0 25px}
 </style>
 </head>
 <body>
@@ -2808,14 +2811,6 @@ function drawUser(){
   </div>
   ${updTxt()}
   ${notificationSoundControls()}
-  <div class="hero fr">
-    <div>
-      <span>Tu puesto (${vistaRk==='global'?'Global Operación':esc(nomEquipo)})</span><br>
-      <b>${iAct>=0 ? iAct+1 : '-'}</b><span style="font-size:1.4rem"> de ${rkActivo.length}</span><br>
-      <span>${pts} puntos totales (Indicadores + Misiones + Atenciones + Sala de juegos) · Puesto global: <b>#${iGlob>=0 ? iGlob+1 : '-'}</b> de ${rkGlobal.length}</span>
-    </div>
-    <span class="em">${em}</span>
-  </div>
   ${navUser}
   ${!S.creador?actionsGlobal:''}
   ${cuerpoUser}`;
@@ -3330,7 +3325,7 @@ function compet(rk,i,pts){
 function podio(rk){
   if(!rk || rk.length<3)return '';
   const t=[rk[1],rk[0],rk[2]],pos=[2,1,3];
-  return `<div class="podio">${t.map((x,k)=>`<div class="c p${pos[k]} ${x.yo?'yo':''}"><div class="nm">${esc(String(x.nombre||'').split(' ').slice(0,2).join(' '))}${x.yo?' (tú)':''}</div><div class="bl">${['🥈','🥇','🥉'][k]}<small>${x.puntos} pts</small></div></div>`).join('')}</div>`;
+  return `<div class="podio">${t.map((x,k)=>`<div class="c p${pos[k]} ${x.yo?'yo':''}"><div class="nm">${avatarImg(x.avatar_id,26)} ${esc(String(x.nombre||'').split(' ').slice(0,2).join(' '))}${x.yo?' (tú)':''}</div><div class="bl">${['🥈','🥇','🥉'][k]}<small>${x.puntos} pts</small></div></div>`).join('')}</div>`;
 }
 
 function renderDetalleIndicadorDia(ind){
