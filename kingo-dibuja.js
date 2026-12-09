@@ -184,7 +184,7 @@
           <div class="kgd-clock" id="kgd-clock">${formatTime(room.remaining_seconds)}</div>
         </div>
         <div class="kgd-progress"><i style="width:${Math.min(100,((phase+1)/Math.max(1,room.total_phases))*100)}%"></i></div>
-        <div class="kgd-muted">${(state.players||[]).length} participantes · ${(state.players||[]).filter(p=>p.cedula).length} conectados a la sala</div>
+        <div class="kgd-muted">${(state.players||[]).length} participantes en la sala</div>
         ${promptHtml(turn)}
         ${completed?'<div class="kgd-wait"><b>✓ Tu turno quedó guardado.</b><p class="kgd-muted" style="margin:5px 0 0">Esperando a que los demás terminen. La siguiente fase comienza automáticamente.</p></div>':inputArea}
         <div class="kgd-actions" style="margin-top:12px">
