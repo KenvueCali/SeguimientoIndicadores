@@ -228,13 +228,13 @@ begin
   return public.kingo_dibujo_estado(p_ced,p_clave,p_sala);
 end; $$;
 
-revoke all on function public.kingo_dibujo_crear_sala(text,text,integer,integer) from public;
-revoke all on function public.kingo_dibujo_unirse_sala(text,text,text) from public;
-revoke all on function public.kingo_dibujo_iniciar(text,text,uuid) from public;
-revoke all on function public.kingo_dibujo_estado(text,text,uuid) from public;
-revoke all on function public.kingo_dibujo_guardar(text,text,uuid,integer,jsonb,boolean) from public;
-grant execute on function public.kingo_dibujo_crear_sala(text,text,integer,integer) to anon,authenticated;
-grant execute on function public.kingo_dibujo_unirse_sala(text,text,text) to anon,authenticated;
-grant execute on function public.kingo_dibujo_iniciar(text,text,uuid) to anon,authenticated;
-grant execute on function public.kingo_dibujo_estado(text,text,uuid) to anon,authenticated;
-grant execute on function public.kingo_dibujo_guardar(text,text,uuid,integer,jsonb,boolean) to anon,authenticated;
+revoke all on function public.kingo_dibujo_crear_sala(text,text,integer,integer) from public,authenticated;
+revoke all on function public.kingo_dibujo_unirse_sala(text,text,text) from public,authenticated;
+revoke all on function public.kingo_dibujo_iniciar(text,text,uuid) from public,authenticated;
+revoke all on function public.kingo_dibujo_estado(text,text,uuid) from public,authenticated;
+revoke all on function public.kingo_dibujo_guardar(text,text,uuid,integer,jsonb,boolean) from public,authenticated;
+grant execute on function public.kingo_dibujo_crear_sala(text,text,integer,integer) to anon;
+grant execute on function public.kingo_dibujo_unirse_sala(text,text,text) to anon;
+grant execute on function public.kingo_dibujo_iniciar(text,text,uuid) to anon;
+grant execute on function public.kingo_dibujo_estado(text,text,uuid) to anon;
+grant execute on function public.kingo_dibujo_guardar(text,text,uuid,integer,jsonb,boolean) to anon;
