@@ -404,13 +404,28 @@ const sb = createClient(URL_, KEY, {
 });
 window.__kingoSb=sb;
 
+// La configuración local nunca debe impedir que KinGo arranque.
+function safeReadJSON(storage, key, fallback){
+  try{
+    const raw = storage.getItem(key);
+    return raw === null || raw === undefined || raw === '' ? fallback : JSON.parse(raw);
+  }catch(e){
+    console.warn('Configuración local inválida; se usará el valor predeterminado:', key);
+    return fallback;
+  }
+}
+function safeWriteJSON(storage, key, value){
+  try{ storage.setItem(key, JSON.stringify(value)); return true; }
+  catch(e){ console.warn('No se pudo guardar la configuración local:', key); return false; }
+}
+
 const EQUIPOS = {
   tradicional: ['andres reina', 'jefry betancur', 'nikol munoz', 'valentina delgado'],
   social: ['lorena cardenas', 'cristhian buenanos', 'diana melo', 'alexandra diaz', 'jerson ruiz', 'kenneth rodriguez', 'luisa cifuentes']
 };
 
-let ASIGNACIONES_EQ = JSON.parse(localStorage.getItem('eq_map') || '{}');
-let CREADORES_CEDULAS = JSON.parse(localStorage.getItem('creadores_misiones_cedulas') || '[]').map(String);
+let ASIGNACIONES_EQ = safeReadJSON(localStorage,'eq_map',{});
+let CREADORES_CEDULAS = safeReadJSON(localStorage,'creadores_misiones_cedulas',[]).map(String);
 let CLAVE_CREADOR = localStorage.getItem('clave_creador_misiones') || 'mision';
 let PTS_INCREIBLE = +(localStorage.getItem('pts_increible') || 7);
 
@@ -694,16 +709,16 @@ function notify(title, body, type='info', actionHtml='', dedupKey='', minGapMs=1
 
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S=JSON.parse(sessionStorage.getItem('s')||'null'), D=null, H=null, F=null, G=null;
+let S=safeReadJSON(sessionStorage,'s',null), D=null, H=null, F=null, G=null;
 let MISIONES=[], NEGATIVOS=[], VALIDACIONES_INC=[], NOVEDADES=[], MISIONES_REVISION_HIST=[];
 let editNovedadId=null;
-let MISIONES_PROPUESTAS = JSON.parse(localStorage.getItem('misiones_propuestas_local') || '[]');
-let OPCIONES_CONDUCTA = JSON.parse(localStorage.getItem('opciones_conducta_local') || '["Mal lenguaje","Actitud grosera","Comportamiento errado"]');
-let MISIONES_LOCAL = JSON.parse(localStorage.getItem('misiones_estado_local') || '{}');
-let MISIONES_META_LOCAL = JSON.parse(localStorage.getItem('misiones_meta_local') || '{}');
-let MISIONES_PENDIENTES_LOCAL = JSON.parse(localStorage.getItem('misiones_pendientes_local') || '{}');
-let INCENTIVOS_META_LOCAL = JSON.parse(localStorage.getItem('incentivos_meta_local') || '{}');
-let INCENTIVOS_VAL_LOCAL = JSON.parse(localStorage.getItem('incentivos_val_local') || '{}');
+let MISIONES_PROPUESTAS = safeReadJSON(localStorage,'misiones_propuestas_local',[]);
+let OPCIONES_CONDUCTA = safeReadJSON(localStorage,'opciones_conducta_local',["Mal lenguaje","Actitud grosera","Comportamiento errado"]);
+let MISIONES_LOCAL = safeReadJSON(localStorage,'misiones_estado_local',{});
+let MISIONES_META_LOCAL = safeReadJSON(localStorage,'misiones_meta_local',{});
+let MISIONES_PENDIENTES_LOCAL = safeReadJSON(localStorage,'misiones_pendientes_local',{});
+let INCENTIVOS_META_LOCAL = safeReadJSON(localStorage,'incentivos_meta_local',{});
+let INCENTIVOS_VAL_LOCAL = safeReadJSON(localStorage,'incentivos_val_local',{});
 let selP='', tab='post', userTab='home', msg='';
 let vistaRk='global';
 let vistaNeg='global';
@@ -1613,7 +1628,7 @@ async function load(){
     aplicarCorteMensual();
     await loadExtras();
     lastSignature = buildSignature(D, H, MISIONES, VALIDACIONES_INC, MISIONES_PROPUESTAS);
-    sessionStorage.setItem('s',JSON.stringify(S));
+    safeWriteJSON(sessionStorage,'s',S);
     draw();
     setupRealtime();
     startPolling();
