@@ -50,8 +50,10 @@ create table if not exists public.kingo_dibujo_turnos (
   unique (sala_id,fase,cadena_id),
   foreign key (sala_id,jugador_cedula) references public.kingo_dibujo_jugadores(sala_id,cedula) on delete cascade
 );
-create index if not exists kingo_dibujo_turnos_cadena_idx on public.kingo_dibujo_turnos(sala_id,cadena_id,fase);
-create index if not exists kingo_dibujo_salas_estado_idx on public.kingo_dibujo_salas(estado,creada_en desc);
+create index if not exists kingo_dibujo_jugadores_cedula_idx on public.kingo_dibujo_jugadores(cedula);
+create index if not exists kingo_dibujo_salas_creador_idx on public.kingo_dibujo_salas(creador_cedula);
+create index if not exists kingo_dibujo_turnos_cadena_fk_idx on public.kingo_dibujo_turnos(cadena_id);
+create index if not exists kingo_dibujo_turnos_jugador_fk_idx on public.kingo_dibujo_turnos(sala_id,jugador_cedula);
 
 alter table public.kingo_dibujo_salas enable row level security;
 alter table public.kingo_dibujo_jugadores enable row level security;
