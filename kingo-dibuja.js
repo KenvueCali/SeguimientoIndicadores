@@ -388,7 +388,10 @@
     if(saved){
       roomId=saved;
       try{await openRoom(saved);return;}
-      catch(e){setRoomId(null);roomId=null;}
+      catch(e){
+        if(root())root().innerHTML=shell('<div class="kgd-error"><b>No pudimos reconectar con tu sala guardada.</b><p>'+esc(e.message)+'</p><button type="button" onclick="kingoDibujoRetry()">Reintentar conexión</button><button type="button" class="sec" onclick="kingoDibujoSalir()">Volver a Sala de Juegos</button></div>');
+        return;
+      }
     }
     renderLobby();
   }
@@ -397,7 +400,7 @@
       const max=Number($('#kgd-max',root())?.value||12),duration=Number($('#kgd-duration',root())?.value||90);
       const result=await rpc('kingo_dibujo_crear_sala',{...creds(),p_max_jugadores:max,p_duracion_segundos:duration});
       state=null;lastSignature='';await openRoom(result.id);signal();
-    }catch(e){renderLobby(e.message||'No se pudo crear la sala.');}
+    }catch(e){if(roomId)root().innerHTML=shell('<div class="kgd-error"><b>La sala se creó, pero no pudimos abrirla.</b><p>'+esc(e.message)+'</p><button type="button" onclick="kingoDibujoRetry()">Reintentar conexión</button><button type="button" class="sec" onclick="kingoDibujoSalir()">Volver</button></div>');else renderLobby(e.message||'No se pudo crear la sala.');}
   }
   async function join(){
     const code=String($('#kgd-code',root())?.value||'').trim().toUpperCase();
@@ -405,7 +408,7 @@
     try{
       const result=await rpc('kingo_dibujo_unirse_sala',{...creds(),p_codigo:code});
       state=null;lastSignature='';await openRoom(result.id);signal();
-    }catch(e){renderLobby(e.message||'No se pudo ingresar a la sala.');}
+    }catch(e){if(roomId)root().innerHTML=shell('<div class="kgd-error"><b>No pudimos abrir la sala.</b><p>'+esc(e.message)+'</p><button type="button" onclick="kingoDibujoRetry()">Reintentar conexión</button><button type="button" class="sec" onclick="kingoDibujoSalir()">Volver</button></div>');else renderLobby(e.message||'No se pudo ingresar a la sala.');}
   }
   async function start(){
     try{state=await rpc('kingo_dibujo_iniciar',{...creds(),p_sala:roomId});signal();renderState(true);}
@@ -432,7 +435,7 @@
   function leave(){
     pause();roomId=null;state=null;setRoomId(null);strokes=[];activeTurnKey='';lastSignature='';renderLobby();
   }
-  function retry(){if(roomId)openRoom(roomId);else renderLobby();}
+  async function retry(){if(roomId){try{await openRoom(roomId);}catch(e){if(root())root().innerHTML=shell('<div class="kgd-error"><b>No pudimos reconectar.</b><p>'+esc(e.message)+'</p><button type="button" onclick="kingoDibujoRetry()">Reintentar</button><button type="button" class="sec" onclick="kingoDibujoSalir()">Volver</button></div>');}}else renderLobby();}
   function boot(){
     window.kingoDibujoIsActive=()=>!!(roomId&&state?.room?.status==='jugando'&&!paused);
     window.kingoDibujoInit=init;
