@@ -4148,6 +4148,32 @@ function tarjetaAdminMision(m,usuariosList){
   html+='</div></details></div>';
   return html;
 }
+function generarExcelCronogramaMisiones(){
+  if(!S || !S.a){alert('Esta opción está disponible solo para administradores.');return;}
+  const filas=[...(MISIONES||[])].sort((a,b)=>{
+    const fa=a.fecha_inicio?new Date(a.fecha_inicio).getTime():Infinity;
+    const fb=b.fecha_inicio?new Date(b.fecha_inicio).getTime():Infinity;
+    return fa-fb || String(a.titulo||'').localeCompare(String(b.titulo||''),'es');
+  });
+  const xmlEsc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+  const fechaExcel=v=>{
+    if(!v)return 'Sin definir';
+    const d=new Date(v);
+    return Number.isNaN(d.getTime())?'Sin definir':d.toLocaleDateString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'});
+  };
+  const cell=(value,type='String',style='')=>'<Cell'+(style?' ss:StyleID="'+style+'"':'')+'><Data ss:Type="'+type+'">'+xmlEsc(value)+'</Data></Cell>';
+  const rows=[];
+  rows.push('<Row>'+cell('CRONOGRAMA DE MISIONES','String','Title')+'</Row>');
+  rows.push('<Row>'+cell('Fecha de inicio','String','Header')+cell('Fecha objetivo / cierre','String','Header')+cell('Nombre de la misión','String','Header')+cell('Puntos','String','Header')+'</Row>');
+  filas.forEach(m=>rows.push('<Row>'+cell(fechaExcel(m.fecha_inicio))+cell(fechaExcel(m.fecha_limite))+cell(m.titulo||'Misión')+cell(Number(m.puntos)||0,'Number')+'</Row>'));
+  const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="Title"><Font ss:Bold="1" ss:Size="14"/></Style><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#005A9C" ss:Pattern="Solid"/></Style></Styles><Worksheet ss:Name="Cronograma"><Table>'+rows.join('')+'</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>2</SplitHorizontal><TopRowBottomPane>2</TopRowBottomPane></WorksheetOptions></Worksheet></Workbook>';
+  const blob=new Blob(['\uFEFF',xml],{type:'application/vnd.ms-excel;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  const hoy=new Date(),stamp=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+'-'+String(hoy.getDate()).padStart(2,'0');
+  a.href=url;a.download='Cronograma_misiones_'+stamp+'.xls';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notify('📊 Cronograma exportado',filas.length+' misiones incluidas en el archivo de Excel.','success');
+}
 function adminMisionesView(){
   const propuestasPend=getPropuestasPendientesAdmin();
   const propuestasHist=(MISIONES_PROPUESTAS||[]).filter(p=>p.estado!=='pendiente').sort((a,b)=>new Date(b.resuelta_en||b.creada_en||0)-new Date(a.resuelta_en||a.creada_en||0));
@@ -4185,7 +4211,7 @@ function adminMisionesView(){
     const cards=ordenadas.length?ordenadas.map(m=>tarjetaAdminMision(m,usuariosList)).join(''):'<div class="card"><p class="mute">Todavía no hay misiones creadas.</p></div>';
     const filtro=window.adminCatalogoFiltro||'activas';
     const filtros='<div class="tabs" id="admin-mision-filtros" style="flex-wrap:wrap"><button type="button" data-filtro="activas" class="'+(filtro==='activas'?'on':'')+'" onclick="setAdminCatalogoFiltro(this.dataset.filtro)">🟢 Activas y visibles ('+activos+')</button><button type="button" data-filtro="programadas" class="'+(filtro==='programadas'?'on':'')+'" onclick="setAdminCatalogoFiltro(this.dataset.filtro)">🗓️ Programadas ('+programadas+')</button><button type="button" data-filtro="ocultas" class="'+(filtro==='ocultas'?'on':'')+'" onclick="setAdminCatalogoFiltro(this.dataset.filtro)">🙈 Ocultas ('+ocultas+')</button><button type="button" data-filtro="vencidas" class="'+(filtro==='vencidas'?'on':'')+'" onclick="setAdminCatalogoFiltro(this.dataset.filtro)">📦 Vencidas ('+vencidas+')</button><button type="button" data-filtro="todas" class="'+(filtro==='todas'?'on':'')+'" onclick="setAdminCatalogoFiltro(this.dataset.filtro)">Todas ('+MISIONES.length+')</button></div>';
-    contenido=buscador+'<div class="card"><div class="row"><div><b>Organiza tus misiones</b><p class="mute" style="margin:3px 0 0">Por defecto solo ves las misiones vigentes y visibles. Las demás quedan separadas para que no saturen el listado.</p></div><div class="row"><select id="admin-mision-dificultad" style="margin:0" onchange="filtrarAdminMisiones()"><option value="todas">Todas las dificultades</option><option value="facil">Fácil</option><option value="medio">Medio</option><option value="dificil">Difícil</option><option value="extremo">Extremo</option></select></div></div>'+filtros+'</div>'+cards;
+    contenido=buscador+'<div class="card"><div class="row"><div><b>Organiza tus misiones</b><p class="mute" style="margin:3px 0 0">Por defecto solo ves las misiones vigentes y visibles. Las demás quedan separadas para que no saturen el listado.</p></div><div class="row"><button type="button" class="gold" onclick="generarExcelCronogramaMisiones()">📊 Exportar cronograma Excel</button><select id="admin-mision-dificultad" style="margin:0" onchange="filtrarAdminMisiones()"><option value="todas">Todas las dificultades</option><option value="facil">Fácil</option><option value="medio">Medio</option><option value="dificil">Difícil</option><option value="extremo">Extremo</option></select></div></div>'+filtros+'</div>'+cards;
     setTimeout(()=>filtrarAdminMisiones(),0);
   }else if(vista==='crear'){
     contenido=nivelesAdminCard()+'<div class="card"><h3 style="margin-bottom:8px">Crear nueva misión o reto con insignia</h3><p class="mute">Completa los datos y revisa la dificultad y vigencia antes de publicarla.</p><label for="m-tit">Nombre de la misión</label><input id="m-tit" placeholder="Ej. Cero recontactos hoy"><label for="m-desc">Descripción o reglas del reto</label><textarea id="m-desc" rows="2" placeholder="Explica qué debe lograr el usuario"></textarea><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px"><div><label for="m-pts">Puntos que otorga</label><input id="m-pts" type="number" placeholder="Ej. 10"></div><div><label for="m-ini">Disponible desde</label><input id="m-ini" type="datetime-local"></div><div><label for="m-lim">Disponible hasta</label><input id="m-lim" type="datetime-local"></div></div><label for="m-dificultad">Nivel de dificultad</label><select id="m-dificultad" required><option value="" selected disabled>Selecciona el nivel de dificultad</option><option value="facil">🟢 Fácil</option><option value="medio">🟤 Medio</option><option value="dificil">🏆 Difícil</option><option value="extremo">💎 Extremo</option></select><p class="mute" style="font-size:.8rem">El nivel determina el estilo visual de la insignia que se comparte al completar la misión.</p><div style="display:grid;grid-template-columns:110px 1fr;gap:8px"><div><label for="m-ins-ico">Ícono insignia</label><input id="m-ins-ico" value="🏅" maxlength="8"></div><div><label for="m-ins-nom">Nombre de la insignia</label><input id="m-ins-nom" placeholder="Vacío = nombre automático"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center"><div><label for="m-asig-tipo">Asignar a</label><select id="m-asig-tipo" onchange="toggleSelectorAlgunos()"><option value="todos">Todos los integrantes</option><option value="algunos">Solo algunos integrantes</option></select></div><div style="padding-top:14px"><label for="m-oblig" class="chk-item"><input id="m-oblig" type="checkbox"><span><b>🔒 Misión obligatoria</b> (no se puede omitir)</span></label></div></div><div id="m-algunos-box" style="display:none"><label>Selecciona a quiénes asignar esta misión:</label><div class="chk-list">'+usuariosList.map(u=>'<label class="chk-item"><input type="checkbox" class="m-asig-ced" value="'+esc(u.cedula)+'"><span>'+esc(u.nombre)+' <span class="mute">('+esc(getEquipo(u.nombre,u.cedula))+')</span></span></label>').join('')+'</div></div><button type="button" onclick="crearMision()">Publicar misión e insignia</button></div>';
@@ -4776,6 +4802,7 @@ Object.assign(window, {
   alternarRolCreador, guardarClaveCreador, yaTieneMisionValidada,
   setUserTab, setVistaRk, setVistaNeg,
   guardarNovedad, editarNovedad, limpiarNovedad, cambiarEstadoNovedad, setAdminMisionesVista, setAdminCatalogoFiltro, filtrarAdminMisiones,
+  generarExcelCronogramaMisiones,
   toggleSelectorAlgunosCreador, enviarPropuestaMision, resolverPropuestaMision,
   aceptarMision, omitirMision, marcarMisionCompletada, copiarImagenLogro,
   reportarNegativo, postular,
