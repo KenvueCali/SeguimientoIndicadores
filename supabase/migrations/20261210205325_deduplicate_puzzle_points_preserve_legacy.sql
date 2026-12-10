@@ -15,6 +15,27 @@ BEGIN
   END IF;
 END $$;
 
+DO $
+DECLARE v_total integer; v_matched integer; v_ambiguous integer;
+BEGIN
+  SELECT count(*) INTO v_total FROM public.rompecabezas_completados;
+  SELECT count(*) INTO v_matched
+  FROM public.rompecabezas_completados rc
+  JOIN public.sala_juegos_partidas sp ON sp.cedula=rc.cedula
+    AND sp.finalizada_en=rc.completado_en AND sp.puntos_otorgados=rc.puntos;
+  SELECT count(*) INTO v_ambiguous FROM (
+    SELECT rc.cedula,rc.nivel_id,rc.completado_en,rc.puntos,count(sp.id) n
+    FROM public.rompecabezas_completados rc
+    LEFT JOIN public.sala_juegos_partidas sp ON sp.cedula=rc.cedula
+      AND sp.finalizada_en=rc.completado_en AND sp.puntos_otorgados=rc.puntos
+    GROUP BY rc.cedula,rc.nivel_id,rc.completado_en,rc.puntos
+    HAVING count(sp.id)>1
+  ) x;
+  IF v_total<>v_matched OR v_ambiguous>0 THEN
+    RAISE EXCEPTION 'Migración cancelada: completados %, vinculados %, ambiguos %',v_total,v_matched,v_ambiguous;
+  END IF;
+END $;
+
 UPDATE public.rompecabezas_completados rc
 SET partida_id=sp.id, legacy_extra_puntos=rc.puntos
 FROM public.sala_juegos_partidas sp
