@@ -1482,7 +1482,7 @@ function setupRealtime(){
     scheduleRealtimeSync(false);
   });
 
-  const tablas = ['misiones', 'postulaciones', 'misiones_usuarios', 'validaciones_incentivos', 'resultados_diarios', 'negativos'];
+  const tablas = ['misiones', 'postulaciones', 'misiones_usuarios', 'incentivos', 'incentivos_validacion', 'validaciones_incentivos', 'resultados_diarios', 'negativos'];
   tablas.forEach(tabla => {
     rtChannel.on('postgres_changes', { event: '*', schema: 'public', table: tabla }, () => {
       scheduleRealtimeSync(true);
