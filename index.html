@@ -4182,29 +4182,62 @@ function tarjetaAdminMision(m,usuariosList){
 }
 function generarExcelCronogramaMisiones(){
   if(!S || !S.a){alert('Esta opción está disponible solo para administradores.');return;}
-  const filas=[...(MISIONES||[])].sort((a,b)=>{
-    const fa=a.fecha_inicio?new Date(a.fecha_inicio).getTime():Infinity;
-    const fb=b.fecha_inicio?new Date(b.fecha_inicio).getTime():Infinity;
-    return fa-fb || String(a.titulo||'').localeCompare(String(b.titulo||''),'es');
+  const misiones=[...(MISIONES||[])].sort((a,b)=>{
+    const fa=a.fecha_inicio?new Date(a.fecha_inicio).getTime():Infinity,fb=b.fecha_inicio?new Date(b.fecha_inicio).getTime():Infinity;
+    return fa-fb||String(a.titulo||'').localeCompare(String(b.titulo||''),'es');
   });
-  const xmlEsc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-  const fechaExcel=v=>{
-    if(!v)return 'Sin definir';
-    const d=new Date(v);
-    return Number.isNaN(d.getTime())?'Sin definir':d.toLocaleDateString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'});
+  const usuarios=(D&&D.usuarios)||[], indicadores=(G&&G.indicadores)||[], personas=(G&&G.personas)||[];
+  const historial=MISIONES_REVISION_HIST||[], movimientos=(G&&G.movimientos_puntos)||[], hoy=new Date();
+  const fechaTxt=v=>{if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':d.toLocaleString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});};
+  const num=v=>Number(v)||0, estado=m=>estadoAdminMision(m);
+  const weekKey=v=>{if(!v)return 'Sin fecha';const d=new Date(v);if(Number.isNaN(d.getTime()))return 'Sin fecha';const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=x.getUTCDay()||7;x.setUTCDate(x.getUTCDate()+4-day);const ys=new Date(Date.UTC(x.getUTCFullYear(),0,1));return x.getUTCFullYear()+'-S'+String(Math.ceil((((x-ys)/86400000)+1)/7)).padStart(2,'0');};
+  const weekStart=k=>{const m=String(k).match(/^(\d{4})-S(\d{2})$/);if(!m)return '';const d=new Date(Date.UTC(+m[1],0,1+(+m[2]-1)*7));const day=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()+(day<=4?1-day:8-day));return d.toISOString().slice(0,10);};
+  const sheets=[],addSheet=(name,headers,rows)=>sheets.push({name,headers,rows});
+  const ocultas=misiones.filter(m=>m.visible===false),activas=misiones.filter(m=>estado(m)==='activa'&&m.visible!==false),programadas=misiones.filter(m=>estado(m)==='programada'),vencidas=misiones.filter(m=>estado(m)==='vencida');
+  const asignacion=m=>m.asignacion_tipo==='algunos'?(m.asignados_cedulas||[]).length+' agentes seleccionados':'Todos los agentes';
+  const eq=(nombre,cedula)=>getEquipo(nombre,cedula)||'Sin equipo';
+  addSheet('Resumen',['Indicador','Resultado'],[
+    ['Fecha de generación',fechaTxt(hoy)],['Mes del dashboard',(G&&G.mes)||(D&&D.mes)||'No disponible'],['Agentes registrados',usuarios.length],
+    ['Misiones creadas',misiones.length],['Misiones activas y visibles',activas.length],['Misiones ocultas',ocultas.length],
+    ['Misiones programadas',programadas.length],['Misiones vencidas',vencidas.length],['Misiones obligatorias',misiones.filter(m=>m.obligatoria).length],
+    ['Misiones opcionales',misiones.filter(m=>!m.obligatoria).length],['Puntos configurados en catálogo',misiones.reduce((a,m)=>a+num(m.puntos),0)],
+    ['Entregas aprobadas',historial.filter(x=>x.estado==='aprobada').length],['Entregas rechazadas',historial.filter(x=>x.estado==='rechazada').length],
+    ['Entregas pendientes',misiones.reduce((a,m)=>a+(m.pendientes_validacion||[]).length,0)],
+    ['Misiones con asignación individual',misiones.filter(m=>m.asignacion_tipo==='algunos').length],
+    ['Misiones asignadas a todos',misiones.filter(m=>m.asignacion_tipo!=='algunos').length]
+  ]);
+  addSheet('Misiones',['ID','Misión','Descripción','Estado','Visibilidad','Asignación','Agentes asignados','Obligatoria','Dificultad','Puntos','Insignia','Inicio','Fecha límite','Aceptaciones','Entregas pendientes','Aprobaciones','Rechazos','Puntos aprobados'],misiones.map(m=>{
+    const h=historial.filter(x=>String(x.mision_id)===String(m.id)),ap=h.filter(x=>x.estado==='aprobada'),re=h.filter(x=>x.estado==='rechazada');
+    return [m.id,m.titulo||m.nombre||'Misión',m.descripcion||'',estado(m),m.visible===false?'Oculta':'Visible',m.asignacion_tipo||'todos',asignacion(m),m.obligatoria?'Sí':'No',etiquetaDificultadMision(m.dificultad),num(m.puntos),(m.insignia_icono||'🏅')+' '+(m.insignia_nombre||''),fechaTxt(m.fecha_inicio),fechaTxt(m.fecha_limite),(m.retos_aceptados||[]).length,(m.pendientes_validacion||[]).length,ap.length,re.length,ap.reduce((a,x)=>a+num(x.mision_puntos||m.puntos),0)];
+  }));
+  addSheet('Detalle agentes',['Cédula','Agente','Equipo','Rol','Puntos totales mes','Puntos indicadores','Puntos misiones','Misiones aprobadas','Atenciones aprobadas','Puntos atenciones','Juegos','Bonos','Mecanografía','Rompecabezas','Ajustes admin','Días con registro'],personas.map(p=>{
+    const fu=(G?.fuentes_puntos||[]).find(x=>String(x.cedula)===String(p.cedula))||{},u=usuarios.find(x=>String(x.cedula)===String(p.cedula))||{},h=historial.filter(x=>String(x.cedula)===String(p.cedula)),ap=h.filter(x=>x.estado==='aprobada');
+    const pi=(p.por_indicador||[]).reduce((a,x)=>a+num(x.dias_ok)*num(x.puntos),0),pm=p.pts_misiones!=null?num(p.pts_misiones):ap.reduce((a,x)=>a+num(x.mision_puntos),0);
+    return [p.cedula||'',p.nombre||u.nombre||'',eq(p.nombre||u.nombre||'',p.cedula),u.rol||'',num(p.puntos),pi,pm,p.misiones_ok!=null?num(p.misiones_ok):ap.length,num(p.aprobadas),num(p.pts_post),num(fu.pts_sala_juegos),num(fu.pts_bonos_finalizacion),num(fu.pts_mecanografia),num(fu.pts_rompecabezas),num(fu.pts_ajustes_admin),(p.dias||[]).length];
+  }));
+  const detInd=[];personas.forEach(p=>indicadores.forEach((ind,i)=>{const x=(p.por_indicador||[])[i]||{};detInd.push([p.cedula||'',p.nombre||'',eq(p.nombre||'',p.cedula),ind.nombre||('Indicador '+(i+1)),num(ind.puntos),num(x.dias_ok),num(x.dias_total),num(x.dias_ok)*num(x.puntos),x.dias_total?Math.round(num(x.dias_ok)/num(x.dias_total)*100)+'%':'Sin datos']);}));
+  addSheet('Indicadores por agente',['Cédula','Agente','Equipo','Indicador','Puntos por día','Días cumplidos','Días evaluados','Puntos acumulados','Cumplimiento'],detInd);
+  addSheet('Entregas misiones',['ID misión','Misión','Cédula','Agente','Equipo','Estado','Fecha entrega','Fecha validación','Puntos','Evidencia','Observación'],historial.map(x=>{const u=resolverDatosUsuario(x.cedula,x.nombre||'');return [x.mision_id||'',x.mision_titulo||'',x.cedula||u.cedula,u.nombre,eq(u.nombre,u.cedula),x.estado||'',fechaTxt(x.solicitada_en),fechaTxt(x.validada_en),num(x.mision_puntos),x.evidencia_nota||'',x.nota_admin||''];}));
+  const semanal={},sum=(k,f,v)=>{if(!semanal[k])semanal[k]={indicadores:0,misiones:0,otros:0};semanal[k][f]+=num(v);};
+  personas.forEach(p=>(p.dias||[]).forEach(d=>sum(weekKey(d.fecha),'indicadores',d.pts)));
+  historial.filter(x=>x.estado==='aprobada').forEach(x=>sum(weekKey(x.validada_en||x.solicitada_en),'misiones',x.mision_puntos));
+  movimientos.forEach(x=>sum(weekKey(x.fecha||x.creado_en||x.created_at),'otros',x.puntos));
+  addSheet('Puntos por semana',['Semana','Inicio semana','Puntos indicadores','Puntos misiones validadas','Otros movimientos','Total fuentes detalladas'],Object.keys(semanal).sort().map(k=>{const x=semanal[k];return [k,weekStart(k),x.indicadores,x.misiones,x.otros,x.indicadores+x.misiones+x.otros];}));
+  addSheet('Movimientos puntos',['Fecha','Semana','Cédula','Agente','Tipo','Detalle','Puntos'],movimientos.map(x=>{const u=resolverDatosUsuario(x.cedula,x.nombre||'');return [fechaTxt(x.fecha||x.creado_en||x.created_at),weekKey(x.fecha||x.creado_en||x.created_at),x.cedula||u.cedula,u.nombre,x.tipo||x.categoria||'',x.detalle||x.descripcion||'',num(x.puntos)];}));
+  addSheet('Aceptaciones',['ID misión','Misión','Cédula','Agente','Fecha aceptación','Puntos posibles'],misiones.flatMap(m=>(m.retos_aceptados||[]).map(x=>{const u=resolverDatosUsuario(x.cedula,x.nombre||'');return [m.id,m.titulo||'',u.cedula,u.nombre,fechaTxt(x.aceptada_en||x.solicitada_en),num(m.puntos)];})));
+  const xe=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+  const cell=v=>'<Cell><Data ss:Type="'+(typeof v==='number'&&Number.isFinite(v)?'Number':'String')+'">'+xe(v)+'</Data></Cell>';
+  const worksheet=s=>{
+    const title='<Row><Cell ss:MergeAcross="'+Math.max(0,s.headers.length-1)+'" ss:StyleID="Title"><Data ss:Type="String">'+xe(s.name.toUpperCase())+'</Data></Cell></Row>';
+    const header='<Row>'+s.headers.map(h=>'<Cell ss:StyleID="Header"><Data ss:Type="String">'+xe(h)+'</Data></Cell>').join('')+'</Row>';
+    const rows=s.rows.map(r=>'<Row>'+r.map(cell).join('')+'</Row>').join('');
+    return '<Worksheet ss:Name="'+xe(s.name.slice(0,31))+'"><Table>'+title+header+rows+'</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>2</SplitHorizontal><TopRowBottomPane>2</TopRowBottomPane></WorksheetOptions></Worksheet>';
   };
-  const cell=(value,type='String',style='')=>'<Cell'+(style?' ss:StyleID="'+style+'"':'')+'><Data ss:Type="'+type+'">'+xmlEsc(value)+'</Data></Cell>';
-  const rows=[];
-  rows.push('<Row>'+cell('CRONOGRAMA DE MISIONES','String','Title')+'</Row>');
-  rows.push('<Row>'+cell('Fecha de inicio','String','Header')+cell('Fecha objetivo / cierre','String','Header')+cell('Nombre de la misión','String','Header')+cell('Puntos','String','Header')+'</Row>');
-  filas.forEach(m=>rows.push('<Row>'+cell(fechaExcel(m.fecha_inicio))+cell(fechaExcel(m.fecha_limite))+cell(m.titulo||'Misión')+cell(Number(m.puntos)||0,'Number')+'</Row>'));
-  const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="Title"><Font ss:Bold="1" ss:Size="14"/></Style><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#005A9C" ss:Pattern="Solid"/></Style></Styles><Worksheet ss:Name="Cronograma"><Table>'+rows.join('')+'</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>2</SplitHorizontal><TopRowBottomPane>2</TopRowBottomPane></WorksheetOptions></Worksheet></Workbook>';
-  const blob=new Blob(['\uFEFF',xml],{type:'application/vnd.ms-excel;charset=utf-8'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');
-  const hoy=new Date(),stamp=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+'-'+String(hoy.getDate()).padStart(2,'0');
-  a.href=url;a.download='Cronograma_misiones_'+stamp+'.xls';
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  notify('📊 Cronograma exportado',filas.length+' misiones incluidas en el archivo de Excel.','success');
+  const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="Title"><Font ss:Bold="1" ss:Size="14" ss:Color="#003B70"/><Interior ss:Color="#DCEAF5" ss:Pattern="Solid"/></Style><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#005A9C" ss:Pattern="Solid"/></Style></Styles>'+sheets.map(worksheet).join('')+'</Workbook>';
+  const blob=new Blob(['\uFEFF',xml],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  const stamp=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+'-'+String(hoy.getDate()).padStart(2,'0');
+  a.href=url;a.download='Reporte_KinGo_detallado_'+stamp+'.xls';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  notify('📊 Reporte KinGo generado',sheets.length+' hojas con misiones, agentes, indicadores, entregas y puntos semanales.','success');
 }
 function adminMisionesView(){
   const propuestasPend=getPropuestasPendientesAdmin();
