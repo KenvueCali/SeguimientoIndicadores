@@ -4816,7 +4816,7 @@ function popShow(){
 function popTz(){sessionStorage.setItem('pz','1');const t=document.getElementById('tz');if(t)t.remove()}
 function popOpenF(){popTz();popOpen=true;document.getElementById('ov').classList.add('on');const d=document.getElementById('dw');d.classList.add('on');d.querySelector('.cl').focus()}
 function popClose(){popOpen=false;const o=document.getElementById('ov'),d=document.getElementById('dw');if(o)o.classList.remove('on');if(d)d.classList.remove('on')}
-function popPost(){popClose();userTab='home';drawUser();const h=document.getElementById('postular');if(h)h.scrollIntoView({behavior:'smooth'});setTimeout(()=>{const n=document.getElementById('nc');if(n)n.focus()},500)}
+function popPost(){popClose();setUserTab('postular');setTimeout(()=>{const n=document.getElementById('nc');if(n)n.focus()},300)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&popOpen)popClose()});
 
 document.addEventListener('click', e => {
