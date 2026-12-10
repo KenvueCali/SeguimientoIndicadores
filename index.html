@@ -1028,6 +1028,15 @@ async function loadExtras(){
   if(S && S.a) await cargarPropuestasAdmin(); else if(S && S.creador) await cargarPropuestasCreador();
   try{ NOVEDADES = S && S.a ? (await rpc('admin_listar_novedades',{p_admin:S.clave})||[]) : (await rpc('listar_novedades',{})||[]); }catch(e){ NOVEDADES = []; }
   try{ MISIONES_REVISION_HIST = S && S.a ? (await rpc('admin_listar_historial_misiones',{p_admin:S.clave})||[]) : []; }catch(e){ MISIONES_REVISION_HIST = []; }
+  if(S && !S.a){
+    try{
+      const periodos = await rpc('mi_incentivos_periodo',{p_ced:S.ced,p_clave:S.clave});
+      if(Array.isArray(periodos)){
+        const byId = new Map((((D && D.incentivos)||[]).concat(periodos)).map(i=>[String(i.id),i]));
+        if(D) D.incentivos = [...byId.values()];
+      }
+    }catch(e){}
+  }
   if(D && Array.isArray(D.incentivos)){
     D.incentivos = D.incentivos.map(enrichIncentivo);
   }
