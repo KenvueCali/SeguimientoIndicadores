@@ -3691,53 +3691,55 @@ function adminIncentivosView(){
 
   return `${bandejaValidacion}
   <div class="card">
-    <h3 style="margin-bottom:8px">${editIncId ? 'Editar incentivo #' + editIncId : 'Nuevo incentivo (por puntos o por indicador)'}</h3>
-    <p class="mute">Mes actual (${esc(D.mes)}).</p>
-    <label for="xn" style="font-size:.85rem">Nombre del incentivo</label>
-    <input id="xn" placeholder="Nombre del incentivo">
-    <label for="xp" style="font-size:.85rem">¿Qué recibirá exactamente el agente?</label>
-    <input id="xp" placeholder="Ej: Bono de $50.000, medio turno libre pagado, tarjeta regalo...">
-    <label for="x-que-hacer" style="font-size:.85rem">¿Qué debe hacer el agente para conseguirlo?</label>
-    <textarea id="x-que-hacer" rows="3" placeholder="Describe las acciones concretas, el resultado esperado y las condiciones que debe cumplir."></textarea>
-    <label for="x-cuando-evalua" style="font-size:.85rem">¿Cuándo se evaluará?</label>
-    <input id="x-cuando-evalua" placeholder="Ej: Cada viernes a las 10:00 a. m. / Cierre del mes el 31 de diciembre">
-    <label for="x-criterio-eval" style="font-size:.85rem">¿Cómo se determinará quién gana?</label>
-    <textarea id="x-criterio-eval" rows="3" placeholder="Indica la fuente de información, el periodo evaluado, el criterio de cumplimiento y cómo se resolverán empates si aplica."></textarea>
-    <p class="mute" style="font-size:.8rem;margin:0 0 8px">Estos campos son obligatorios. El incentivo no se guardará si la explicación está incompleta.</p>
-    <label for="x-tipo" style="font-size:.85rem">Tipo de meta</label>
-    <select id="x-tipo" onchange="toggleTipoMetaForm()">
-      <option value="puntos">Meta en puntos</option>
-      <option value="indicador">Meta en indicador (requiere validación de cierre/corte con líder)</option>
-    </select>
-    <div id="x-pts-field">
-      <label for="xm" style="font-size:.85rem">Meta de puntos</label>
-      <input id="xm" type="number" placeholder="Ej: 120">
+    <h3 style="margin-bottom:4px">${editIncId ? 'Editar incentivo #' + editIncId : 'Crear un incentivo'}</h3>
+    <p class="mute" style="margin:0 0 12px">Completa la ficha en el mismo orden en que la verá el equipo. Mes actual: <b>${esc(D.mes)}</b>.</p>
+    <div style="padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px">
+      <b>1. Información principal</b>
+      <label for="xn" style="font-size:.85rem">Nombre del incentivo</label>
+      <input id="xn" placeholder="Ej.: Excelencia en atención · Reto de calidad">
+      <label for="xp" style="font-size:.85rem">Premio</label>
+      <input id="xp" placeholder="Ej.: Bono de $50.000, medio turno libre pagado, tarjeta regalo...">
     </div>
-    <div id="x-ind-fields" style="display:none">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <div>
-          <label for="x-ind-nom" style="font-size:.85rem">Indicador</label>
-          <select id="x-ind-nom">
-            ${opcionesInd.length
-              ? opcionesInd.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
-              : '<option value="CSAT">CSAT</option><option value="NPS">NPS</option>'}
-          </select>
-        </div>
-        <div>
-          <label for="x-ind-meta" style="font-size:.85rem">Meta del indicador (ej: ≥ 90%, 100%, 15 días)</label>
-          <input id="x-ind-meta" placeholder="Ej: ≥ 90% en cierre">
-        </div>
+    <div style="padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px">
+      <b>2. Meta u objetivo para lograrlo</b>
+      <p class="mute" style="margin:3px 0 8px;font-size:.83rem">Define el resultado concreto que debe alcanzar la persona.</p>
+      <label for="x-tipo" style="font-size:.85rem">La meta se medirá por</label>
+      <select id="x-tipo" onchange="toggleTipoMetaForm()">
+        <option value="puntos">Meta en puntos</option>
+        <option value="indicador">Meta en indicador (requiere validación de cierre/corte con líder)</option>
+      </select>
+      <div id="x-pts-field">
+        <label for="xm" style="font-size:.85rem">Meta de puntos</label>
+        <input id="xm" type="number" placeholder="Ej.: 120">
       </div>
-      <div>
-        <label for="x-ind-corte" style="font-size:.85rem">Cierre o corte del indicador a validar</label>
-        <input id="x-ind-corte" value="Cierre de mes" placeholder="Ej: Cierre de mes, Corte quincenal">
+      <div id="x-ind-fields" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div><label for="x-ind-nom" style="font-size:.85rem">Indicador</label><select id="x-ind-nom">${opcionesInd.length ? opcionesInd.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') : '<option value="CSAT">CSAT</option><option value="NPS">NPS</option>'}</select></div>
+          <div><label for="x-ind-meta" style="font-size:.85rem">Meta del indicador</label><input id="x-ind-meta" placeholder="Ej.: ≥ 90%, 100%, 15 días"></div>
+        </div>
+        <label for="x-ind-corte" style="font-size:.85rem">Cierre o corte que se validará</label>
+        <input id="x-ind-corte" value="Cierre de mes" placeholder="Ej.: Cierre de mes, corte quincenal">
       </div>
     </div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <div><label for="x-hab" style="font-size:.85rem">Se habilita desde (opcional)</label><input id="x-hab" type="datetime-local"></div>
-      <div><label for="x-vig" style="font-size:.85rem">Vigente hasta (opcional)</label><input id="x-vig" type="datetime-local"></div>
+    <div style="padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px">
+      <b>3. ¿Qué debe hacer el agente?</b>
+      <textarea id="x-que-hacer" rows="3" placeholder="Explica las acciones que debe realizar, el resultado esperado y las condiciones que debe cumplir."></textarea>
     </div>
-    <p class="mute" style="margin:0 0 8px;font-size:.82rem">Antes de la fecha de habilitación el incentivo aparece bloqueado. Pasada la fecha de vigencia queda como finalizado y ya no se puede solicitar su validación. Sin fechas, queda siempre habilitado.</p>
+    <details style="padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px">
+      <summary style="font-weight:700;cursor:pointer">4. Fechas y evaluación (configuración adicional)</summary>
+      <div style="padding-top:10px">
+        <label for="x-cuando-evalua" style="font-size:.85rem">¿Cuándo se evaluará?</label>
+        <input id="x-cuando-evalua" placeholder="Ej.: Al cierre del mes / Cada viernes">
+        <label for="x-criterio-eval" style="font-size:.85rem">Criterio de evaluación</label>
+        <textarea id="x-criterio-eval" rows="3" placeholder="Fuente de información, periodo evaluado y cómo se define el cumplimiento o desempate."></textarea>
+        <p class="mute" style="font-size:.8rem;margin:0 0 8px">Completa estos datos para que las reglas sean transparentes para todos.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div><label for="x-hab" style="font-size:.85rem">Se habilita desde (opcional)</label><input id="x-hab" type="datetime-local"></div>
+          <div><label for="x-vig" style="font-size:.85rem">Vigente hasta (opcional)</label><input id="x-vig" type="datetime-local"></div>
+        </div>
+        <p class="mute" style="margin:0 0 8px;font-size:.82rem">Antes de la fecha de habilitación el incentivo aparece bloqueado. Pasada la fecha de vigencia queda finalizado. Sin fechas, queda siempre habilitado.</p>
+      </div>
+    </details>
     <button type="button" onclick="guardarInc()">${editIncId ? 'Actualizar incentivo' : 'Crear incentivo'}</button>
     ${editIncId ? `<button type="button" class="sec" style="margin-left:6px" onclick="limpiarInc()">Cancelar</button>` : ''}
   </div>
