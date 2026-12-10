@@ -4721,9 +4721,12 @@ function mision(){
   <div class="btns"><button type="button" data-user-tab="postular">✨ Postular una atención</button><button type="button" class="sec" data-user-action="help">💡 ¿Cómo funciona?</button></div></div>`;
 }
 function fichaIncentivoHtml(n){
-  const completo=!!(n.que_hacer&&n.cuando_se_evalua&&n.criterio_evaluacion);
-  if(!completo) return `<div class="lider-box" style="margin-top:10px"><b>ℹ️ Información pendiente</b><div class="mute" style="margin-top:3px">El administrador debe completar las instrucciones y el momento de evaluación para que tengas claridad sobre cómo participar.</div></div>`;
-  return `<div class="lider-box" style="margin-top:10px;display:grid;gap:7px"><div><b>📌 ¿Qué debes hacer?</b><div>${esc(n.que_hacer)}</div></div><div><b>🗓️ ¿Cuándo se evaluará?</b><div>${esc(n.cuando_se_evalua)}</div></div><div><b>🔎 ¿Cómo se elegirá al ganador?</b><div>${esc(n.criterio_evaluacion)}</div></div></div>`;
+  const completo=!!(n.cuando_se_evalua&&n.criterio_evaluacion);
+  if(!completo) return `<details style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><summary style="font-weight:700;cursor:pointer">🗓️ Detalles de evaluación</summary><p class="mute">El administrador debe completar el calendario y criterio de evaluación.</p></details>`;
+  return `<details style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><summary style="font-weight:700;cursor:pointer">🗓️ ¿Cuándo y cómo se evaluará?</summary><div style="padding-top:8px;display:grid;gap:7px"><div><b>Fecha o periodo:</b><div>${esc(n.cuando_se_evalua)}</div></div><div><b>Criterio:</b><div>${esc(n.criterio_evaluacion)}</div></div></div></details>`;
+}
+function bloqueResumenIncentivo(n, objetivo){
+  return `<div style="padding:14px;border:1px solid var(--line);border-radius:12px;margin:10px 0;background:var(--card)"><div style="font-size:.76rem;font-weight:800;letter-spacing:.06em;color:var(--mute)">INCENTIVO</div><h3 style="margin:3px 0 10px">${esc(n.nombre)}</h3><div style="display:grid;gap:9px"><div><div class="mute" style="font-size:.76rem;font-weight:700">🎁 PREMIO</div><b style="font-size:1.05rem">${esc(n.premio)}</b></div><div><div class="mute" style="font-size:.76rem;font-weight:700">🎯 META U OBJETIVO</div><b>${esc(objetivo)}</b></div><div><div class="mute" style="font-size:.76rem;font-weight:700">📌 ¿QUÉ DEBES HACER?</div><div>${esc(n.que_hacer||'Instrucciones pendientes de completar por el administrador.')}</div></div></div></div>`;
 }
 function incCards(pts, source){
   const inc=(Array.isArray(source)?source:((D && D.incentivos) || [])).map(enrichIncentivo).slice().sort((a,b)=>(a.tipo_meta==='indicador'?1:0)-(b.tipo_meta==='indicador'?1:0)||(a.meta-b.meta));
@@ -4741,7 +4744,7 @@ function incCards(pts, source){
       const rb = validado ? 'VALIDADO POR LÍDER 🏆' : pendienteLider ? 'EN VALIDACIÓN LÍDER ⏳' : 'META POR INDICADOR 🎯';
 
       return `<div class="card inc ${validado?'lg':''} ${vg.cls}"><span class="rb">${vg.fase==='pronto'?'🔒 PRÓXIMAMENTE':vg.fase==='fin'&&!validado?'⛔ FINALIZADO':rb}</span>
-      <div class="pr"><span class="gift">${validado?'🏆':'🎯'}</span><div><b>${esc(n.premio)}</b><span>${esc(n.nombre)} · Indicador: <b>${esc(n.indicador_nombre)}</b> · Meta: <b>${esc(n.meta_indicador)}</b></span></div></div>
+      ${bloqueResumenIncentivo(n, 'Alcanzar '+n.meta_indicador+' en el indicador '+n.indicador_nombre)}
       ${vg.html}
       ${fichaIncentivoHtml(n)}
       <div class="lider-box">
@@ -4777,9 +4780,9 @@ function incCards(pts, source){
       +(r>0?`<li>A tu ritmo actual (${r.toFixed(1)} pts por día) alcanzarías la meta en unos <b>${fmtDias(Math.ceil(falta/r))} con registro</b>.</li>`:'')+`</ul></div>`;
     }
     return `<div class="card inc ${ok?'lg':cerca?'cerca':''} ${vg.cls}"><span class="rb">${vg.fase==='pronto'?'🔒 PRÓXIMAMENTE':vg.fase==='fin'&&!ok?'⛔ FINALIZADO':rb}</span>
+    ${bloqueResumenIncentivo(n, 'Acumular '+n.meta+' puntos')}
     ${vg.html}
     ${fichaIncentivoHtml(n)}
-    <div class="pr"><span class="gift">${ok?'🏆':'🎁'}</span><div><b>${esc(n.premio)}</b><span>${esc(n.nombre)} · meta ${n.meta} pts</span></div></div>
     <div class="nums"><div>${ok?'<span class="big">¡Meta alcanzada!</span>':`<span class="big">${falta}</span> <span class="mute">pts para alcanzarlo</span>`}</div><b>${pct}%</b></div>
     <div class="track ${ok?'ok':''}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
     <span class="mute">Llevas ${pts} de ${n.meta} puntos totales${ok?'. ¡Felicitaciones!':''}</span>${how}${premioAprobado?`<div style="margin-top:12px"><button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(D.nombre||'Usuario')},${jsArg(n.premio)},${jsArg('Meta de puntos')},${jsArg(n.meta+' puntos alcanzados')},${jsArg(n.mes||D.mes)},${jsArg(validacionPuntos.resuelta_en||validacionPuntos.validada_en||'')})'>📋 Copiar mi felicitación</button></div>`:''}</div>`;
