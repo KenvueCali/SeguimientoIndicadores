@@ -720,6 +720,7 @@ let MISIONES_META_LOCAL = safeReadJSON(localStorage,'misiones_meta_local',{});
 let MISIONES_PENDIENTES_LOCAL = safeReadJSON(localStorage,'misiones_pendientes_local',{});
 let INCENTIVOS_META_LOCAL = safeReadJSON(localStorage,'incentivos_meta_local',{});
 let INCENTIVOS_VAL_LOCAL = safeReadJSON(localStorage,'incentivos_val_local',{});
+let INCENTIVOS_IND_PTS = {};
 let selP='', tab='post', userTab='home', msg='';
 let vistaRk='global';
 let vistaNeg='global';
@@ -923,7 +924,7 @@ function saveMetaLocalIncentivo(id, nombre, tipoMeta, indicadorNombre, metaIndic
   const key = id ? ('id:' + String(id)) : ('nom:' + norm(nombre));
   INCENTIVOS_META_LOCAL[key] = {
     tipo_meta: tipoMeta || 'puntos',
-    indicador_nombre: tipoMeta === 'indicador' ? (indicadorNombre || '') : '',
+    indicador_nombre: ['indicador','indicador_puntos'].includes(tipoMeta) ? (indicadorNombre || '') : '',
     meta_indicador: tipoMeta === 'indicador' ? (metaIndicador || '') : '',
     corte_indicador: tipoMeta === 'indicador' ? (corteIndicador || 'Cierre de mes') : ''
   };
@@ -1029,6 +1030,14 @@ async function loadExtras(){
   try{ MISIONES_REVISION_HIST = S && S.a ? (await rpc('admin_listar_historial_misiones',{p_admin:S.clave})||[]) : []; }catch(e){ MISIONES_REVISION_HIST = []; }
   if(D && Array.isArray(D.incentivos)){
     D.incentivos = D.incentivos.map(enrichIncentivo);
+  }
+  if(S && !S.a){
+    INCENTIVOS_IND_PTS = {};
+    const incPuntosInd = ((D && D.incentivos) || []).map(enrichIncentivo).filter(i => i.tipo_meta === 'indicador_puntos');
+    await Promise.all(incPuntosInd.map(async i => {
+      try{ INCENTIVOS_IND_PTS[String(i.id)] = await rpc('mi_incentivo_indicador_puntos',{p_ced:S.ced,p_clave:S.clave,p_incentivo_id:i.id}); }
+      catch(e){ INCENTIVOS_IND_PTS[String(i.id)] = null; }
+    }));
   }
   try{
     const cedQuery = S.a ? null : S.ced;
@@ -3440,9 +3449,14 @@ function toggleTipoMetaForm(){
   const boxInd = $('#x-ind-fields');
   const boxPts = $('#x-pts-field');
   if(!sel || !boxInd || !boxPts) return;
-  const esInd = sel.value === 'indicador';
+  const esInd = sel.value === 'indicador' || sel.value === 'indicador_puntos';
+  const esIndPuntos = sel.value === 'indicador_puntos';
   boxInd.style.display = esInd ? 'block' : 'none';
   boxPts.style.display = esInd ? 'none' : 'block';
+  const metaInd = $('#x-ind-meta-field'), corteInd = $('#x-ind-corte-field'), ptsInd = $('#x-ind-points-field');
+  if(metaInd) metaInd.style.display = esInd && !esIndPuntos ? 'block' : 'none';
+  if(corteInd) corteInd.style.display = esInd && !esIndPuntos ? 'block' : 'none';
+  if(ptsInd) ptsInd.style.display = esIndPuntos ? 'block' : 'none';
 }
 
 function editarInc(id){
@@ -3458,13 +3472,12 @@ function editarInc(id){
   if($('#x-que-hacer')) $('#x-que-hacer').value = inc.que_hacer || '';
   if($('#x-cuando-evalua')) $('#x-cuando-evalua').value = inc.cuando_se_evalua || '';
   if($('#x-criterio-eval')) $('#x-criterio-eval').value = inc.criterio_evaluacion || '';
-  if(inc.tipo_meta === 'indicador'){
+  if(['indicador','indicador_puntos'].includes(inc.tipo_meta)){
     if($('#x-ind-nom')) $('#x-ind-nom').value = inc.indicador_nombre || '';
     if($('#x-ind-meta')) $('#x-ind-meta').value = inc.meta_indicador || '';
     if($('#x-ind-corte')) $('#x-ind-corte').value = inc.corte_indicador || 'Cierre de mes';
-  }else{
-    if($('#xm')) $('#xm').value = inc.meta || 0;
-  }
+    if($('#x-ind-points')) $('#x-ind-points').value = inc.tipo_meta === 'indicador_puntos' ? (inc.meta || 0) : '';
+  }else if($('#xm')) $('#xm').value = inc.meta || 0;
   if($('#x-hab')) $('#x-hab').value = isoToLocalInput(inc.habilita_desde);
   if($('#x-vig')) $('#x-vig').value = isoToLocalInput(inc.vigente_hasta);
   $('#xn').focus();
@@ -3477,7 +3490,7 @@ async function guardarInc(){
   const nombre = $('#xn').value.trim();
   const premio = $('#xp').value.trim();
   const tipoMeta = $('#x-tipo') ? $('#x-tipo').value : 'puntos';
-  const metaPts = $('#xm') ? Math.max(0, +$('#xm').value || 0) : 0;
+  const metaPts = tipoMeta === 'indicador_puntos' ? ($('#x-ind-points') ? Math.max(0, +$('#x-ind-points').value || 0) : 0) : ($('#xm') ? Math.max(0, +$('#xm').value || 0) : 0);
   const indNombre = $('#x-ind-nom') ? $('#x-ind-nom').value.trim() : '';
   const metaInd = $('#x-ind-meta') ? $('#x-ind-meta').value.trim() : '';
   const corteInd = $('#x-ind-corte') ? ($('#x-ind-corte').value.trim() || 'Cierre de mes') : 'Cierre de mes';
@@ -3496,6 +3509,12 @@ async function guardarInc(){
     alert('Selecciona el indicador y define la meta del indicador');
     return;
   }
+  if(tipoMeta === 'indicador_puntos' && (!indNombre || metaPts <= 0)){
+    alert('Selecciona el indicador y define la cantidad de puntos objetivo.'); return;
+  }
+  if(tipoMeta === 'indicador_puntos' && (!hab || !vig)){
+    alert('Para los puntos de un indicador debes definir fecha de inicio y fecha de cierre.'); return;
+  }
   if(tipoMeta === 'puntos' && metaPts <= 0){
     alert('Ingresa la meta de puntos');
     return;
@@ -3508,9 +3527,9 @@ async function guardarInc(){
   const payload = {
     ...(idActual ? {p_id: idActual} : {}),
     p_nombre: nombre, p_premio: premio,
-    p_meta: tipoMeta === 'puntos' ? metaPts : 0,
+    p_meta: ['puntos','indicador_puntos'].includes(tipoMeta) ? metaPts : 0,
     p_tipo_meta: tipoMeta,
-    p_indicador_nombre: tipoMeta === 'indicador' ? indNombre : '',
+    p_indicador_nombre: ['indicador','indicador_puntos'].includes(tipoMeta) ? indNombre : '',
     p_meta_indicador: tipoMeta === 'indicador' ? metaInd : '',
     p_corte_indicador: tipoMeta === 'indicador' ? corteInd : '',
     p_habilita_desde: hab, p_vigente_hasta: vig,
@@ -3705,7 +3724,8 @@ function adminIncentivosView(){
       <p class="mute" style="margin:3px 0 8px;font-size:.83rem">Define el resultado concreto que debe alcanzar la persona.</p>
       <label for="x-tipo" style="font-size:.85rem">La meta se medirá por</label>
       <select id="x-tipo" onchange="toggleTipoMetaForm()">
-        <option value="puntos">Meta en puntos</option>
+        <option value="puntos">Meta en puntos (cualquier fuente)</option>
+        <option value="indicador_puntos">Puntos de un indicador específico dentro de un periodo</option>
         <option value="indicador">Meta en indicador (requiere validación de cierre/corte con líder)</option>
       </select>
       <div id="x-pts-field">
@@ -3715,10 +3735,10 @@ function adminIncentivosView(){
       <div id="x-ind-fields" style="display:none">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div><label for="x-ind-nom" style="font-size:.85rem">Indicador</label><select id="x-ind-nom">${opcionesInd.length ? opcionesInd.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') : '<option value="CSAT">CSAT</option><option value="NPS">NPS</option>'}</select></div>
-          <div><label for="x-ind-meta" style="font-size:.85rem">Meta del indicador</label><input id="x-ind-meta" placeholder="Ej.: ≥ 90%, 100%, 15 días"></div>
+          <div id="x-ind-meta-field"><label for="x-ind-meta" style="font-size:.85rem">Meta del indicador</label><input id="x-ind-meta" placeholder="Ej.: ≥ 90%, 100%, 15 días"></div>
         </div>
-        <label for="x-ind-corte" style="font-size:.85rem">Cierre o corte que se validará</label>
-        <input id="x-ind-corte" value="Cierre de mes" placeholder="Ej.: Cierre de mes, corte quincenal">
+        <div id="x-ind-points-field" style="display:none"><label for="x-ind-points" style="font-size:.85rem">Cantidad de puntos que debe acumular en este indicador</label><input id="x-ind-points" type="number" min="1" step="1" placeholder="Ej.: 100"><p class="mute" style="margin:0 0 8px;font-size:.8rem">Solo contará el puntaje generado por el indicador seleccionado dentro de las fechas del incentivo. No se suman otros indicadores, misiones ni juegos.</p></div>
+        <div id="x-ind-corte-field"><label for="x-ind-corte" style="font-size:.85rem">Cierre o corte que se validará</label><input id="x-ind-corte" value="Cierre de mes" placeholder="Ej.: Cierre de mes, corte quincenal"></div>
       </div>
     </div>
     <div style="padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px">
@@ -3737,7 +3757,7 @@ function adminIncentivosView(){
           <div><label for="x-hab" style="font-size:.85rem">Se habilita desde (opcional)</label><input id="x-hab" type="datetime-local"></div>
           <div><label for="x-vig" style="font-size:.85rem">Vigente hasta (opcional)</label><input id="x-vig" type="datetime-local"></div>
         </div>
-        <p class="mute" style="margin:0 0 8px;font-size:.82rem">Antes de la fecha de habilitación el incentivo aparece bloqueado. Pasada la fecha de vigencia queda finalizado. Sin fechas, queda siempre habilitado.</p>
+        <p class="mute" style="margin:0 0 8px;font-size:.82rem">Antes de la fecha de habilitación el incentivo aparece bloqueado. Pasada la fecha de vigencia queda finalizado. Para metas por puntos de indicador, ambas fechas son obligatorias y delimitan exactamente los días que se contabilizan.</p>
       </div>
     </details>
     <button type="button" onclick="guardarInc()">${editIncId ? 'Actualizar incentivo' : 'Crear incentivo'}</button>
@@ -3746,12 +3766,15 @@ function adminIncentivosView(){
   ${((D && D.incentivos) || []).map(raw => {
     const i = enrichIncentivo(raw);
     const esInd = i.tipo_meta === 'indicador';
+    const esIndPuntos = i.tipo_meta === 'indicador_puntos';
     return `<div class="card row">
       <div>
         <b>${esc(i.nombre)}</b> · ${esc(i.premio)}
         ${esInd
           ? `<span class="tag ind-goal" style="margin-left:4px">Meta indicador: ${esc(i.indicador_nombre)} (${esc(i.meta_indicador)}) · ${esc(i.corte_indicador)}</span>`
-          : `<span class="tag" style="margin-left:4px">Meta: ${i.meta} pts</span>`}
+          : esIndPuntos
+            ? `<span class="tag ind-goal" style="margin-left:4px">${i.meta} pts únicamente de ${esc(i.indicador_nombre)}</span>`
+            : `<span class="tag" style="margin-left:4px">Meta: ${i.meta} pts</span>`}
         <span class="mute" style="margin-left:4px">${esc(i.mes)}</span>
         <div style="font-size:.86rem;margin-top:7px"><b>Qué debe hacer:</b> ${esc(i.que_hacer || '⚠️ Falta completar')}</div>
         <div style="font-size:.86rem;margin-top:3px"><b>Evaluación:</b> ${esc(i.cuando_se_evalua || '⚠️ Falta definir')}</div>
@@ -4737,6 +4760,14 @@ function incCards(pts, source){
 
   return inc.map(n=>{
     const vg = vigenciaInc(n);
+    if(n.tipo_meta === 'indicador_puntos'){
+      const dato=INCENTIVOS_IND_PTS[String(n.id)], meta=Math.max(1,Number(n.meta)||1);
+      const pts=dato&&Number.isFinite(Number(dato.puntos))?Number(dato.puntos):0, pct=Math.min(100,Math.round(pts/meta*100));
+      const falta=Math.max(0,meta-pts),ok=pts>=meta;
+      const desde=dato?.desde||'—',hasta=dato?.hasta||'—';
+      const avance=dato===null||dato===undefined?'<div class="mute" style="margin-top:8px">Consultando el avance del indicador…</div>':dato===null?'<div class="mute" style="margin-top:8px">No fue posible consultar tu avance. Recarga para actualizarlo.</div>':`<div class="nums"><div>${ok?'<span class="big">¡Meta alcanzada!</span>':`<span class="big">${falta}</span> <span class="mute">pts de ${esc(n.indicador_nombre)} para alcanzar la meta</span>`}</div><b>${pct}%</b></div><div class="track ${ok?'ok':''}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><span class="mute">Llevas <b>${pts}</b> de <b>${meta}</b> puntos generados únicamente por ${esc(n.indicador_nombre)}.${ok?' ¡Felicitaciones!':''}</span>`;
+      return `<div class="card inc ${ok?'lg':pct>=80?'cerca':''} ${vg.cls}"><span class="rb">${vg.fase==='pronto'?'🔒 PRÓXIMAMENTE':vg.fase==='fin'&&!ok?'⛔ FINALIZADO':ok?'¡META ALCANZADA! 🏆':pct>=80?'¡CASI LO TIENES! 🔥':'PREMIO A CONSEGUIR ✨'}</span>${bloqueResumenIncentivo(n,`Acumular ${meta} puntos únicamente de ${n.indicador_nombre}`)}${vg.html}${fichaIncentivoHtml(n)}<div class="lider-box" style="margin-top:10px"><b>📅 Periodo de medición</b><div style="margin-top:4px">Del <b>${esc(desde)}</b> al <b>${esc(hasta)}</b>, incluyendo ambas fechas.</div><div class="mute" style="margin-top:4px">Solo se suman los puntos generados por ${esc(n.indicador_nombre)} en este periodo. Otros indicadores, misiones, atenciones y juegos no cuentan.</div></div>${avance}</div>`;
+    }
     if(n.tipo_meta === 'indicador'){
       const val = getValidacionIncentivoUsuario(n.id, S.ced);
       const est = val ? val.estado : null;
