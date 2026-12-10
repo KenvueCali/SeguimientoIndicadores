@@ -721,6 +721,7 @@ let MISIONES_PENDIENTES_LOCAL = safeReadJSON(localStorage,'misiones_pendientes_l
 let INCENTIVOS_META_LOCAL = safeReadJSON(localStorage,'incentivos_meta_local',{});
 let INCENTIVOS_VAL_LOCAL = safeReadJSON(localStorage,'incentivos_val_local',{});
 let INCENTIVOS_IND_PTS = {};
+let INCENTIVOS_PTS_PERIODO = {};
 let selP='', tab='post', userTab='home', msg='';
 let vistaRk='global';
 let vistaNeg='global';
@@ -1042,10 +1043,18 @@ async function loadExtras(){
   }
   if(S && !S.a){
     INCENTIVOS_IND_PTS = {};
-    const incPuntosInd = ((D && D.incentivos) || []).map(enrichIncentivo).filter(i => i.tipo_meta === 'indicador_puntos');
-    await Promise.all(incPuntosInd.map(async i => {
-      try{ INCENTIVOS_IND_PTS[String(i.id)] = await rpc('mi_incentivo_indicador_puntos',{p_ced:S.ced,p_clave:S.clave,p_incentivo_id:i.id}); }
-      catch(e){ INCENTIVOS_IND_PTS[String(i.id)] = null; }
+    INCENTIVOS_PTS_PERIODO = {};
+    const incentivosPuntos = ((D && D.incentivos) || []).map(enrichIncentivo).filter(i => ['puntos','indicador_puntos'].includes(i.tipo_meta));
+    await Promise.all(incentivosPuntos.map(async i => {
+      try{
+        const fn = i.tipo_meta === 'indicador_puntos' ? 'mi_incentivo_indicador_puntos' : 'mi_incentivo_puntos_periodo';
+        const dato = await rpc(fn,{p_ced:S.ced,p_clave:S.clave,p_incentivo_id:i.id});
+        if(i.tipo_meta === 'indicador_puntos') INCENTIVOS_IND_PTS[String(i.id)] = dato;
+        else INCENTIVOS_PTS_PERIODO[String(i.id)] = dato;
+      }catch(e){
+        if(i.tipo_meta === 'indicador_puntos') INCENTIVOS_IND_PTS[String(i.id)] = null;
+        else INCENTIVOS_PTS_PERIODO[String(i.id)] = null;
+      }
     }));
   }
   try{
@@ -3527,8 +3536,8 @@ async function guardarInc(){
   if(tipoMeta === 'indicador_puntos' && (!indNombre || metaPts <= 0)){
     alert('Selecciona el indicador y define la cantidad de puntos objetivo.'); return;
   }
-  if(tipoMeta === 'indicador_puntos' && (!hab || !vig)){
-    alert('Para los puntos de un indicador debes definir fecha de inicio y fecha de cierre.'); return;
+  if(['puntos','indicador_puntos'].includes(tipoMeta) && (!hab || !vig)){
+    alert('Para las metas por puntos debes definir fecha de inicio y fecha de cierre.'); return;
   }
   if(tipoMeta === 'puntos' && metaPts <= 0){
     alert('Ingresa la meta de puntos');
@@ -3739,7 +3748,7 @@ function adminIncentivosView(){
       <p class="mute" style="margin:3px 0 8px;font-size:.83rem">Define el resultado concreto que debe alcanzar la persona.</p>
       <label for="x-tipo" style="font-size:.85rem">La meta se medirá por</label>
       <select id="x-tipo" onchange="toggleTipoMetaForm()">
-        <option value="puntos">Meta en puntos (cualquier fuente)</option>
+        <option value="puntos">Puntos totales de todas las fuentes dentro de un periodo</option>
         <option value="indicador_puntos">Puntos de un indicador específico dentro de un periodo</option>
         <option value="indicador">Meta en indicador (requiere validación de cierre/corte con líder)</option>
       </select>
@@ -4817,23 +4826,20 @@ function incCards(pts, source){
       </div></div>`;
     }
 
-    const pct=Math.min(100,Math.round(pts/Math.max(1,n.meta)*100)),falta=n.meta-pts,ok=falta<=0,cerca=!ok&&pct>=80;
+    const datoPeriodo=INCENTIVOS_PTS_PERIODO[String(n.id)];
+    const puntosPeriodo=datoPeriodo&&Number.isFinite(Number(datoPeriodo.puntos))?Number(datoPeriodo.puntos):0;
+    const metaPeriodo=Math.max(1,Number(n.meta)||1);
+    const pct=Math.min(100,Math.round(puntosPeriodo/metaPeriodo*100)),falta=Math.max(0,metaPeriodo-puntosPeriodo),ok=puntosPeriodo>=metaPeriodo,cerca=!ok&&pct>=80;
     const validacionPuntos=getValidacionIncentivoUsuario(n.id,S.ced), premioAprobado=!!(validacionPuntos&&validacionPuntos.estado==='aprobada');
     const rb=ok?'¡META ALCANZADA! 🏆':cerca?'¡CASI LO TIENES! 🔥':'PREMIO A CONSEGUIR ✨';
-    let how='';
-    if(!ok&&pd){
-      const dp=Math.ceil(falta/pd),dp2=Math.ceil(Math.max(0,falta-PTS_INCREIBLE)/pd),pl=k=>k===1?'':'s';
-      how=`<div class="how"><b>🧭 ¿Cómo lo puedes conseguir?</b><ul>`
-      +(falta<=PTS_INCREIBLE?`<li>¡Una sola <b>atención increíble aprobada</b> (+${PTS_INCREIBLE} pts) te lleva a la meta!</li>`:`<li><b>${dp} día${pl(dp)} perfecto${pl(dp)}</b>, cumpliendo todos los indicadores (${pd} pts por día).</li><li>O <b>1 atención increíble aprobada</b> (+${PTS_INCREIBLE}) más <b>${dp2} día${pl(dp2)} perfecto${pl(dp2)}</b>.</li>`)
-      +(r>0?`<li>A tu ritmo actual (${r.toFixed(1)} pts por día) alcanzarías la meta en unos <b>${fmtDias(Math.ceil(falta/r))} con registro</b>.</li>`:'')+`</ul></div>`;
-    }
+    const periodoNoDisponible=datoPeriodo===null||datoPeriodo===undefined;
+    const desde=datoPeriodo?.desde||'—',hasta=datoPeriodo?.hasta||'—';
     return `<div class="card inc ${ok?'lg':cerca?'cerca':''} ${vg.cls}"><span class="rb">${vg.fase==='pronto'?'🔒 PRÓXIMAMENTE':vg.fase==='fin'&&!ok?'⛔ FINALIZADO':rb}</span>
-    ${bloqueResumenIncentivo(n, 'Acumular '+n.meta+' puntos')}
+    ${bloqueResumenIncentivo(n, 'Acumular '+metaPeriodo+' puntos de todas las fuentes')}
     ${vg.html}
     ${fichaIncentivoHtml(n)}
-    <div class="nums"><div>${ok?'<span class="big">¡Meta alcanzada!</span>':`<span class="big">${falta}</span> <span class="mute">pts para alcanzarlo</span>`}</div><b>${pct}%</b></div>
-    <div class="track ${ok?'ok':''}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-    <span class="mute">Llevas ${pts} de ${n.meta} puntos totales${ok?'. ¡Felicitaciones!':''}</span>${how}${premioAprobado?`<div style="margin-top:12px"><button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(D.nombre||'Usuario')},${jsArg(n.premio)},${jsArg('Meta de puntos')},${jsArg(n.meta+' puntos alcanzados')},${jsArg(n.mes||D.mes)},${jsArg(validacionPuntos.resuelta_en||validacionPuntos.validada_en||'')})'>📋 Copiar mi felicitación</button></div>`:''}</div>`;
+    <div class="lider-box" style="margin-top:10px"><b>📅 Periodo de medición</b><div style="margin-top:4px">Del <b>${esc(desde)}</b> al <b>${esc(hasta)}</b>, incluyendo ambas fechas.</div><div class="mute" style="margin-top:4px">Se suman los puntos obtenidos en este periodo en las fuentes que participan en el ranking: indicadores, misiones aprobadas, atenciones increíbles aprobadas y recompensas de juegos.</div></div>
+    ${periodoNoDisponible?'<div class="mute" style="margin-top:8px">No fue posible consultar tu avance. Recarga para actualizarlo.</div>':`<div class="nums"><div>${ok?'<span class="big">¡Meta alcanzada!</span>':`<span class="big">${falta}</span> <span class="mute">pts para alcanzar la meta</span>`}</div><b>${pct}%</b></div><div class="track ${ok?'ok':''}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><span class="mute">Llevas <b>${puntosPeriodo}</b> de <b>${metaPeriodo}</b> puntos ganados en el periodo.${ok?' ¡Felicitaciones!':''}</span>`}${premioAprobado?`<div style="margin-top:12px"><button type="button" class="gold" onclick='generarFelicitacionLogro(${jsArg(D.nombre||'Usuario')},${jsArg(n.premio)},${jsArg('Meta de puntos')},${jsArg(n.meta+' puntos alcanzados')},${jsArg(n.mes||D.mes)},${jsArg(validacionPuntos.resuelta_en||validacionPuntos.validada_en||'')})'>📋 Copiar mi felicitación</button></div>`:''}</div>`;
   }).join('');
 }
 function misInd(){
