@@ -3452,6 +3452,9 @@ function editarInc(id){
   $('#xp').value = inc.premio;
   $('#x-tipo').value = inc.tipo_meta || 'puntos';
   toggleTipoMetaForm();
+  if($('#x-que-hacer')) $('#x-que-hacer').value = inc.que_hacer || '';
+  if($('#x-cuando-evalua')) $('#x-cuando-evalua').value = inc.cuando_se_evalua || '';
+  if($('#x-criterio-eval')) $('#x-criterio-eval').value = inc.criterio_evaluacion || '';
   if(inc.tipo_meta === 'indicador'){
     if($('#x-ind-nom')) $('#x-ind-nom').value = inc.indicador_nombre || '';
     if($('#x-ind-meta')) $('#x-ind-meta').value = inc.meta_indicador || '';
@@ -3475,11 +3478,17 @@ async function guardarInc(){
   const indNombre = $('#x-ind-nom') ? $('#x-ind-nom').value.trim() : '';
   const metaInd = $('#x-ind-meta') ? $('#x-ind-meta').value.trim() : '';
   const corteInd = $('#x-ind-corte') ? ($('#x-ind-corte').value.trim() || 'Cierre de mes') : 'Cierre de mes';
+  const queHacer = $('#x-que-hacer') ? $('#x-que-hacer').value.trim() : '';
+  const cuandoEvalua = $('#x-cuando-evalua') ? $('#x-cuando-evalua').value.trim() : '';
+  const criterioEval = $('#x-criterio-eval') ? $('#x-criterio-eval').value.trim() : '';
   const hab = ($('#x-hab') && $('#x-hab').value) ? new Date($('#x-hab').value).toISOString() : null;
   const vig = ($('#x-vig') && $('#x-vig').value) ? new Date($('#x-vig').value).toISOString() : null;
   if(hab && vig && new Date(vig) <= new Date(hab)){ alert('La fecha en que deja de estar vigente debe ser posterior a la de habilitación.'); return; }
 
-  if(!nombre || !premio){ alert('Ingresa el nombre y el premio del incentivo'); return; }
+  if(!nombre || !premio){ alert('Ingresa el nombre y el premio exacto del incentivo'); return; }
+  if(!queHacer){ alert('Explica qué debe hacer el agente para ganar el incentivo.'); $('#x-que-hacer')?.focus(); return; }
+  if(!cuandoEvalua){ alert('Indica cuándo se evaluará el incentivo.'); $('#x-cuando-evalua')?.focus(); return; }
+  if(!criterioEval){ alert('Explica cómo se evaluará el cumplimiento.'); $('#x-criterio-eval')?.focus(); return; }
   if(tipoMeta === 'indicador' && (!indNombre || !metaInd)){
     alert('Selecciona el indicador y define la meta del indicador');
     return;
@@ -3501,17 +3510,10 @@ async function guardarInc(){
     p_indicador_nombre: tipoMeta === 'indicador' ? indNombre : '',
     p_meta_indicador: tipoMeta === 'indicador' ? metaInd : '',
     p_corte_indicador: tipoMeta === 'indicador' ? corteInd : '',
-    p_habilita_desde: hab, p_vigente_hasta: vig
+    p_habilita_desde: hab, p_vigente_hasta: vig,
+    p_que_hacer: queHacer, p_cuando_se_evalua: cuandoEvalua, p_criterio_evaluacion: criterioEval
   };
-
-  try{
-    await g('admin_incentivo', payload);
-  }catch(e){
-    await g('admin_incentivo', {
-      ...(idActual ? {p_id: idActual} : {}),
-      p_nombre: nombre, p_premio: premio, p_meta: tipoMeta === 'puntos' ? metaPts : 0
-    });
-  }
+  await g('admin_incentivo', payload);
 }
 
 async function solicitarValidacionIncentivo(incId, nombreInc, corteTxt){
@@ -3690,8 +3692,15 @@ function adminIncentivosView(){
     <p class="mute">Mes actual (${esc(D.mes)}).</p>
     <label for="xn" style="font-size:.85rem">Nombre del incentivo</label>
     <input id="xn" placeholder="Nombre del incentivo">
-    <label for="xp" style="font-size:.85rem">Premio a entregar</label>
-    <input id="xp" placeholder="Premio a entregar">
+    <label for="xp" style="font-size:.85rem">¿Qué recibirá exactamente el agente?</label>
+    <input id="xp" placeholder="Ej: Bono de $50.000, medio turno libre pagado, tarjeta regalo...">
+    <label for="x-que-hacer" style="font-size:.85rem">¿Qué debe hacer el agente para conseguirlo?</label>
+    <textarea id="x-que-hacer" rows="3" placeholder="Describe las acciones concretas, el resultado esperado y las condiciones que debe cumplir."></textarea>
+    <label for="x-cuando-evalua" style="font-size:.85rem">¿Cuándo se evaluará?</label>
+    <input id="x-cuando-evalua" placeholder="Ej: Cada viernes a las 10:00 a. m. / Cierre del mes el 31 de diciembre">
+    <label for="x-criterio-eval" style="font-size:.85rem">¿Cómo se determinará quién gana?</label>
+    <textarea id="x-criterio-eval" rows="3" placeholder="Indica la fuente de información, el periodo evaluado, el criterio de cumplimiento y cómo se resolverán empates si aplica."></textarea>
+    <p class="mute" style="font-size:.8rem;margin:0 0 8px">Estos campos son obligatorios. El incentivo no se guardará si la explicación está incompleta.</p>
     <label for="x-tipo" style="font-size:.85rem">Tipo de meta</label>
     <select id="x-tipo" onchange="toggleTipoMetaForm()">
       <option value="puntos">Meta en puntos</option>
@@ -3739,7 +3748,10 @@ function adminIncentivosView(){
           ? `<span class="tag ind-goal" style="margin-left:4px">Meta indicador: ${esc(i.indicador_nombre)} (${esc(i.meta_indicador)}) · ${esc(i.corte_indicador)}</span>`
           : `<span class="tag" style="margin-left:4px">Meta: ${i.meta} pts</span>`}
         <span class="mute" style="margin-left:4px">${esc(i.mes)}</span>
-        <div class="mute" style="font-size:.84rem;margin-top:3px">${vigAdminTxt(i)}</div>
+        <div style="font-size:.86rem;margin-top:7px"><b>Qué debe hacer:</b> ${esc(i.que_hacer || '⚠️ Falta completar')}</div>
+        <div style="font-size:.86rem;margin-top:3px"><b>Evaluación:</b> ${esc(i.cuando_se_evalua || '⚠️ Falta definir')}</div>
+        <div style="font-size:.86rem;margin-top:3px"><b>Criterio:</b> ${esc(i.criterio_evaluacion || '⚠️ Falta explicar')}</div>
+        <div class="mute" style="font-size:.84rem;margin-top:5px">${vigAdminTxt(i)}</div>
       </div>
       <div style="display:flex;gap:6px">
         <button type="button" class="sec" onclick="editarInc(${i.id})">Editar</button>
@@ -4705,6 +4717,11 @@ function mision(){
   <div class="chips">${((D && D.indicadores) || []).map(i=>`<span class="chip">${esc(i.nombre)} +${i.puntos}</span>`).join('')}<span class="chip g">Atención increíble +${PTS_INCREIBLE}</span></div>
   <div class="btns"><button type="button" data-user-action="post">✨ Postular una atención</button><button type="button" class="sec" data-user-action="help">💡 ¿Cómo funciona?</button></div></div>`;
 }
+function fichaIncentivoHtml(n){
+  const completo=!!(n.que_hacer&&n.cuando_se_evalua&&n.criterio_evaluacion);
+  if(!completo) return `<div class="lider-box" style="margin-top:10px"><b>ℹ️ Información pendiente</b><div class="mute" style="margin-top:3px">El administrador debe completar las instrucciones y el momento de evaluación para que tengas claridad sobre cómo participar.</div></div>`;
+  return `<div class="lider-box" style="margin-top:10px;display:grid;gap:7px"><div><b>📌 ¿Qué debes hacer?</b><div>${esc(n.que_hacer)}</div></div><div><b>🗓️ ¿Cuándo se evaluará?</b><div>${esc(n.cuando_se_evalua)}</div></div><div><b>🔎 ¿Cómo se elegirá al ganador?</b><div>${esc(n.criterio_evaluacion)}</div></div></div>`;
+}
 function incCards(pts){
   const inc=((D && D.incentivos) || []).map(enrichIncentivo).slice().sort((a,b)=>(a.tipo_meta==='indicador'?1:0)-(b.tipo_meta==='indicador'?1:0)||(a.meta-b.meta));
   const pd=perfectDay(),r=ritmo();
@@ -4723,6 +4740,7 @@ function incCards(pts){
       return `<div class="card inc ${validado?'lg':''} ${vg.cls}"><span class="rb">${vg.fase==='pronto'?'🔒 PRÓXIMAMENTE':vg.fase==='fin'&&!validado?'⛔ FINALIZADO':rb}</span>
       <div class="pr"><span class="gift">${validado?'🏆':'🎯'}</span><div><b>${esc(n.premio)}</b><span>${esc(n.nombre)} · Indicador: <b>${esc(n.indicador_nombre)}</b> · Meta: <b>${esc(n.meta_indicador)}</b></span></div></div>
       ${vg.html}
+      ${fichaIncentivoHtml(n)}
       <div class="lider-box">
         <div><b>🕒 Cierre / Corte del indicador:</b> ${esc(n.corte_indicador || 'Cierre de mes')}</div>
         <div class="mute" style="margin-top:3px">Este incentivo se valida con tu líder al cierre o corte del indicador.</div>
@@ -4757,6 +4775,7 @@ function incCards(pts){
     }
     return `<div class="card inc ${ok?'lg':cerca?'cerca':''} ${vg.cls}"><span class="rb">${vg.fase==='pronto'?'🔒 PRÓXIMAMENTE':vg.fase==='fin'&&!ok?'⛔ FINALIZADO':rb}</span>
     ${vg.html}
+    ${fichaIncentivoHtml(n)}
     <div class="pr"><span class="gift">${ok?'🏆':'🎁'}</span><div><b>${esc(n.premio)}</b><span>${esc(n.nombre)} · meta ${n.meta} pts</span></div></div>
     <div class="nums"><div>${ok?'<span class="big">¡Meta alcanzada!</span>':`<span class="big">${falta}</span> <span class="mute">pts para alcanzarlo</span>`}</div><b>${pct}%</b></div>
     <div class="track ${ok?'ok':''}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
