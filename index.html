@@ -2278,6 +2278,12 @@ function isoToLocalInput(iso){
   const p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+function isoToBogotaDateInput(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+}
 
 function panelCreadorMisionesHtml(){
   const usuariosList = (D && D.usuarios) ? D.usuarios : [];
@@ -3487,8 +3493,8 @@ function editarInc(id){
     if($('#x-ind-corte')) $('#x-ind-corte').value = inc.corte_indicador || 'Cierre de mes';
     if($('#x-ind-points')) $('#x-ind-points').value = inc.tipo_meta === 'indicador_puntos' ? (inc.meta || 0) : '';
   }else if($('#xm')) $('#xm').value = inc.meta || 0;
-  if($('#x-hab')) $('#x-hab').value = isoToLocalInput(inc.habilita_desde);
-  if($('#x-vig')) $('#x-vig').value = isoToLocalInput(inc.vigente_hasta);
+  if($('#x-hab')) $('#x-hab').value = isoToBogotaDateInput(inc.habilita_desde);
+  if($('#x-vig')) $('#x-vig').value = isoToBogotaDateInput(inc.vigente_hasta);
   $('#xn').focus();
 }
 function limpiarInc(){
@@ -3506,8 +3512,8 @@ async function guardarInc(){
   const queHacer = $('#x-que-hacer') ? $('#x-que-hacer').value.trim() : '';
   const cuandoEvalua = $('#x-cuando-evalua') ? $('#x-cuando-evalua').value.trim() : '';
   const criterioEval = $('#x-criterio-eval') ? $('#x-criterio-eval').value.trim() : '';
-  const hab = ($('#x-hab') && $('#x-hab').value) ? new Date($('#x-hab').value).toISOString() : null;
-  const vig = ($('#x-vig') && $('#x-vig').value) ? new Date($('#x-vig').value).toISOString() : null;
+  const hab = ($('#x-hab') && $('#x-hab').value) ? new Date($('#x-hab').value+'T00:00:00-05:00').toISOString() : null;
+  const vig = ($('#x-vig') && $('#x-vig').value) ? new Date($('#x-vig').value+'T23:59:59-05:00').toISOString() : null;
   if(hab && vig && new Date(vig) <= new Date(hab)){ alert('La fecha en que deja de estar vigente debe ser posterior a la de habilitación.'); return; }
 
   if(!nombre || !premio){ alert('Ingresa el nombre y el premio exacto del incentivo'); return; }
@@ -3763,10 +3769,10 @@ function adminIncentivosView(){
         <textarea id="x-criterio-eval" rows="3" placeholder="Fuente de información, periodo evaluado y cómo se define el cumplimiento o desempate."></textarea>
         <p class="mute" style="font-size:.8rem;margin:0 0 8px">Completa estos datos para que las reglas sean transparentes para todos.</p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div><label for="x-hab" style="font-size:.85rem">Se habilita desde (opcional)</label><input id="x-hab" type="datetime-local"></div>
-          <div><label for="x-vig" style="font-size:.85rem">Vigente hasta (opcional)</label><input id="x-vig" type="datetime-local"></div>
+          <div><label for="x-hab" style="font-size:.85rem">Fecha inicial (día completo)</label><input id="x-hab" type="date"></div>
+          <div><label for="x-vig" style="font-size:.85rem">Fecha final (día completo)</label><input id="x-vig" type="date"></div>
         </div>
-        <p class="mute" style="margin:0 0 8px;font-size:.82rem">Antes de la fecha de habilitación el incentivo aparece bloqueado. Pasada la fecha de vigencia queda finalizado. Para metas por puntos de indicador, ambas fechas son obligatorias y delimitan exactamente los días que se contabilizan.</p>
+        <p class="mute" style="margin:0 0 8px;font-size:.82rem">Antes de la fecha de habilitación el incentivo aparece bloqueado. Pasada la fecha de vigencia queda finalizado. Las fechas se cuentan por días calendario completos en horario de Colombia. Para metas por puntos de indicador, ambas fechas son obligatorias y delimitan exactamente el periodo que se contabiliza.</p>
       </div>
     </details>
     <button type="button" onclick="guardarInc()">${editIncId ? 'Actualizar incentivo' : 'Crear incentivo'}</button>
