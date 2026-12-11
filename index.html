@@ -427,17 +427,47 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .kg-admin-section-head:after{content:"";position:absolute;right:22px;top:-34px;width:116px;height:116px;border-radius:35px;transform:rotate(28deg);background:linear-gradient(135deg,rgba(21,157,145,.11),rgba(118,88,181,.12));pointer-events:none}
 .kg-admin-section-head h2{font-size:clamp(1.4rem,2vw,1.8rem);line-height:1.05}
 .kg-content>.card,.kg-zone{box-shadow:0 9px 26px rgba(67,55,39,.065),0 1px 3px rgba(67,55,39,.035)}
-.kg-pref-details{position:relative;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.kg-workspace{position:relative;z-index:20;min-width:0}.kg-topbar{position:relative;z-index:9000;overflow:visible!important;isolation:isolate}.kg-top-actions{position:relative;z-index:9002;overflow:visible}.kg-pref-details{position:relative;z-index:9003;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}.kg-pref-details[open]{z-index:9004}
 .kg-pref-details>summary{list-style:none;display:grid;place-items:center;width:40px;height:40px;border:1px solid #e5ddd1;border-radius:13px;background:#f5f0e8;color:#53635c;cursor:pointer;font-size:1.05rem}
 .kg-pref-details>summary::-webkit-details-marker{display:none}
 .kg-pref-details[open]>summary{background:#e5f1eb;border-color:#c9e1d5;color:#315f70}
-.kg-pref-panel{position:absolute;right:0;top:48px;z-index:500;min-width:min(310px,calc(100vw - 30px));padding:14px;border:1px solid #e5ddd1;border-radius:15px;background:#fffdf9;box-shadow:0 16px 40px rgba(40,61,59,.18)}
+.kg-pref-panel{position:fixed;right:20px;top:76px;z-index:99999;min-width:min(310px,calc(100vw - 30px));padding:14px;border:1px solid #e5ddd1;border-radius:15px;background:#fffdf9;box-shadow:0 16px 40px rgba(40,61,59,.18)}
 .kg-pref-panel label{font-size:.8rem;font-weight:700}
 .kg-pref-panel .kg-pref-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .kg-pref-panel .kg-pref-note{font-size:.7rem;color:#8b948d;margin:8px 0 0}
 .upd{margin:14px 2px 2px;padding:7px 10px;border:0;border-top:1px solid rgba(112,96,73,.10);border-radius:0;background:transparent;color:#a0a69f;font-size:.68rem;display:flex;justify-content:space-between;align-items:center;gap:10px;opacity:.78}
 .upd b{font-weight:700;color:#8c968e}.upd button{font-size:.68rem;color:#929b93;border-color:#e7e1d8;padding:4px 8px}
-@media(max-width:760px){.kg-topbar{padding:11px 13px}.kg-pref-panel{right:-44px}.kg-admin-section-head:after{right:5px}}
+@media(max-width:760px){.kg-topbar{padding:11px 13px}.kg-pref-panel{right:12px;top:68px;min-width:min(310px,calc(100vw - 24px))}.kg-admin-section-head:after{right:5px}}
+
+
+/* KinGo home: ranking first, curiosity-led shortcuts, compact indicator summary */
+.kg-workspace .kg-home.kg-home-curiosity{grid-template-columns:minmax(290px,.92fr) minmax(0,1.75fr);gap:14px;align-items:start}
+.kg-home-curiosity .kg-ranking{position:sticky;top:104px;max-height:calc(100vh - 120px);min-height:390px}
+.kg-home-curiosity .kg-center{order:initial;min-width:0}
+.kg-home-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.kg-home-stats>div{padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,#fffdf9,#f3eee6);min-width:0}
+.kg-home-stats b{display:block;font-size:1.55rem;line-height:1.1;color:var(--teal);font-weight:900}
+.kg-home-stats span{display:block;margin-top:4px;font-size:.7rem;color:var(--mute);font-weight:700}
+.kg-curiosity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0 16px}
+.kg-curiosity{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:145px;padding:15px;text-align:left;border:1px solid transparent;border-radius:15px;color:#fff;white-space:normal;box-shadow:0 8px 20px rgba(40,61,59,.10)}
+.kg-curiosity:hover{transform:translateY(-3px);box-shadow:0 13px 26px rgba(40,61,59,.16)}
+.kg-curiosity small{font-size:.62rem;font-weight:900;letter-spacing:.12em;opacity:.88}
+.kg-curiosity b{font-size:1.05rem;line-height:1.2}
+.kg-curiosity span{font-size:.75rem;line-height:1.45;opacity:.92}
+.kg-curiosity strong{margin-top:auto;font-size:.76rem;display:flex;justify-content:space-between;align-items:center;width:100%;padding-top:7px;border-top:1px solid rgba(255,255,255,.25)}
+.kg-curiosity i{font-style:normal;font-size:1.15rem}
+.kg-curiosity-mission{background:linear-gradient(135deg,#315f70,#159d91)}
+.kg-curiosity-prize{background:linear-gradient(135deg,#a56b26,#d5a33e);color:#241b0c}
+.kg-curiosity-prize strong{border-color:rgba(36,27,12,.2)}
+.kg-curiosity-achievement{background:linear-gradient(135deg,#6554a4,#8a75c6)}
+.kg-curiosity-play{background:linear-gradient(135deg,#b75e4b,#d58a69)}
+.kg-home-indicators{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,253,249,.78)}
+.kg-home-indicators h2{margin:0;font-size:.95rem}
+.kg-home-indicators .kg-ind-row{font-size:.68rem;padding:6px 0}
+.kg-home-indicators .kg-ind-head{font-size:.6rem}
+@media(max-width:980px){.kg-workspace .kg-home.kg-home-curiosity{grid-template-columns:minmax(240px,.85fr) minmax(0,1.4fr)}.kg-home-curiosity .kg-ranking{position:static;max-height:none}}
+@media(max-width:760px){.kg-workspace .kg-home.kg-home-curiosity{grid-template-columns:1fr}.kg-home-curiosity .kg-ranking{min-height:0;order:0}.kg-home-curiosity .kg-center{order:1}.kg-curiosity-grid{grid-template-columns:1fr 1fr}.kg-home-stats{gap:6px}.kg-home-stats>div{padding:9px 8px}.kg-home-stats b{font-size:1.25rem}}
+@media(max-width:430px){.kg-curiosity-grid{grid-template-columns:1fr}.kg-curiosity{min-height:125px}}
 
 </style>
 </head>
@@ -2947,10 +2977,33 @@ function drawUser(){
     const rows=((D&&D.indicadores)||[]).map((ind,i)=>{const h=days.slice(-7).map(q=>(q.indicadores||[]).find(z=>z.nombre===ind.nombre)),m=days.flatMap(q=>q.indicadores||[]).filter(z=>z.nombre===ind.nombre),ok=m.filter(z=>z.cumplido).length,t=(today?.indicadores||[]).find(z=>z.nombre===ind.nombre),status=t?(t.cumplido?'done':'progress'):'empty';return '<div class="kg-ind-row" title="Cómo se calcula: '+esc(ind.nombre)+' suma '+Number(ind.puntos||0)+' puntos por día cumplido"><b>'+['☎️','✓','⭐','🙂','📣'][i%5]+' '+esc(ind.nombre)+'</b><small>+'+Number(ind.puntos||0)+' pts/día</small><span class="'+status+'">'+(t?(t.cumplido?'✓ Cumplido':'En progreso'):'Sin registro')+'</span><strong>'+ok+'/'+m.length+'</strong><span class="kg-spark">'+h.map(z=>'<i class="'+(z?(z.cumplido?'ok':'mid'):'none')+'"></i>').join('')+'</span></div>';}).join('');
     const prizes=((D&&D.incentivos)||[]).map(enrichIncentivo).filter(q=>q.tipo_meta!=='indicador').sort((a,b)=>a.meta-b.meta),prize=prizes.find(q=>Number(q.meta)>pts);
     const incentivosActivos = incentivosList.filter(n=>{const v=vigenciaInc(n);return v.fase!=='fin'&&v.fase!=='pronto';});
-    const actions='<div class="kingo-actionbar"><button data-user-tab="misiones">🚀 Ver mi misión</button><button class="gold" data-user-tab="postular">✨ Postular</button><button data-user-tab="juegos">🎮 Abrir Sala de Juegos</button><button class="sec" data-user-tab="dias">📅 Abrir Mi Día a Día</button><button class="sec" data-user-action="help">💡 ¿Cómo sumo puntos?</button></div>';
-    const mission=act?'<div class="kg-mission"><span>🎯</span><div><small>MISIÓN ACTIVA</small><b>'+esc(act.titulo)+'</b><p>+'+Number(act.puntos||0)+' pts · '+esc(tiempoRestante(act.fecha_limite,act.fecha_inicio))+'</p></div><button class="gold" data-user-tab="misiones">Ver mi misión →</button></div>':'<div class="kg-mission"><span>🏅</span><div><small>MISIONES</small><b>No tienes misiones activas</b><p>Consulta próximas misiones disponibles.</p></div><button data-user-tab="misiones">Ver misiones →</button></div>';
-    const games='<div class="kg-games"><div class="row"><b>🎮 Sala de Juegos</b><button data-user-tab="juegos">Abrir juegos →</button></div><div class="kg-game-list"><span>🐤 Flappy Bird</span><span>⌨️ Mecanografía</span><span>🧩 Rompecabezas</span><span>🛑 STOP</span></div></div>';
-    cuerpoUser='<div class="kg-home"><aside class="kg-zone kg-ranking"><div class="row"><h2>🏆 Ranking</h2><div class="seg-switch"><button data-rk="global" class="'+(vistaRk==='global'?'on':'')+'">Global</button><button data-rk="equipo" class="'+(vistaRk==='equipo'?'on':'')+'">Equipo</button></div></div><p class="mute">Puntos acumulados · '+esc(vistaRk==='global'?'Toda la operación':nomEquipo)+'</p>'+podio(rkActivo)+'<div class="kg-rank-scroll">'+rankList(rkActivo.filter((q,i)=>i>=3&&!q.yo),vistaRk==='global',4)+'</div>'+(me?'<div class="kg-me-row"><span><b>#'+(iAct+1)+' · '+esc(me.nombre)+' (tú)</b><small>'+(vistaRk==='global'?deltaTxt:'Posición dentro de '+esc(nomEquipo))+'</small></span><strong>'+Number(me.puntos||0)+' pts</strong></div>':'')+'<button class="kg-help" data-user-action="help">💡 ¿Cómo sumo puntos?</button></aside><section class="kg-zone kg-center"><div class="kg-greet"><div><small>MI DÍA</small><h1>Hola '+esc(String(nombreUsr).split(' ')[0])+' 👋</h1><p>'+(gap!==null?'Te faltan <b>'+gap+' pts</b> para el puesto '+(iAct)+'.':'Sigue sumando para avanzar en el ranking.')+'</p></div><b class="kg-points">'+pts+'<small> puntos</small></b></div><div class="kg-progress"><i style="width:'+pr+'%"></i></div><div class="kg-meta"><span>Puesto '+(iAct+1)+' de '+rkActivo.length+(vistaRk==='global'?' · Global':' · Equipo')+'</span><span>🔥 Racha perfecta: '+calcRachaPerfecta()+' días</span><span>'+esc(mesAct)+'</span></div>'+mission+'<div class="kg-incentivos-hoy"><div class="row"><h2 style="margin:14px 0 8px">🎁 Incentivos activos</h2><button type="button" class="sec" data-user-tab="resultados">Ver todos →</button></div>'+(incentivosActivos.length?incCards(pts,incentivosActivos):'<div class="card"><p class="mute">En este momento no tienes incentivos disponibles. Aquí aparecerán cuando estén activos.</p></div>')+'</div>'+games+'</section><aside class="kg-zone kg-indicators"><h2>📊 Indicadores</h2><div class="kg-legend"><span>⚪ Sin registro</span><span>🟡 En progreso</span><span>🟢 Cumplido</span></div><div class="kg-ind-head"><span>Indicador</span><span>Pts/día</span><span>Hoy</span><span>Mes</span><span>7 días</span></div>'+(rows||'<p class="mute">No hay indicadores configurados.</p>')+'<div class="kg-prize"><small>🎁 PRÓXIMO PREMIO</small>'+(prize?'<b>'+esc(prize.premio||prize.nombre)+'</b><strong>Faltan '+Math.max(0,Number(prize.meta)-pts)+' pts</strong>':'<b>Aún no hay premio con meta de puntos configurada.</b>')+'</div><button class="sec" data-user-tab="dias">Abrir Mi Día a Día →</button></aside></div>';
+    const prizeTeaser=incentivosActivos.length
+      ? '<b>'+esc(incentivosActivos.length)+' premios disponibles</b><span>Hay recompensas esperando por ti este mes.</span>'
+      : '<b>Los próximos premios están por llegar</b><span>Entra para descubrir las metas y recompensas.</span>';
+    const badgeCount=insigniasGanadas.length;
+    const doneToday=(today?.indicadores||[]).filter(x=>x.cumplido).length;
+    const indicatorTotal=((D&&D.indicadores)||[]).length;
+    const missionCount=act?misionesVisibles.filter(m=>!m._yaValidada&&m._est!=='aprobada'&&m._est!=='rechazada'&&m._est!=='pendiente').length:0;
+    const gapCopy=gap!==null?(gap===0?'¡Estás en el primer lugar!':'A solo '+gap+' pts del puesto '+iAct+'.'):'Sigue sumando para avanzar en el ranking.';
+    const missionTitle=act?act.titulo:'Hay nuevos retos por descubrir';
+    const missionMeta=act?'+'+Number(act.puntos||0)+' pts · '+esc(tiempoRestante(act.fecha_limite,act.fecha_inicio)):'Revisa las misiones activas y próximas.';
+    cuerpoUser='<div class="kg-home kg-home-curiosity">'
+      +'<aside class="kg-zone kg-ranking"><div class="row"><h2>Ranking</h2><div class="seg-switch"><button data-rk="global" class="'+(vistaRk==='global'?'on':'')+'">Global</button><button data-rk="equipo" class="'+(vistaRk==='equipo'?'on':'')+'">Equipo</button></div></div>'
+      +'<p class="mute">La competencia del mes · '+esc(vistaRk==='global'?'Toda la operación':nomEquipo)+'</p>'+podio(rkActivo)
+      +'<div class="kg-rank-scroll">'+rankList(rkActivo.filter((q,i)=>i>=3&&!q.yo),vistaRk==='global',5)+'</div>'
+      +(me?'<div class="kg-me-row"><span><b>#'+(iAct+1)+' · '+esc(me.nombre)+' (tú)</b><small>'+esc(vistaRk==='global'?deltaTxt:'Posición dentro de '+nomEquipo)+'</small></span><strong>'+Number(me.puntos||0)+' pts</strong></div>':'')
+      +'</aside><section class="kg-zone kg-center">'
+      +'<div class="kg-greet"><div><small>ESTE MES PUEDES LLEGAR MÁS LEJOS</small><h1>Hola '+esc(String(nombreUsr).split(' ')[0])+'</h1><p>'+gapCopy+'</p></div><b class="kg-points">'+pts+'<small>puntos</small></b></div>'
+      +'<div class="kg-progress"><i style="width:'+pr+'%"></i></div><div class="kg-meta"><span>Puesto '+(iAct+1)+' de '+rkActivo.length+'</span><span>Racha: '+calcRachaPerfecta()+' días</span><span>'+esc(mesAct)+'</span></div>'
+      +'<div class="kg-home-stats"><div><b>'+doneToday+'/'+indicatorTotal+'</b><span>Indicadores cumplidos hoy</span></div><div><b>'+missionCount+'</b><span>Retos por completar</span></div><div><b>'+badgeCount+'</b><span>Logros desbloqueados</span></div></div>'
+      +'<div class="kg-curiosity-grid">'
+      +'<button type="button" class="kg-curiosity kg-curiosity-mission" data-user-tab="misiones"><small>EL SIGUIENTE RETO</small><b>'+esc(missionTitle)+'</b><span>'+missionMeta+'</span><strong>Descubre tus misiones <i>→</i></strong></button>'
+      +'<button type="button" class="kg-curiosity kg-curiosity-prize" data-user-tab="resultados"><small>¿QUÉ PUEDES GANAR?</small>'+prizeTeaser+'<strong>Descubre los premios del mes <i>→</i></strong></button>'
+      +'<button type="button" class="kg-curiosity kg-curiosity-achievement" data-user-tab="misiones"><small>TU PRÓXIMO LOGRO</small><b>'+(badgeCount?'Ya tienes '+badgeCount+' logros':'Hay logros por desbloquear')+'</b><span>Completa retos, supera metas y construye tu vitrina.</span><strong>Explora tus logros <i>→</i></strong></button>'
+      +'<button type="button" class="kg-curiosity kg-curiosity-play" data-user-tab="juegos"><small>CAMBIA EL JUEGO</small><b>¿Hasta dónde puedes llegar?</b><span>Prueba tus habilidades y suma puntos respetando los límites diarios.</span><strong>Entra a la Sala de juegos <i>→</i></strong></button>'
+      +'</div><div class="kg-home-indicators"><div class="row"><h2>Resumen de indicadores</h2><button type="button" class="sec" data-user-tab="dias">Ver detalle →</button></div>'
+      +((rows||'<p class="mute">No hay indicadores configurados.</p>').replace(/<div class="kg-ind-row"/g,'<div class="kg-ind-row"'))
+      +'</div></section></div>';
   }
 
   app.innerHTML=`
