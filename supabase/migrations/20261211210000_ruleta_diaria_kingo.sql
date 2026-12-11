@@ -480,14 +480,15 @@ CREATE OR REPLACE FUNCTION public.ruleta_admin_reto_resolver(p_admin text, p_ret
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-declare r public.ruleta_retos_asignados%rowtype; mes_actual text;
+declare r public.ruleta_retos_asignados%rowtype; mes_actual text; zona text;
 begin
  perform public._admin(p_admin); select * into r from public.ruleta_retos_asignados where id=p_reto_asignado for update;
  if r.id is null or r.estado<>'entregado' then raise exception 'El reto no existe o ya fue revisado'; end if;
- if p_aprobar and r.puntos_recompensa>0 then mes_actual:=to_char(now() at time zone 'America/Bogota','YYYY-MM'); insert into public.ruleta_puntos_movimientos(reto_asignado_id,cedula,mes,delta,concepto,motivo) values(r.id,r.cedula,mes_actual,r.puntos_recompensa,'Reto de Ruleta Diaria KINGO',r.titulo); end if;
+ if p_aprobar and r.puntos_recompensa>0 then select zona_horaria into zona from public.ruleta_config where id=true; mes_actual:=to_char(now() at time zone coalesce(zona,'America/Bogota'),'YYYY-MM'); insert into public.ruleta_puntos_movimientos(reto_asignado_id,cedula,mes,delta,concepto,motivo) values(r.id,r.cedula,mes_actual,r.puntos_recompensa,'Reto de Ruleta Diaria KINGO',r.titulo); end if;
  update public.ruleta_retos_asignados set estado=case when p_aprobar then 'aprobado' else 'rechazado' end,feedback_admin=left(coalesce(p_feedback,''),500),resuelto_por='Administrador',resuelto_en=now() where id=r.id returning * into r; return to_jsonb(r);
 end; $function$
 ;
+
 CREATE OR REPLACE FUNCTION public.ruleta_girar(p_ced text, p_clave text, p_idempotency uuid, p_giro_extra_de uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -538,6 +539,10 @@ begin
  if pr.tipo='reto' then
   insert into public.ruleta_retos_asignados(participacion_id,reto_id,cedula,titulo,descripcion,instrucciones,puntos_recompensa,vence_en)
   values(part_id,reto.id,p_ced,reto.titulo,reto.descripcion,reto.instrucciones,reto.puntos_recompensa,now()+make_interval(hours=>reto.duracion_horas)) returning id into reto_id;
+  if not exists(select 1 from public.ruleta_retos_catalogo r where r.activo and (r.limite_asignaciones is null or (select count(*) from public.ruleta_retos_asignados a where a.reto_id=r.id)<r.limite_asignaciones)) then
+   update public.ruleta_config set pausada=true,pausa_motivo='Se agotaron los retos disponibles',actualizado_en=now() where id=true;
+   paused_after:=true;
+  end if;
  elsif pr.tipo='beneficio' then
   insert into public.ruleta_beneficios_usuario(participacion_id,cedula,nombre,descripcion,vence_en) values(part_id,p_ced,coalesce(pr.beneficio_nombre,pr.nombre),coalesce(pr.beneficio_descripcion,pr.descripcion),now()+make_interval(hours=>pr.duracion_horas));
  elsif pr.tipo='perder_beneficio' then
@@ -553,6 +558,7 @@ begin
  return jsonb_build_object('ok',true,'id',part_id,'resultado',result_json,'puntos_delta',delta,'extra_spin_available',extra,'spins_used',n+1,'max_spins',c.max_giros_diarios,'paused_after_spin',paused_after,'reto_asignado_id',reto_id);
 end; $function$
 ;
+
 CREATE OR REPLACE FUNCTION public.ruleta_mi_estado(p_ced text, p_clave text)
  RETURNS jsonb
  LANGUAGE plpgsql
