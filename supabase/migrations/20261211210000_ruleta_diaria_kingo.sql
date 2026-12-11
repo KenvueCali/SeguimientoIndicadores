@@ -1,19 +1,4 @@
 -- Ruleta Diaria KINGO. Requiere el esquema base de KinGo y sus funciones _admin/_user.
-CREATE TABLE IF NOT EXISTS public.ruleta_beneficios_usuario (
-id uuid DEFAULT gen_random_uuid() NOT NULL,
-participacion_id uuid NOT NULL,
-cedula text NOT NULL,
-nombre text NOT NULL,
-descripcion text DEFAULT ''::text NOT NULL,
-estado text DEFAULT 'activo'::text NOT NULL,
-concedido_en timestamp with time zone DEFAULT now() NOT NULL,
-vence_en timestamp with time zone NOT NULL,
-revocado_en timestamp with time zone,
-CONSTRAINT ruleta_beneficios_usuario_estado_check CHECK ((estado = ANY (ARRAY['activo'::text, 'consumido'::text, 'vencido'::text, 'revocado'::text]))),
-CONSTRAINT ruleta_beneficios_usuario_cedula_fkey FOREIGN KEY (cedula) REFERENCES usuarios(cedula) ON DELETE RESTRICT,
-CONSTRAINT ruleta_beneficios_usuario_participacion_id_fkey FOREIGN KEY (participacion_id) REFERENCES ruleta_participaciones(id) ON DELETE RESTRICT,
-CONSTRAINT ruleta_beneficios_usuario_pkey PRIMARY KEY (id)
-);
 CREATE TABLE IF NOT EXISTS public.ruleta_config (
 id boolean DEFAULT true NOT NULL,
 activo boolean DEFAULT false NOT NULL,
@@ -34,24 +19,7 @@ CONSTRAINT ruleta_config_id_check CHECK (id),
 CONSTRAINT ruleta_config_max_giros_diarios_check CHECK (((max_giros_diarios >= 1) AND (max_giros_diarios <= 5))),
 CONSTRAINT ruleta_config_pkey PRIMARY KEY (id)
 );
-CREATE TABLE IF NOT EXISTS public.ruleta_participaciones (
-id uuid DEFAULT gen_random_uuid() NOT NULL,
-cedula text NOT NULL,
-fecha_local date NOT NULL,
-numero_giro smallint NOT NULL,
-premio_id uuid,
-resultado_snapshot jsonb NOT NULL,
-puntos_delta integer DEFAULT 0 NOT NULL,
-config_version integer NOT NULL,
-idempotency_key uuid NOT NULL,
-creada_en timestamp with time zone DEFAULT now() NOT NULL,
-CONSTRAINT ruleta_participaciones_numero_giro_check CHECK (((numero_giro >= 1) AND (numero_giro <= 5))),
-CONSTRAINT ruleta_participaciones_cedula_fkey FOREIGN KEY (cedula) REFERENCES usuarios(cedula) ON DELETE RESTRICT,
-CONSTRAINT ruleta_participaciones_premio_id_fkey FOREIGN KEY (premio_id) REFERENCES ruleta_premios(id) ON DELETE SET NULL,
-CONSTRAINT ruleta_participaciones_pkey PRIMARY KEY (id),
-CONSTRAINT ruleta_participaciones_cedula_fecha_local_numero_giro_key UNIQUE (cedula, fecha_local, numero_giro),
-CONSTRAINT ruleta_participaciones_idempotency_key_key UNIQUE (idempotency_key)
-);
+
 CREATE TABLE IF NOT EXISTS public.ruleta_premios (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
 nombre text NOT NULL,
@@ -74,23 +42,43 @@ CONSTRAINT ruleta_premios_tipo_check CHECK ((tipo = ANY (ARRAY['puntos'::text, '
 CONSTRAINT ruleta_premios_valor_check CHECK (((valor >= 0) AND (valor <= 100000))),
 CONSTRAINT ruleta_premios_pkey PRIMARY KEY (id)
 );
-CREATE TABLE IF NOT EXISTS public.ruleta_puntos_movimientos (
+
+CREATE TABLE IF NOT EXISTS public.ruleta_retos_catalogo (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-participacion_id uuid,
-reto_asignado_id uuid,
-cedula text NOT NULL,
-mes text NOT NULL,
-delta integer NOT NULL,
-concepto text NOT NULL,
-motivo text DEFAULT ''::text NOT NULL,
+titulo text NOT NULL,
+descripcion text DEFAULT ''::text NOT NULL,
+instrucciones text DEFAULT ''::text NOT NULL,
+puntos_recompensa integer DEFAULT 0 NOT NULL,
+duracion_horas integer DEFAULT 24 NOT NULL,
+limite_asignaciones integer,
+activo boolean DEFAULT true NOT NULL,
 creado_en timestamp with time zone DEFAULT now() NOT NULL,
-CONSTRAINT ruleta_puntos_movimientos_check CHECK (((participacion_id IS NOT NULL) <> (reto_asignado_id IS NOT NULL))),
-CONSTRAINT ruleta_puntos_movimientos_delta_check CHECK ((delta <> 0)),
-CONSTRAINT ruleta_puntos_movimientos_cedula_fkey FOREIGN KEY (cedula) REFERENCES usuarios(cedula) ON DELETE RESTRICT,
-CONSTRAINT ruleta_puntos_movimientos_participacion_id_fkey FOREIGN KEY (participacion_id) REFERENCES ruleta_participaciones(id) ON DELETE RESTRICT,
-CONSTRAINT ruleta_puntos_movimientos_reto_asignado_id_fkey FOREIGN KEY (reto_asignado_id) REFERENCES ruleta_retos_asignados(id) ON DELETE RESTRICT,
-CONSTRAINT ruleta_puntos_movimientos_pkey PRIMARY KEY (id)
+actualizado_en timestamp with time zone DEFAULT now() NOT NULL,
+CONSTRAINT ruleta_retos_catalogo_duracion_horas_check CHECK (((duracion_horas >= 1) AND (duracion_horas <= 720))),
+CONSTRAINT ruleta_retos_catalogo_limite_asignaciones_check CHECK (((limite_asignaciones IS NULL) OR (limite_asignaciones > 0))),
+CONSTRAINT ruleta_retos_catalogo_puntos_recompensa_check CHECK (((puntos_recompensa >= 0) AND (puntos_recompensa <= 100000))),
+CONSTRAINT ruleta_retos_catalogo_pkey PRIMARY KEY (id)
 );
+
+CREATE TABLE IF NOT EXISTS public.ruleta_participaciones (
+id uuid DEFAULT gen_random_uuid() NOT NULL,
+cedula text NOT NULL,
+fecha_local date NOT NULL,
+numero_giro smallint NOT NULL,
+premio_id uuid,
+resultado_snapshot jsonb NOT NULL,
+puntos_delta integer DEFAULT 0 NOT NULL,
+config_version integer NOT NULL,
+idempotency_key uuid NOT NULL,
+creada_en timestamp with time zone DEFAULT now() NOT NULL,
+CONSTRAINT ruleta_participaciones_numero_giro_check CHECK (((numero_giro >= 1) AND (numero_giro <= 5))),
+CONSTRAINT ruleta_participaciones_cedula_fkey FOREIGN KEY (cedula) REFERENCES usuarios(cedula) ON DELETE RESTRICT,
+CONSTRAINT ruleta_participaciones_premio_id_fkey FOREIGN KEY (premio_id) REFERENCES ruleta_premios(id) ON DELETE SET NULL,
+CONSTRAINT ruleta_participaciones_pkey PRIMARY KEY (id),
+CONSTRAINT ruleta_participaciones_cedula_fecha_local_numero_giro_key UNIQUE (cedula, fecha_local, numero_giro),
+CONSTRAINT ruleta_participaciones_idempotency_key_key UNIQUE (idempotency_key)
+);
+
 CREATE TABLE IF NOT EXISTS public.ruleta_retos_asignados (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
 participacion_id uuid NOT NULL,
@@ -114,22 +102,41 @@ CONSTRAINT ruleta_retos_asignados_reto_id_fkey FOREIGN KEY (reto_id) REFERENCES 
 CONSTRAINT ruleta_retos_asignados_pkey PRIMARY KEY (id),
 CONSTRAINT ruleta_retos_asignados_participacion_id_key UNIQUE (participacion_id)
 );
-CREATE TABLE IF NOT EXISTS public.ruleta_retos_catalogo (
+
+CREATE TABLE IF NOT EXISTS public.ruleta_puntos_movimientos (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-titulo text NOT NULL,
-descripcion text DEFAULT ''::text NOT NULL,
-instrucciones text DEFAULT ''::text NOT NULL,
-puntos_recompensa integer DEFAULT 0 NOT NULL,
-duracion_horas integer DEFAULT 24 NOT NULL,
-limite_asignaciones integer,
-activo boolean DEFAULT true NOT NULL,
+participacion_id uuid,
+reto_asignado_id uuid,
+cedula text NOT NULL,
+mes text NOT NULL,
+delta integer NOT NULL,
+concepto text NOT NULL,
+motivo text DEFAULT ''::text NOT NULL,
 creado_en timestamp with time zone DEFAULT now() NOT NULL,
-actualizado_en timestamp with time zone DEFAULT now() NOT NULL,
-CONSTRAINT ruleta_retos_catalogo_duracion_horas_check CHECK (((duracion_horas >= 1) AND (duracion_horas <= 720))),
-CONSTRAINT ruleta_retos_catalogo_limite_asignaciones_check CHECK (((limite_asignaciones IS NULL) OR (limite_asignaciones > 0))),
-CONSTRAINT ruleta_retos_catalogo_puntos_recompensa_check CHECK (((puntos_recompensa >= 0) AND (puntos_recompensa <= 100000))),
-CONSTRAINT ruleta_retos_catalogo_pkey PRIMARY KEY (id)
+CONSTRAINT ruleta_puntos_movimientos_check CHECK (((participacion_id IS NOT NULL) <> (reto_asignado_id IS NOT NULL))),
+CONSTRAINT ruleta_puntos_movimientos_delta_check CHECK ((delta <> 0)),
+CONSTRAINT ruleta_puntos_movimientos_cedula_fkey FOREIGN KEY (cedula) REFERENCES usuarios(cedula) ON DELETE RESTRICT,
+CONSTRAINT ruleta_puntos_movimientos_participacion_id_fkey FOREIGN KEY (participacion_id) REFERENCES ruleta_participaciones(id) ON DELETE RESTRICT,
+CONSTRAINT ruleta_puntos_movimientos_reto_asignado_id_fkey FOREIGN KEY (reto_asignado_id) REFERENCES ruleta_retos_asignados(id) ON DELETE RESTRICT,
+CONSTRAINT ruleta_puntos_movimientos_pkey PRIMARY KEY (id)
 );
+
+CREATE TABLE IF NOT EXISTS public.ruleta_beneficios_usuario (
+id uuid DEFAULT gen_random_uuid() NOT NULL,
+participacion_id uuid NOT NULL,
+cedula text NOT NULL,
+nombre text NOT NULL,
+descripcion text DEFAULT ''::text NOT NULL,
+estado text DEFAULT 'activo'::text NOT NULL,
+concedido_en timestamp with time zone DEFAULT now() NOT NULL,
+vence_en timestamp with time zone NOT NULL,
+revocado_en timestamp with time zone,
+CONSTRAINT ruleta_beneficios_usuario_estado_check CHECK ((estado = ANY (ARRAY['activo'::text, 'consumido'::text, 'vencido'::text, 'revocado'::text]))),
+CONSTRAINT ruleta_beneficios_usuario_cedula_fkey FOREIGN KEY (cedula) REFERENCES usuarios(cedula) ON DELETE RESTRICT,
+CONSTRAINT ruleta_beneficios_usuario_participacion_id_fkey FOREIGN KEY (participacion_id) REFERENCES ruleta_participaciones(id) ON DELETE RESTRICT,
+CONSTRAINT ruleta_beneficios_usuario_pkey PRIMARY KEY (id)
+);
+
 INSERT INTO public.ruleta_config(id) VALUES(true) ON CONFLICT(id) DO NOTHING;
 ALTER TABLE public.ruleta_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ruleta_premios ENABLE ROW LEVEL SECURITY;
