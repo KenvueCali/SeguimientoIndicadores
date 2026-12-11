@@ -10,16 +10,28 @@
   function organize(){
     const host=$('sj-admin-content');if(!host)return;
     style();
-    if(!$('sj-admin-organizer-intro'))host.insertAdjacentHTML('afterbegin','<div class="sj-admin-intro" id="sj-admin-organizer-intro"><b>Administración de Sala de Juegos</b><div class="mute">Cada juego y sus ajustes están agrupados. Abre únicamente la sección que necesitas; los cambios de un juego no modifican los demás.</div></div>');
+    if(!$('sj-admin-organizer-intro'))host.insertAdjacentHTML('afterbegin','<div class="sj-admin-intro" id="sj-admin-organizer-intro"><b>Centro de control · Sala de Juegos</b><div class="mute">Administra cada juego por separado. Abre una sección, realiza sus cambios y guarda antes de pasar a otra.</div><div class="mute" style="margin-top:6px">Orden sugerido: 1. Reglas y recompensas · 2. Niveles y contenido · 3. Mundos e imágenes · 4. Resultados y solicitudes pendientes.</div></div>');
     Array.from(host.children).forEach(card=>{
       if(!card.classList?.contains('card')||card.dataset.sjAccordionWrapped==='1')return;
       const heading=card.querySelector('h2,h3')||card.querySelector('b');
-      const title=(heading?.textContent||card.id||'Configuración').trim().replace(/\s+/g,' ');
+      const title=(heading?.textContent||card.id||'Configuración').trim().replace(/\\s+/g,' ');
+      const lower=title.toLocaleLowerCase();
+      const icon=/rompecabezas/.test(lower)?'🧩':/mundo|kenvue/.test(lower)?'🌎':/pájaro|ave|catálogo/.test(lower)?'🐦':/récord|resultado|ranking/.test(lower)?'🏆':/recompensa|puntos/.test(lower)?'🎯':/nivel/.test(lower)?'🗺️':'🎮';
       const details=document.createElement('details');details.className='sj-admin-accordion';details.dataset.sjAccordion='1';
-      const summary=document.createElement('summary');summary.textContent=title;
+      const summary=document.createElement('summary');summary.textContent=icon+' '+title;
       card.dataset.sjAccordionWrapped='1';
       host.insertBefore(details,card);details.appendChild(summary);details.appendChild(card);
+      if(!host.querySelector('.sj-admin-accordion[open]'))details.open=true;
     });
+    if(!host.dataset.sjSingleOpen){
+      host.dataset.sjSingleOpen='1';
+      host.addEventListener('toggle',e=>{
+        const current=e.target;
+        if(current?.matches?.('.sj-admin-accordion')&&current.open){
+          host.querySelectorAll('.sj-admin-accordion[open]').forEach(other=>{if(other!==current)other.open=false;});
+        }
+      },true);
+    }
   }
   function observe(){
     const host=$('sj-admin-content');if(!host||host.dataset.sjOrganizerObserver)return;
