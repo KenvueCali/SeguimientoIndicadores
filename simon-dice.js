@@ -1,0 +1,121 @@
+/* KinGo · Simón Dice — recorrido único con checkpoints por pregunta aleatoria */
+(function(){
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const context=()=>window.getSalaJuegosContext?.();
+  let state=null,admin=null,hintsShown=0,answerBusy=false;
+  const style=()=>{
+    if($('sd-style'))return;
+    const s=document.createElement('style');s.id='sd-style';
+    s.textContent=`
+      .sd-shell{color:#f2f6ff;background:radial-gradient(ellipse at 15% 0%,#25305b 0,transparent 42%),radial-gradient(ellipse at 90% 90%,#163e48 0,transparent 40%),linear-gradient(145deg,#080d1d,#11182b 58%,#0a1722);border:1px solid #354264;border-radius:22px;padding:clamp(16px,3vw,28px);box-shadow:0 18px 55px #0006;overflow:hidden}
+      .sd-eyebrow{color:#8de8dc;font-size:.72rem;font-weight:900;letter-spacing:.2em;text-transform:uppercase}
+      .sd-title{font-size:clamp(1.8rem,5vw,3rem);font-weight:900;letter-spacing:-.05em;color:#fff;margin:4px 0}
+      .sd-sub{color:#b7c5dc;max-width:680px}
+      .sd-track{display:flex;gap:6px;margin:20px 0;flex-wrap:wrap}
+      .sd-dot{height:7px;flex:1;min-width:14px;border-radius:10px;background:#33415c}
+      .sd-dot.done{background:#62e6bd;box-shadow:0 0 14px #62e6bd55}.sd-dot.now{background:#8b7bff;box-shadow:0 0 14px #8b7bff88}
+      .sd-panel{background:#121d33dd;border:1px solid #344563;border-radius:16px;padding:18px;margin-top:14px}
+      .sd-kicker{color:#8e9fbd;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800}
+      .sd-stage{font-size:1.35rem;font-weight:850;color:#fff;margin:4px 0 8px}
+      .sd-question{font-size:1.08rem;color:#fff;font-weight:750;line-height:1.5}
+      .sd-shell input,.sd-shell textarea{background:#0b1427!important;border:1px solid #405170!important;color:#f7f9ff!important;border-radius:11px!important}
+      .sd-btn{background:linear-gradient(110deg,#7d70ff,#35cdb8)!important;color:#071426!important;font-weight:900!important;border:0!important;box-shadow:0 7px 22px #35cdb833}
+      .sd-btn:disabled{opacity:.55;cursor:not-allowed}
+      .sd-ghost{background:#202d48!important;border:1px solid #405170!important;color:#d9e5fa!important}
+      .sd-hint{padding:10px 12px;border:1px dashed #526487;border-radius:10px;color:#cbd8ef;margin:7px 0;background:#111b30}
+      .sd-status{min-height:24px;color:#9fe9d5;font-weight:750;margin-top:9px}.sd-error{color:#ff9baf}
+      .sd-admin-stage{border:1px solid #344563;border-radius:14px;padding:14px;margin:12px 0;background:#111b30}
+      .sd-admin-stage label{display:block;color:#aebdd6;font-size:.84rem;font-weight:750;margin-top:8px}
+      .sd-admin-stage textarea{min-height:86px}
+      .sd-complete{text-align:center;padding:30px 10px}.sd-complete strong{font-size:2rem;color:#9df3d8;display:block}
+      @media(max-width:560px){.sd-shell{border-radius:15px;padding:14px}.sd-track{gap:4px}.sd-panel{padding:14px}}
+    `;
+    document.head.appendChild(s);
+  };
+  function addUserMarkup(html){
+    return String(html||'').replace(/(<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:9px">)/,'$1<button type="button" data-kg-game="simon" class="sec" onclick="salaJuegosSelectGame(\'simon\')">⚡ Simón Dice</button>')
+      .replace(/(<\/div>\s*<\/div>\s*<section id="sj-game-flappy">)/,'$1<section id="sj-game-simon" hidden style="margin-top:12px"><div id="sd-user-root"></div></section>');
+  }
+  function addAdminMarkup(html){return String(html||'')+'<div id="sd-admin-root"></div>';}
+  const oldUserHtml=window.salaJuegosHtml,oldAdminHtml=window.salaJuegosAdminHtml;
+  if(oldUserHtml)window.salaJuegosHtml=function(){return addUserMarkup(oldUserHtml());};
+  if(oldAdminHtml)window.salaJuegosAdminHtml=function(){return addAdminMarkup(oldAdminHtml());};
+  const oldSelect=window.salaJuegosSelectGame;
+  window.salaJuegosSelectGame=function(which){
+    if(which!=='simon'){document.getElementById('sj-game-simon')?.setAttribute('hidden','');oldSelect?.(which);return;}
+    oldSelect?.('flappy');
+    const f=$('sj-game-flappy'),d=$('kingo-dibujo-root'),s=$('sj-game-simon');
+    if(f)f.hidden=true;if(d)d.hidden=true;if(s)s.hidden=false;
+    document.querySelectorAll('[data-kg-game]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-kg-game')==='simon'));
+    window.salaJuegosPauseIfRunning?.();window.kingoDibujoPause?.();
+    loadUser();
+  };
+  const oldInit=window.salaJuegosInit;
+  window.salaJuegosInit=async function(){await oldInit?.();if(window.kingoSalaJuegosSeleccion==='simon')loadUser();};
+  const oldAdminInit=window.salaJuegosAdminInit;
+  window.salaJuegosAdminInit=async function(){await oldAdminInit?.();loadAdmin();};
+  async function rpc(name,args){if(typeof window.rpc!=='function')throw new Error('No se pudo conectar con KinGo. Recarga e inténtalo de nuevo.');return window.rpc(name,args);}
+  async function loadUser(){
+    style();const root=$('sd-user-root');if(!root)return;
+    const c=context();if(!c?.S?.ced){root.innerHTML='<div class="sd-shell">Inicia sesión para continuar.</div>';return;}
+    root.innerHTML='<div class="sd-shell"><span class="sd-eyebrow">KIN GO · RETO DE LÓGICA</span><div class="sd-title">Simón Dice</div><p class="sd-sub">Preparando tu recorrido…</p></div>';
+    try{state=await rpc('simon_dice_usuario_estado',{p_ced:c.S.ced,p_clave:c.S.clave});hintsShown=0;renderUser();}
+    catch(e){root.innerHTML='<div class="sd-shell"><span class="sd-eyebrow">SIMÓN DICE</span><div class="sd-title">Un reto para descubrir</div><p class="sd-sub sd-error">'+esc(e.message)+'</p></div>';}
+  }
+  function renderUser(){
+    const root=$('sd-user-root');if(!root)return;
+    if(!state?.activo){root.innerHTML='<div class="sd-shell"><span class="sd-eyebrow">KIN GO · NUEVO DESAFÍO</span><div class="sd-title">Simón Dice</div><p class="sd-sub">Simón todavía no ha publicado un recorrido. Vuelve pronto.</p></div>';return;}
+    const total=Number(state.total_etapas)||0,done=state.completado;
+    if(done){root.innerHTML='<div class="sd-shell sd-complete"><span class="sd-eyebrow">MISIÓN COMPLETADA</span><strong>¡Lo lograste!</strong><p class="sd-sub">Superaste todos los checkpoints de '+esc(state.titulo)+'.</p><div style="font-size:2.2rem;font-weight:900;color:#fff">+'+Number(state.puntos||0)+' pts</div><p class="sd-sub">Tu recompensa quedó registrada en el ranking.</p></div>';return;}
+    const i=Number(state.etapa_actual)||0,stage=state.etapa||{},hints=Array.isArray(stage.pistas)?stage.pistas:[];
+    const dots=Array.from({length:total},(_,n)=>'<i class="sd-dot '+(n<i?'done':n===i?'now':'')+'"></i>').join('');
+    const shown=hints.slice(0,hintsShown).map((h,n)=>'<div class="sd-hint"><b>Pista '+(n+1)+'</b><br>'+esc(h)+'</div>').join('');
+    root.innerHTML='<div class="sd-shell"><span class="sd-eyebrow">KIN GO · DESAFÍO EN UNA SOLA RONDA</span><div class="sd-title">'+esc(state.titulo)+'</div><p class="sd-sub">'+esc(state.introduccion||'Sigue las instrucciones, descubre las pistas y supera cada checkpoint.')+'</p><div class="sd-track">'+dots+'</div><div class="row"><span class="sd-kicker">CHECKPOINT '+(i+1)+' / '+total+'</span><span class="sd-kicker">'+Math.round(i/Math.max(total,1)*100)+'% COMPLETADO</span></div><div class="sd-panel"><div class="sd-stage">'+esc(stage.titulo)+'</div><p class="sd-sub">'+esc(stage.objetivo)+'</p><div class="sd-kicker" style="margin:18px 0 7px">PREGUNTA PERSONALIZADA PARA TI</div><div class="sd-question">'+esc(state.pregunta)+'</div><label for="sd-answer" class="sd-kicker" style="display:block;margin-top:14px">Tu respuesta</label><input id="sd-answer" type="text" maxlength="300" placeholder="Escribe tu respuesta…" autocomplete="off" '+(state.respondio_correcto?'disabled':'')+'><div class="row" style="justify-content:flex-start"><button class="sd-btn" type="button" id="sd-submit" onclick="simonDiceAnswer()" '+(state.respondio_correcto?'disabled':'')+'>Comprobar respuesta</button>'+(state.respondio_correcto?'<button class="sd-btn" type="button" onclick="simonDiceCheckpoint()">Confirmar checkpoint →</button>':'')+'</div><div id="sd-status" class="sd-status" role="status">'+(state.respondio_correcto?'¡Correcto! Confirma el checkpoint para continuar.':'')+'</div></div><div class="sd-panel"><div class="row"><b>Banco de pistas</b><span class="sd-kicker">'+Math.min(hintsShown,hints.length)+' / '+hints.length+' reveladas</span></div>'+shown+(hintsShown<hints.length?'<button type="button" class="sd-ghost" style="margin-top:8px" onclick="simonDiceHint()">Revelar siguiente pista</button>':'<p class="sd-sub">Ya descubriste todas las pistas disponibles.</p>')+'</div><p class="sd-sub" style="margin:14px 2px 0">Recompensa al completar todo el recorrido: <b style="color:#a4f2dd">'+Number(state.puntos||0)+' puntos</b>. El avance se guarda automáticamente.</p></div>';
+    $('sd-answer')?.addEventListener('keydown',e=>{if(e.key==='Enter')window.simonDiceAnswer();});
+  }
+  window.simonDiceHint=()=>{if(state?.etapa?.pistas?.length>hintsShown){hintsShown++;renderUser();}};
+  window.simonDiceAnswer=async function(){
+    if(answerBusy)return;const input=$('sd-answer'),status=$('sd-status'),button=$('sd-submit'),c=context();
+    if(!input?.value.trim()){if(status)status.textContent='Escribe tu respuesta antes de comprobar.';return;}
+    answerBusy=true;if(button){button.disabled=true;button.textContent='Comprobando…';}
+    try{const r=await rpc('simon_dice_responder',{p_ced:c.S.ced,p_clave:c.S.clave,p_respuesta:input.value});if(r.correcta){state.respondio_correcto=true;renderUser();}else{if(status)status.textContent=r.mensaje||'Inténtalo de nuevo.';if(status)status.classList.add('sd-error');if(button){button.disabled=false;button.textContent='Volver a intentar';}}}
+    catch(e){if(status)status.textContent=e.message;if(button){button.disabled=false;button.textContent='Reintentar';}}
+    finally{answerBusy=false;}
+  };
+  window.simonDiceCheckpoint=async function(){
+    const c=context(),root=$('sd-user-root');try{const r=await rpc('simon_dice_confirmar_checkpoint',{p_ced:c.S.ced,p_clave:c.S.clave});if(r.completado){state={...state,completado:true,puntos:r.puntos};renderUser();}else await loadUser();}
+    catch(e){const st=$('sd-status');if(st)st.textContent=e.message;}
+  };
+  async function loadAdmin(){
+    style();const root=$('sd-admin-root');if(!root)return;const c=context();if(!c?.S?.a)return;
+    root.innerHTML='<div class="card"><p class="mute">Cargando Simón Dice…</p></div>';
+    try{admin=await rpc('simon_dice_admin_estado',{p_admin:c.S.clave});renderAdmin();}
+    catch(e){root.innerHTML='<div class="card err">No se pudo cargar Simón Dice: '+esc(e.message)+'</div>';}
+  }
+  function renderAdmin(){
+    const root=$('sd-admin-root');if(!root)return;
+    const stages=Array.isArray(admin?.etapas)?admin.etapas:[];
+    root.innerHTML='<div class="sd-shell"><span class="sd-eyebrow">CENTRO DE CONTROL · SALA DE JUEGOS</span><div class="sd-title">⚡ Simón Dice</div><p class="sd-sub">Diseña un solo recorrido largo con checkpoints consecutivos. Cada usuario recibe una pregunta exclusiva por checkpoint; la pregunta no se revela a los demás y no se reutiliza para otro participante en ese checkpoint.</p><div class="sd-panel"><div class="row"><b>Configuración del desafío</b><span class="sd-kicker">VERSIÓN '+Number(admin.version||1)+'</span></div><label class="sd-kicker" for="sd-title-admin">Nombre del desafío</label><input id="sd-title-admin" maxlength="100" value="'+esc(admin.titulo||'Simón Dice')+'"><label class="sd-kicker" for="sd-intro-admin">Introducción / historia</label><textarea id="sd-intro-admin" rows="3" maxlength="1200">'+esc(admin.introduccion||'')+'</textarea><label class="sd-kicker" for="sd-points-admin">Puntos por completar todo</label><input id="sd-points-admin" type="number" min="0" max="100000" value="'+Number(admin.puntos||0)+'"><label><input id="sd-active-admin" type="checkbox" style="width:auto;margin-right:7px" '+(admin.activo?'checked':'')+'> Publicar desafío para los usuarios</label></div><div class="row" style="margin-top:16px"><b>Recorrido y preguntas</b><button class="sd-btn" type="button" onclick="simonDiceAddStage()">+ Añadir checkpoint</button></div><div id="sd-stage-list">'+stages.map(stageHtml).join('')+'</div><div class="row" style="margin-top:16px"><span class="sd-sub">Cada checkpoint necesita al menos una pregunta. Recomendado: 5 o más para evitar que se agote el banco.</span><button class="sd-btn" type="button" id="sd-save-admin" onclick="simonDiceSaveAdmin()">Guardar y publicar</button></div><div id="sd-admin-status" class="sd-status" role="status"></div></div>';
+  }
+  function stageHtml(s={},i=0){
+    const qs=(s.preguntas||[]).map(q=>(q.pregunta||'')+' | '+(q.respuesta||'')).join('\n');
+    return '<div class="sd-admin-stage" data-sd-stage><div class="row"><b>Checkpoint '+(i+1)+'</b><button class="sd-ghost" type="button" onclick="simonDiceRemoveStage(this)">Eliminar</button></div><label>Título</label><input data-field="titulo" maxlength="100" value="'+esc(s.titulo||'')+'" placeholder="Ej. La clave del laboratorio"><label>Qué debe descubrir o hacer el usuario</label><textarea data-field="objetivo" rows="2" maxlength="700" placeholder="Describe el objetivo de este paso">'+esc(s.objetivo||'')+'</textarea><label>Pistas (una por línea, se revelan progresivamente)</label><textarea data-field="pistas" rows="3" placeholder="Pista 1\nPista 2">'+esc((s.pistas||[]).join('\n'))+'</textarea><label>Banco de preguntas y respuestas (una por línea, separadas por |)</label><textarea data-field="preguntas" rows="5" placeholder="¿Qué palabra identifica el valor X? | RESPUESTA\n¿Cuál es el resultado de 6 x 7? | 42">'+esc(qs)+'</textarea><small class="sd-sub">El sistema asigna una pregunta distinta a cada usuario en este checkpoint. No se comparte la respuesta correcta con el navegador.</small></div>';
+  }
+  window.simonDiceAddStage=function(){const list=$('sd-stage-list');if(!list)return;list.insertAdjacentHTML('beforeend',stageHtml({},list.querySelectorAll('[data-sd-stage]').length));};
+  window.simonDiceRemoveStage=function(btn){btn.closest('[data-sd-stage]')?.remove();};
+  window.simonDiceSaveAdmin=async function(){
+    const c=context(),status=$('sd-admin-status'),button=$('sd-save-admin');if(button){button.disabled=true;button.textContent='Guardando…';}if(status)status.textContent='Validando configuración…';
+    try{
+      const etapas=Array.from(document.querySelectorAll('[data-sd-stage]')).map(card=>{
+        const val=k=>card.querySelector('[data-field="'+k+'"]')?.value||'';
+        const preguntas=val('preguntas').split('\n').map(x=>x.trim()).filter(Boolean).map(line=>{const p=line.split('|');return{pregunta:(p.shift()||'').trim(),respuesta:p.join('|').trim()};});
+        return{titulo:val('titulo').trim(),objetivo:val('objetivo').trim(),pistas:val('pistas').split('\n').map(x=>x.trim()).filter(Boolean),preguntas};
+      });
+      const cfg={titulo:$('sd-title-admin')?.value.trim(),introduccion:$('sd-intro-admin')?.value||'',puntos:Number($('sd-points-admin')?.value),activo:!!$('sd-active-admin')?.checked,etapas};
+      await rpc('simon_dice_admin_guardar',{p_admin:c.S.clave,p_config:cfg});
+      if(status)status.textContent='Configuración guardada. La nueva versión del desafío ya está lista.';await loadAdmin();
+    }catch(e){if(status){status.textContent=e.message;status.classList.add('sd-error');}if(button){button.disabled=false;button.textContent='Reintentar guardado';}}
+  };
+  window.simonDiceRefresh=loadUser;
+})();
