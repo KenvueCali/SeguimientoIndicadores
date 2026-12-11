@@ -30,6 +30,7 @@
         const disabled=Number(l.images_count)<1;
         html+='<article class="rp-level"><div class="row"><b>'+esc(l.name)+'</b><span class="tag">'+(l.completed?'✓ Completado':l.active===false?'Inactivo':'Disponible')+'</span></div>';
         html+='<div style="margin:10px 0 7px;font-size:1.55rem">🧩 '+Number(l.pieces)+' fichas</div><div class="mute">'+Number(l.images_count)+' imagen(es) · Recompensa: <b>'+Number(l.points)+' puntos</b></div>';
+        if(Number(l.pieces)>=625)html+='<div class="mute" style="margin-top:6px">💡 Dificultad experta · 2 pistas por partida</div>';else if(Number(l.pieces)>=361)html+='<div class="mute" style="margin-top:6px">💡 Dificultad avanzada · 4 pistas por partida</div>';
         html+='<button type="button" '+(disabled?'disabled':'')+' data-play-level="'+l.id+'" style="width:100%;margin-top:12px">'+(disabled?'Sin imágenes':l.has_progress?'↩ Continuar partida':l.completed?'↻ Repetir nivel':'▶ Comenzar')+'</button>';
         if(l.has_progress)html+='<p class="mute" style="margin:7px 0 0">Tienes una partida guardada. Continuarás desde la última ficha ubicada.</p>';
         if(l.completed)html+='<p class="mute" style="margin:7px 0 0">Ya recibiste la recompensa de este nivel. Puedes repetirlo, pero no volverá a sumar puntos.</p>';
