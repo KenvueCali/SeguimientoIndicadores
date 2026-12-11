@@ -122,6 +122,44 @@
     if(game.slotToPiece.every((v,i)=>v===i)){finishGame();return;}
     renderGame();scheduleSave();
   }
+  // Aplica una pista actualizando los nodos existentes, sin reconstruir miles de elementos.
+  function updateAfterHint(){
+    if(!game)return;
+    const root=$('rp-root'),board=$('rp-board'),tray=$('rp-tray');
+    if(!root||!board||!tray)return;
+    for(let i=0;i<game.slotToPiece.length;i++){
+      const node=board.children[i],piece=game.slotToPiece[i];if(!node)continue;
+      node.className='rp-slot'+(piece!==null?' rp-filled':'')+(game.hintHighlight===i?' rp-hint-target':'');
+      node.removeAttribute('draggable');
+      if(piece===null){
+        delete node.dataset.slotPiece;node.setAttribute('aria-label','Cuadro vacío '+(i+1));
+        node.style.backgroundImage='';node.style.backgroundSize='';node.style.backgroundPosition='';node.ondragstart=null;
+      }else{
+        node.dataset.slotPiece=String(piece);node.setAttribute('draggable','true');
+        node.setAttribute('aria-label','Mover ficha '+(piece+1)+' desde casilla '+(i+1));
+        node.style.cssText=pieceStyle(piece);
+        node.ondragstart=e=>{const id=Number(node.dataset.slotPiece);game.selectedPiece=id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(id));};
+      }
+    }
+    const existing=new Map(Array.from(tray.children).map(node=>[Number(node.dataset.piece),node]));
+    const fragment=document.createDocumentFragment();
+    game.trayOrder.forEach(id=>{
+      let node=existing.get(id);
+      if(!node){
+        node=document.createElement('button');node.type='button';node.className='rp-piece';
+        node.dataset.piece=String(id);node.setAttribute('aria-label','Ficha '+(id+1));
+        node.addEventListener('click',()=>{game.selectedPiece=id;renderGame();});
+        node.ondragstart=e=>{game.selectedPiece=id;e.dataTransfer.setData('text/plain',String(id));};
+      }
+      node.classList.toggle('selected',game.selectedPiece===id);
+      node.style.cssText=pieceStyle(id);node.setAttribute('draggable','true');fragment.appendChild(node);
+    });
+    tray.replaceChildren(fragment);
+    const tag=Array.from(root.querySelectorAll('.row .tag')).find(el=>el.textContent.includes('/'));
+    if(tag)tag.textContent=game.slotToPiece.filter((v,i)=>v===i).length+' / '+game.pieces+' correctas';
+    const panel=root.querySelector('.rp-hint-panel');
+    if(panel){const label=panel.querySelector('b');if(label)label.textContent='💡 Pistas disponibles: '+game.hints_remaining+' de '+game.hints_limit;const button=panel.querySelector('button');if(button)button.disabled=game.hints_remaining<=0;}
+  }
   async function useHint(){
     if(!game||game.completed||game.hints_remaining<=0)return;
     const button=$('rp-use-hint');if(button)button.disabled=true;
@@ -132,7 +170,7 @@
       game.trayOrder=shuffle(Array.from({length:Number(game.pieces)},(_,i)=>i).filter(i=>!game.slotToPiece.includes(i)));
       game.selectedPiece=null;game.hints_used=Number(result.hints_used||0);game.hints_remaining=Number(result.hints_remaining||0);game.hintHighlight=Number(result.target_slot);
       if(game.slotToPiece.every((v,i)=>v===i)){finishGame();return;}
-      renderGame();
+      updateAfterHint();
       const feedback=$('rp-feedback');if(feedback)feedback.textContent='¡Pista aplicada! La ficha correcta quedó resaltada en el tablero.';
     }catch(e){if(button)button.disabled=false;const feedback=$('rp-feedback');if(feedback)feedback.textContent=e.message;else alert(e.message);}
   }
