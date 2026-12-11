@@ -54,7 +54,7 @@
   const oldInit=window.salaJuegosInit;
   window.salaJuegosInit=async function(){await oldInit?.();if(window.kingoSalaJuegosSeleccion==='simon')loadUser();};
   const oldAdminInit=window.salaJuegosAdminInit;
-  window.salaJuegosAdminInit=async function(){await oldAdminInit?.();loadAdmin();};
+  window.salaJuegosAdminInit=async function(){await oldAdminInit?.();const host=$('sj-admin-content');if(host&&!$('sd-admin-root'))host.insertAdjacentHTML('beforeend','<div id="sd-admin-root"></div>');loadAdmin();};
   async function rpc(name,args){if(typeof window.rpc!=='function')throw new Error('No se pudo conectar con KinGo. Recarga e inténtalo de nuevo.');return window.rpc(name,args);}
   async function loadUser(){
     style();const root=$('sd-user-root');if(!root)return;
@@ -105,6 +105,7 @@
   window.simonDiceAddStage=function(){const list=$('sd-stage-list');if(!list)return;list.insertAdjacentHTML('beforeend',stageHtml({},list.querySelectorAll('[data-sd-stage]').length));};
   window.simonDiceRemoveStage=function(btn){btn.closest('[data-sd-stage]')?.remove();};
   window.simonDiceSaveAdmin=async function(){
+    if(Number(admin?.version||1)>1&&!confirm('Al guardar una nueva versión, el progreso actual de todos los participantes se reiniciará para mantener la validez de las preguntas y checkpoints. ¿Deseas continuar?'))return;
     const c=context(),status=$('sd-admin-status'),button=$('sd-save-admin');if(button){button.disabled=true;button.textContent='Guardando…';}if(status)status.textContent='Validando configuración…';
     try{
       const etapas=Array.from(document.querySelectorAll('[data-sd-stage]')).map(card=>{
