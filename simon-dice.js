@@ -33,18 +33,8 @@
     `;
     document.head.appendChild(s);
   };
-  function addUserMarkup(html){
-    let out=String(html||'');
-    const drawing=`<button type="button" data-kg-game="dibujo" class="sec" onclick="salaJuegosSelectGame('dibujo')">✏️ Dibuja y Adivina</button>`;
-    if(!out.includes('data-kg-game="simon"')){
-      out=out.replace(drawing,drawing+`<button type="button" data-kg-game="simon" class="sec" onclick="salaJuegosSelectGame('simon')">⚡ Simón Dice</button>`);
-    }
-    if(!out.includes('id="sj-game-simon"')){
-      out=out.replace('<section id="sj-game-flappy">','<section id="sj-game-simon" hidden style="margin-top:12px"><div id="sd-user-root"></div></section><section id="sj-game-flappy">');
-    }
-    return out;
-  }
-  function addAdminMarkup(html){return String(html||'')+'<div id="sd-admin-root"></div>';}
+  function addUserMarkup(html){return String(html||'');}
+  function addAdminMarkup(html){const out=String(html||'');return out.includes('id="sd-admin-root"')?out:out+'<div id="sd-admin-root"></div>';}
   const oldUserHtml=window.salaJuegosHtml,oldAdminHtml=window.salaJuegosAdminHtml;
   if(oldUserHtml)window.salaJuegosHtml=function(){return addUserMarkup(oldUserHtml());};
   if(oldAdminHtml)window.salaJuegosAdminHtml=function(){return addAdminMarkup(oldAdminHtml());};
