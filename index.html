@@ -4917,11 +4917,11 @@ function posView(){
       const fechaLabel=fecha==='Sin fecha'?fecha:new Date(fecha+'T12:00:00-05:00').toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
       return `<details open style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0">
         <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
-          <b style="text-transform:capitalize">${esc(fechaLabel)}</b><b style="color:var(--teal);white-space:nowrap">+${totalDia} pts · ${items.length} ${items.length===1?'movimiento':'movimientos'}</b>
+          <b style="text-transform:capitalize">${esc(fechaLabel)}</b><b style="color:${totalDia<0?'#c94d4d':'var(--teal)'};white-space:nowrap">${totalDia>0?'+':''}${totalDia} pts · ${items.length} ${items.length===1?'movimiento':'movimientos'}</b>
         </summary>
         <div style="margin-top:8px">${items.sort((a,b)=>new Date(a.fecha||0)-new Date(b.fecha||0)).map(x=>`<div class="dash-row" style="align-items:flex-start">
           <div><b>${esc(x.fuente)} · ${esc(x.concepto||'Registro')}</b><div class="mute">${x.fecha?new Date(x.fecha).toLocaleTimeString('es',{timeZone:'America/Bogota',hour:'2-digit',minute:'2-digit'}):''} · ${esc(x.detalle||'')}</div></div>
-          <b style="white-space:nowrap;color:var(--teal)">+${Number(x.puntos)||0} pts</b>
+          <b style="white-space:nowrap;color:${Number(x.puntos)<0?'#c94d4d':'var(--teal)'}">${Number(x.puntos)>0?'+':''}${Number(x.puntos)||0} pts</b>
         </div>`).join('')}</div>
       </details>`;
     }).join('') : '<p class="mute">No hay movimientos registrados para esta persona en el mes seleccionado.</p>'}
