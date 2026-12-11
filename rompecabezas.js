@@ -192,22 +192,48 @@
   async function back(){await saveProgress();game=null;loadUser();}
   function retryFinish(){if(game)finishGame();}
   function showReference(){const el=$('rp-reference');if(el)el.style.display=el.style.display==='none'?'block':'none';}
-  async function compressImage(file,max,quality){
-    return new Promise((resolve,reject)=>{
-      if(!file||!file.type.startsWith('image/'))return reject(new Error('Selecciona una imagen válida.'));
-      if(file.size>12*1024*1024)return reject(new Error(file.name+' supera 12 MB.'));
-      const reader=new FileReader();reader.onerror=()=>reject(new Error('No se pudo leer '+file.name));
-      reader.onload=()=>{
-        const img=new Image();img.onerror=()=>reject(new Error('La imagen '+file.name+' no es válida.'));
-        img.onload=()=>{
-          const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
-          const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
-          const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-          const c=canvas.getContext('2d');c.drawImage(img,0,0,w,h);
-          try{resolve(canvas.toDataURL('image/webp',quality));}catch(e){reject(new Error('No se pudo optimizar '+file.name));}
-        };img.src=reader.result;
-      };reader.readAsDataURL(file);
+  async function canvasToWebpDataURL(canvas,quality){
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
+    if(!blob)throw new Error('El navegador no pudo optimizar la imagen.');
+    return await new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(new Error('No se pudo preparar la imagen optimizada.'));
+      reader.readAsDataURL(blob);
     });
+  }
+  async function preparePuzzleImage(file){
+    if(!file||!file.type.startsWith('image/'))throw new Error('Selecciona una imagen válida.');
+    if(file.size>12*1024*1024)throw new Error(file.name+' supera 12 MB.');
+    let source=null,bitmap=null,objectUrl=null;
+    try{
+      if(typeof createImageBitmap==='function'){
+        bitmap=await createImageBitmap(file);source=bitmap;
+      }else{
+        objectUrl=URL.createObjectURL(file);
+        source=await new Promise((resolve,reject)=>{
+          const img=new Image();img.onload=()=>resolve(img);
+          img.onerror=()=>reject(new Error('La imagen '+file.name+' no es válida.'));
+          img.src=objectUrl;
+        });
+      }
+      const makeCanvas=async(max,quality)=>{
+        const scale=Math.min(1,max/Math.max(source.width||source.naturalWidth,source.height||source.naturalHeight));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round((source.width||source.naturalWidth)*scale));
+        canvas.height=Math.max(1,Math.round((source.height||source.naturalHeight)*scale));
+        const c=canvas.getContext('2d',{alpha:false});
+        if(!c)throw new Error('No se pudo preparar el lienzo de la imagen.');
+        c.drawImage(source,0,0,canvas.width,canvas.height);
+        const data=await canvasToWebpDataURL(canvas,quality);
+        canvas.width=canvas.height=1;
+        return data;
+      };
+      // Decodifica el archivo una sola vez y reutiliza esa imagen para original optimizado y miniatura.
+      const [full,preview]=await Promise.all([makeCanvas(3000,.78),makeCanvas(360,.68)]);
+      if(full.length>1500000)throw new Error(file.name+' sigue siendo muy pesada después de optimizarla. Prueba una imagen de menor peso.');
+      return {full,preview};
+    }catch(e){throw new Error(e?.message||('No se pudo optimizar '+file.name));}
+    finally{if(bitmap)bitmap.close?.();if(objectUrl)URL.revokeObjectURL(objectUrl);}
   }
   function adminPanel(){
     const levels=adminState||[];
@@ -247,19 +273,31 @@
   async function toggleLevel(id,active){const l=(adminState||[]).find(x=>x.id===id);if(!l)return;const c=ctx();try{await rpc('rompecabezas_admin_nivel_guardar',{p_admin:c.S.clave,p_id:id,p_nombre:l.name,p_orden:l.order,p_piezas:l.pieces,p_puntos:l.points,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
   async function deleteLevel(id){if(!confirm('¿Eliminar este nivel? Solo se permite si ningún usuario lo ha completado.'))return;const c=ctx();try{await rpc('rompecabezas_admin_nivel_eliminar',{p_admin:c.S.clave,p_id:id});await loadAdmin();}catch(e){alert(e.message);}}
   async function uploadImages(files){
-    const c=ctx(),level=$('rp-image-level')?.value,list=Array.from(files||[]);if(!level||!list.length){alert('Selecciona un nivel y al menos una imagen.');return;}
-    const status=$('rp-image-status');if(status)status.textContent='Preparando '+list.length+' imagen(es)…';
-    for(let i=0;i<list.length;i++){
-      try{
-        const full=await compressImage(list[i],3000,.82),preview=await compressImage(list[i],360,.72);
-        if(full.length>1500000)throw new Error('La imagen '+list[i].name+' sigue siendo muy pesada. Usa una imagen más ligera.');
-        const name=list[i].name.split('.').slice(0,-1).join('.')||list[i].name;
-        await rpc('rompecabezas_admin_imagen_guardar',{p_admin:c.S.clave,p_id:null,p_nivel_id:level,p_nombre:name,p_imagen:full,p_preview:preview,p_activa:true});
-        if(status)status.textContent='Cargada '+(i+1)+' de '+list.length+': '+list[i].name;
-      }catch(e){if(status)status.textContent='No se pudo cargar '+list[i].name+': '+e.message;}
-    }
+    const c=ctx(),level=$('rp-image-level')?.value,list=Array.from(files||[]);
+    if(!level||!list.length){alert('Selecciona un nivel y al menos una imagen.');return;}
+    const status=$('rp-image-status');let next=0,done=0,failed=[];
+    if(status)status.textContent='Optimizando y cargando '+list.length+' imagen(es)…';
+    const worker=async()=>{
+      while(next<list.length){
+        const i=next++,file=list[i];
+        try{
+          if(status)status.textContent='Procesando '+(i+1)+' de '+list.length+': '+file.name;
+          const {full,preview}=await preparePuzzleImage(file);
+          const name=file.name.split('.').slice(0,-1).join('.')||file.name;
+          await rpc('rompecabezas_admin_imagen_guardar',{p_admin:c.S.clave,p_id:null,p_nivel_id:level,p_nombre:name,p_imagen:full,p_preview:preview,p_activa:true});
+          done++;
+          if(status)status.textContent='Cargadas '+done+' de '+list.length+' · '+file.name;
+        }catch(e){
+          failed.push(file.name+': '+(e?.message||'Error desconocido'));
+          if(status)status.textContent='Cargadas '+done+' de '+list.length+' · Error en '+file.name;
+        }
+      }
+    };
+    // Dos cargas simultáneas: acelera lotes sin saturar el navegador ni Supabase.
+    await Promise.all(Array.from({length:Math.min(2,list.length)},()=>worker()));
     await loadAdmin();
     const input=$('rp-image-files');if(input)input.value='';
+    if(status)status.textContent='Proceso terminado: '+done+' de '+list.length+' imagen(es) cargadas.'+(failed.length?' '+failed.length+' con error. '+failed.join(' | '):'');
   }
   async function toggleImage(id,active){const c=ctx();try{await rpc('rompecabezas_admin_imagen_estado',{p_admin:c.S.clave,p_id:id,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
   async function deleteImage(id){if(!confirm('¿Eliminar esta imagen?'))return;const c=ctx();try{await rpc('rompecabezas_admin_imagen_eliminar',{p_admin:c.S.clave,p_id:id});await loadAdmin();}catch(e){alert(e.message);}}
