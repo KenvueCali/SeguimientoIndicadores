@@ -8,7 +8,7 @@
   function styles(){
     if($('rp-styles'))return;
     const s=document.createElement('style');s.id='rp-styles';
-    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:0;width:100%;max-width:900px;margin:0 auto;background:#fff;padding:0;border:1px solid #8aa0b4;touch-action:manipulation;isolation:isolate;overflow:hidden}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.75);min-width:0;min-height:0;padding:0;cursor:pointer;position:relative;overflow:hidden;border-radius:0}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.65);background:#fff;cursor:grab}.rp-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;display:block}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));align-items:start;gap:8px;margin-top:12px}.rp-piece{padding:0;border:1px solid #a9b8c5;border-radius:3px;min-width:0;cursor:grab;background:#fff;position:relative;overflow:hidden;filter:drop-shadow(0 2px 3px rgba(0,0,0,.16))}.rp-piece img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;display:block}.rp-piece.selected{outline:3px solid var(--gold);outline-offset:1px}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}}';
+    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:0;width:100%;max-width:900px;margin:0 auto;background:#fff;padding:0;border:1px solid #8aa0b4;touch-action:manipulation;isolation:isolate;overflow:hidden}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.75);min-width:0;min-height:0;padding:0;cursor:pointer;position:relative;overflow:hidden;border-radius:0}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.65);background:#fff;cursor:grab}.rp-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;display:block}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));align-items:start;gap:8px;margin-top:12px}.rp-piece{padding:0;border:1px solid #a9b8c5;border-radius:3px;min-width:0;cursor:grab;background-color:#fff;background-repeat:no-repeat;position:relative;overflow:hidden;filter:drop-shadow(0 2px 3px rgba(0,0,0,.16))}.rp-piece.selected{outline:3px solid var(--gold);outline-offset:1px}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}}';
     document.head.appendChild(s);
   }
   async function loadUser(){
@@ -46,29 +46,21 @@
     try{
       const data=await rpc('rompecabezas_iniciar',{p_ced:c.S.ced,p_clave:c.S.clave,p_nivel_id:id});
       const image=new Image();
-      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');const restored=Array.isArray(data.solution)?data.solution.map(v=>Number(v)<0?null:Number(v)):Array(Number(data.pieces)).fill(null);game={...data,image,side:n,slotToPiece:restored,trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i).filter(i=>!restored.includes(i))),selectedPiece:null,completed:false,pieceImages:[],saveStatus:'guardado'};game.pieceImages=Array.from({length:Number(data.pieces)},(_,i)=>makePieceImage(i));renderGame();};
+      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');const restored=Array.isArray(data.solution)?data.solution.map(v=>Number(v)<0?null:Number(v)):Array(Number(data.pieces)).fill(null);game={...data,image,side:n,slotToPiece:restored,trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i).filter(i=>!restored.includes(i))),selectedPiece:null,completed:false,saveStatus:'guardado'};renderGame();};
       image.onerror=()=>{root.innerHTML='<p class="err">No se pudo cargar la imagen del rompecabezas.</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver</button>';};
       image.src=data.image_data;
     }catch(e){root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver a niveles</button>';}
   }
   function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-  // Cada ficha es un recorte rectangular exacto de una celda de la imagen.
-  // No se generan pestañas, curvas, máscaras ni siluetas.
-  function makePieceImage(id){
+  // Cada ficha es una ventana rectangular de la imagen original. Reutilizar
+  // la misma imagen evita crear cientos de canvases y cadenas base64 en niveles grandes.
+  function pieceStyle(id){
     const n=game.side,row=Math.floor(id/n),col=id%n;
-    const sourceW=game.image.naturalWidth/n;
-    const sourceH=game.image.naturalHeight/n;
-    const size=180;
-    const ratio=sourceH/sourceW;
-    const canvas=document.createElement('canvas');
-    canvas.width=size;
-    canvas.height=Math.max(1,Math.round(size*ratio));
-    const c=canvas.getContext('2d');
-    c.drawImage(game.image,col*sourceW,row*sourceH,sourceW,sourceH,0,0,canvas.width,canvas.height);
-    return canvas.toDataURL('image/png');
+    const w=game.image.naturalWidth/n,h=game.image.naturalHeight/n;
+    const x=n>1?col*100/(n-1):0,y=n>1?row*100/(n-1):0;
+    return 'aspect-ratio:'+w+'/'+h+';background-image:url("'+game.image.src+'");background-size:'+n*100+'% '+n*100+'%;background-position:'+x+'% '+y+'%;background-repeat:no-repeat;';
   }
-  function pieceStyle(id){const w=game.image.naturalWidth/game.side,h=game.image.naturalHeight/game.side;return 'aspect-ratio:'+w+'/'+h+';';}
-  function pieceMarkup(id){return '<img alt="" draggable="false" src="'+game.pieceImages[id]+'">';}
+  function pieceMarkup(){return '';}
   function renderGame(){
     const root=$('rp-root');if(!root||!game)return;
     const n=game.side;
@@ -78,11 +70,11 @@
     html+='<div id="rp-board" class="rp-board" style="grid-template-columns:repeat('+n+',minmax(0,1fr));grid-template-rows:repeat('+n+',minmax(0,1fr));aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+'">';
     game.slotToPiece.forEach((piece,i)=>{
       if(piece===null)html+='<button type="button" class="rp-slot" data-slot="'+i+'" aria-label="Cuadro vacío '+(i+1)+'"></button>';
-      else html+='<button type="button" draggable="true" class="rp-slot rp-filled" data-slot="'+i+'" data-slot-piece="'+piece+'" aria-label="Mover ficha '+(piece+1)+' desde casilla '+(i+1)+'" style="'+pieceStyle(piece)+'">'+pieceMarkup(piece)+'</button>';
+      else html+='<button type="button" draggable="true" class="rp-slot rp-filled" data-slot="'+i+'" data-slot-piece="'+piece+'" aria-label="Mover ficha '+(piece+1)+' desde casilla '+(i+1)+'" style="'+pieceStyle(piece)+'"></button>';
     });
     html+='</div><div class="row" style="margin-top:8px"><span id="rp-save-status" class="mute" aria-live="polite">'+(game.saveStatus==='guardando'?'Guardando avance…':'✓ Progreso guardado')+'</span><span class="mute">'+game.trayOrder.length+' por ubicar</span></div><div class="row" style="margin-top:16px"><b>Fichas mezcladas</b></div>';
     html+='<div id="rp-tray" class="rp-tray">';
-    game.trayOrder.forEach(id=>html+='<button type="button" draggable="true" class="rp-piece '+(game.selectedPiece===id?'selected':'')+'" data-piece="'+id+'" aria-label="Ficha '+(id+1)+'" style="'+pieceStyle(id)+'">'+pieceMarkup(id)+'</button>');
+    game.trayOrder.forEach(id=>html+='<button type="button" draggable="true" class="rp-piece '+(game.selectedPiece===id?'selected':'')+'" data-piece="'+id+'" aria-label="Ficha '+(id+1)+'" style="'+pieceStyle(id)+'"></button>');
     html+='</div>';
     html+='<div class="row" style="margin-top:14px"><span class="mute">La imagen se selecciona aleatoriamente para cada partida.</span><button type="button" class="sec" onclick="rompecabezasShowReference()">Ver imagen completa</button></div><div id="rp-reference" style="display:none;margin-top:10px;text-align:center"><img alt="Imagen de referencia" src="'+game.image.src+'" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:12px"></div><p id="rp-feedback" class="mute" aria-live="polite"></p>';
     root.innerHTML=html;
@@ -163,8 +155,8 @@
   }
   function adminPanel(){
     const levels=adminState||[];
-    let html='<section class="card" id="rp-admin-panel" style="border:1px solid #c6d9e7"><h2 style="margin-top:0">🧩 Administración · Rompecabezas</h2><p class="mute">Crea niveles, define la cantidad de fichas y los puntos. Después carga una o varias imágenes para que el sistema elija una al azar en cada partida.</p>';
-    html+='<details open style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">1. Crear o editar niveles</summary><div style="padding:8px 0"><input id="rp-level-id" type="hidden" value="'+(editLevelId||'')+'"><div class="row" style="align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:180px"><label>Nombre del nivel</label><input id="rp-level-name" maxlength="70" placeholder="Ej. Nivel inicial"></div><div style="width:100px"><label>Orden</label><input id="rp-level-order" type="number" min="1" value="'+(levels.length+1)+'"></div><div style="width:140px"><label>Cantidad de fichas</label><select id="rp-level-pieces">'+[4,9,16,25,36,49,64,81,100,121,144].map(n=>'<option value="'+n+'" '+(n===9?'selected':'')+'>'+n+' fichas ('+Math.sqrt(n)+' × '+Math.sqrt(n)+')'+(n===121?' · Difícil':n===144?' · Experto':'')+'</option>').join('')+'</select></div><div style="width:120px"><label>Puntos</label><input id="rp-level-points" type="number" min="0" max="1000" value="5"></div><button type="button" onclick="rompecabezasAdminSaveLevel()">Guardar nivel</button><button type="button" class="sec" onclick="rompecabezasAdminResetLevel()">Limpiar</button></div></div></details>';
+    let html='<section class="card" id="rp-admin-panel" style="border:1px solid #c6d9e7"><h2 style="margin-top:0">🧩 Administración · Rompecabezas</h2><p class="mute">Crea niveles de 4 a 900 fichas (hasta 30 × 30), define los puntos y carga imágenes para que el sistema elija una al azar en cada partida. En niveles grandes, usa imágenes de alta resolución.</p>';
+    html+='<details open style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">1. Crear o editar niveles</summary><div style="padding:8px 0"><input id="rp-level-id" type="hidden" value="'+(editLevelId||'')+'"><div class="row" style="align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:180px"><label>Nombre del nivel</label><input id="rp-level-name" maxlength="70" placeholder="Ej. Nivel inicial"></div><div style="width:100px"><label>Orden</label><input id="rp-level-order" type="number" min="1" value="'+(levels.length+1)+'"></div><div style="width:140px"><label>Cantidad de fichas</label><select id="rp-level-pieces">'+Array.from({length:29},(_,i)=>(i+2)*(i+2)).map(n=>'<option value="'+n+'" '+(n===9?'selected':'')+'>'+n+' fichas ('+Math.sqrt(n)+' × '+Math.sqrt(n)+')'+(n>=400&&n<625?' · Avanzado':n>=625?' · Experto':'')+'</option>').join('')+'</select></div><div style="width:120px"><label>Puntos</label><input id="rp-level-points" type="number" min="0" max="1000" value="5"></div><button type="button" onclick="rompecabezasAdminSaveLevel()">Guardar nivel</button><button type="button" class="sec" onclick="rompecabezasAdminResetLevel()">Limpiar</button></div></div></details>';
     html+='<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">2. Cargar imágenes para un nivel</summary><div style="padding:8px 0"><label>Selecciona el nivel</label><select id="rp-image-level">'+levels.map(l=>'<option value="'+l.id+'">'+esc(l.name)+' · '+l.pieces+' fichas</option>').join('')+'</select><p class="mute">Recomendado: imágenes horizontales de 1600 × 1000 px o mayores. Se optimizan sin perder el tamaño visual del rompecabezas.</p><input id="rp-image-files" type="file" accept="image/png,image/jpeg,image/webp" multiple onchange="rompecabezasAdminUpload(this.files)"><p class="mute" id="rp-image-status">Puedes seleccionar varias imágenes a la vez.</p></div></details>';
     html+='<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">3. Niveles e imágenes publicadas ('+levels.length+')</summary><div style="padding:8px 0">';
     if(!levels.length)html+='<p class="mute">Aún no hay niveles.</p>';
@@ -185,7 +177,7 @@
   }
   async function saveLevel(){
     const c=ctx(),id=$('rp-level-id')?.value||null,name=$('rp-level-name')?.value.trim(),order=Number($('rp-level-order')?.value),pieces=Number($('rp-level-pieces')?.value),points=Number($('rp-level-points')?.value);
-    if(!name||name.length<2||!Number.isInteger(order)||order<1||!Number.isInteger(points)||points<0||points>1000){alert('Revisa el nombre, orden y puntos del nivel.');return;}
+    if(!name||name.length<2||!Number.isInteger(order)||order<1||!Number.isInteger(pieces)||pieces<4||pieces>900||!Number.isInteger(Math.sqrt(pieces))||!Number.isInteger(points)||points<0||points>1000){alert('Revisa el nombre, orden, cantidad de fichas (cuadrado entre 4 y 900) y puntos del nivel.');return;}
     try{await rpc('rompecabezas_admin_nivel_guardar',{p_admin:c.S.clave,p_id:id,p_nombre:name,p_orden:order,p_piezas:pieces,p_puntos:points,p_activa:true});editLevelId=null;await loadAdmin();alert('Nivel guardado.');}
     catch(e){alert(e.message);}
   }
