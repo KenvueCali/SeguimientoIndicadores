@@ -8,7 +8,7 @@
   function styles(){
     if($('rp-styles'))return;
     const s=document.createElement('style');s.id='rp-styles';
-    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:0;width:100%;max-width:900px;margin:0 auto;background:#fff;padding:0;border:1px solid #8aa0b4;touch-action:manipulation;isolation:isolate;overflow:hidden}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.75);min-width:0;min-height:0;padding:0;cursor:pointer;position:relative;overflow:hidden;border-radius:0}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.65);background:#fff;cursor:grab;background-image:var(--rp-image);background-size:var(--rp-bg-size);background-position:var(--rp-bg-position);background-repeat:no-repeat}.rp-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;display:block}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));align-items:start;gap:8px;margin-top:12px}.rp-piece{padding:0;border:1px solid #a9b8c5;border-radius:3px;min-width:0;cursor:grab;background-color:#fff;background-image:var(--rp-image);background-size:var(--rp-bg-size);background-position:var(--rp-bg-position);background-repeat:no-repeat;position:relative;overflow:hidden;filter:drop-shadow(0 2px 3px rgba(0,0,0,.16))}.rp-piece.selected{outline:3px solid var(--gold);outline-offset:1px}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}}';
+    s.textContent='.rp-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.rp-level{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}.rp-level img{width:100%;height:145px;object-fit:cover;border-radius:10px;background:var(--bg)}.rp-board{display:grid;gap:0;width:100%;max-width:900px;margin:0 auto;background:#fff;padding:0;border:1px solid #8aa0b4;touch-action:manipulation;isolation:isolate;overflow:hidden}.rp-slot{border:1px dashed #8aa0b4;background:rgba(255,255,255,.75);min-width:0;min-height:0;padding:0;cursor:pointer;position:relative;overflow:hidden;border-radius:0}.rp-slot.rp-filled{border:1px solid rgba(14,143,131,.65);background:#fff;cursor:grab;background-image:var(--rp-image);background-size:var(--rp-bg-size);background-position:var(--rp-bg-position);background-repeat:no-repeat}.rp-slot.rp-hint-target{position:relative;z-index:2;outline:4px solid #f2b632;outline-offset:-4px;box-shadow:inset 0 0 0 4px rgba(242,182,50,.55);animation:rpHintPulse 1s ease-in-out infinite alternate}.rp-hint-panel{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0;padding:12px;border:1px solid #e5bd58;border-radius:12px;background:rgba(242,182,50,.10)}.rp-hint-button{background:#9a6900!important;color:#fff!important;border:0!important;font-weight:800}.rp-hint-button:disabled{opacity:.5;cursor:not-allowed}@keyframes rpHintPulse{from{filter:brightness(1)}to{filter:brightness(1.25);outline-color:#e49a00}}.rp-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;display:block}.rp-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));align-items:start;gap:8px;margin-top:12px}.rp-piece{padding:0;border:1px solid #a9b8c5;border-radius:3px;min-width:0;cursor:grab;background-color:#fff;background-image:var(--rp-image);background-size:var(--rp-bg-size);background-position:var(--rp-bg-position);background-repeat:no-repeat;position:relative;overflow:hidden;filter:drop-shadow(0 2px 3px rgba(0,0,0,.16))}.rp-piece.selected{outline:3px solid var(--gold);outline-offset:1px}.rp-admin-image{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.rp-admin-image img{width:76px;height:58px;object-fit:cover;border-radius:8px;background:var(--bg)}.rp-help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem}@media(max-width:560px){.rp-level img{height:110px}.rp-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}}';
     document.head.appendChild(s);
   }
   async function loadUser(){
@@ -46,7 +46,7 @@
     try{
       const data=await rpc('rompecabezas_iniciar',{p_ced:c.S.ced,p_clave:c.S.clave,p_nivel_id:id});
       const image=new Image();
-      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');const restored=Array.isArray(data.solution)?data.solution.map(v=>Number(v)<0?null:Number(v)):Array(Number(data.pieces)).fill(null);game={...data,image,side:n,slotToPiece:restored,trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i).filter(i=>!restored.includes(i))),selectedPiece:null,completed:false,saveStatus:'guardado'};renderGame();};
+      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');const restored=Array.isArray(data.solution)?data.solution.map(v=>Number(v)<0?null:Number(v)):Array(Number(data.pieces)).fill(null);game={...data,image,side:n,slotToPiece:restored,trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i).filter(i=>!restored.includes(i))),selectedPiece:null,completed:false,saveStatus:'guardado',hints_limit:Number(data.hints_limit||0),hints_remaining:Number(data.hints_remaining||0),hintHighlight:null};renderGame();};
       image.onerror=()=>{root.innerHTML='<p class="err">No se pudo cargar la imagen del rompecabezas.</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver</button>';};
       image.src=data.image_data;
     }catch(e){root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver a niveles</button>';}
@@ -66,11 +66,12 @@
     const n=game.side;
     let html='<div class="row" style="align-items:flex-start"><div><div class="mute">NIVEL · '+esc(game.level_name)+'</div><h2 style="margin:3px 0">🧩 '+esc(game.image_name)+'</h2><p class="mute" style="margin:0">'+n+' × '+n+' · '+game.pieces+' fichas · '+game.points+' puntos al completar</p></div><button type="button" class="sec" onclick="rompecabezasBack()">Salir</button></div>';
     html+='<div class="rp-help" style="margin:12px 0">Cada ficha es un recorte rectangular de la imagen. Arrástrala al cuadro correspondiente o selecciónala y pulsa el cuadro donde debe ir. Puedes mover las fichas cuando lo necesites. <b>Tu avance se guarda automáticamente.</b></div>';
+    if(game.hints_limit>0)html+='<div class="rp-hint-panel"><div><b>💡 Pistas disponibles: '+game.hints_remaining+' de '+game.hints_limit+'</b><div class="mute">Cada pista coloca una ficha correcta y resalta su posición.</div></div><button type="button" class="rp-hint-button" id="rp-use-hint" '+(game.hints_remaining<=0?'disabled':'')+'>✨ Usar pista</button></div>';
     html+='<div class="row" style="margin:8px 0"><b>Tablero</b><span class="tag">'+game.slotToPiece.filter((v,i)=>v===i).length+' / '+game.pieces+' correctas</span></div>';
     html+='<div id="rp-board" class="rp-board" style="grid-template-columns:repeat('+n+',minmax(0,1fr));grid-template-rows:repeat('+n+',minmax(0,1fr));aspect-ratio:'+game.image.naturalWidth+'/'+game.image.naturalHeight+'">';
     game.slotToPiece.forEach((piece,i)=>{
-      if(piece===null)html+='<button type="button" class="rp-slot" data-slot="'+i+'" aria-label="Cuadro vacío '+(i+1)+'"></button>';
-      else html+='<button type="button" draggable="true" class="rp-slot rp-filled" data-slot="'+i+'" data-slot-piece="'+piece+'" aria-label="Mover ficha '+(piece+1)+' desde casilla '+(i+1)+'" style="'+pieceStyle(piece)+'"></button>';
+      if(piece===null)html+='<button type="button" class="rp-slot '+(game.hintHighlight===i?'rp-hint-target':'')+'" data-slot="'+i+'" aria-label="Cuadro vacío '+(i+1)+'"></button>';
+      else html+='<button type="button" draggable="true" class="rp-slot rp-filled '+(game.hintHighlight===i?'rp-hint-target':'')+'" data-slot="'+i+'" data-slot-piece="'+piece+'" aria-label="Mover ficha '+(piece+1)+' desde casilla '+(i+1)+'" style="'+pieceStyle(piece)+'"></button>';
     });
     html+='</div><div class="row" style="margin-top:8px"><span id="rp-save-status" class="mute" aria-live="polite">'+(game.saveStatus==='guardando'?'Guardando avance…':'✓ Progreso guardado')+'</span><span class="mute">'+game.trayOrder.length+' por ubicar</span></div><div class="row" style="margin-top:16px"><b>Fichas mezcladas</b></div>';
     html+='<div id="rp-tray" class="rp-tray">';
@@ -78,6 +79,7 @@
     html+='</div>';
     html+='<div class="row" style="margin-top:14px"><span class="mute">La imagen se selecciona aleatoriamente para cada partida.</span><button type="button" class="sec" onclick="rompecabezasShowReference()">Ver imagen completa</button></div><div id="rp-reference" style="display:none;margin-top:10px;text-align:center"><img alt="Imagen de referencia" src="'+game.image.src+'" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:12px"></div><p id="rp-feedback" class="mute" aria-live="polite"></p>';
     root.innerHTML=html;
+    const hintButton=$('rp-use-hint');if(hintButton)hintButton.addEventListener('click',useHint);
     root.style.setProperty('--rp-image','url("'+game.image.src+'")');
     root.querySelectorAll('[data-piece]').forEach(b=>{
       b.addEventListener('click',()=>{game.selectedPiece=Number(b.dataset.piece);renderGame();});
@@ -115,9 +117,23 @@
     if(current!==null)game.trayOrder.push(current);
     game.trayOrder=game.trayOrder.filter(x=>x!==piece);
     game.slotToPiece[slot]=piece;
-    game.selectedPiece=null;
+    game.selectedPiece=null;game.hintHighlight=null;
     if(game.slotToPiece.every((v,i)=>v===i)){finishGame();return;}
     renderGame();scheduleSave();
+  }
+  async function useHint(){
+    if(!game||game.completed||game.hints_remaining<=0)return;
+    const button=$('rp-use-hint');if(button)button.disabled=true;
+    const c=ctx();
+    try{
+      const result=await rpc('rompecabezas_usar_pista',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:game.attempt_id});
+      game.slotToPiece=(result.solution||[]).map(v=>Number(v)<0?null:Number(v));
+      game.trayOrder=shuffle(Array.from({length:Number(game.pieces)},(_,i)=>i).filter(i=>!game.slotToPiece.includes(i)));
+      game.selectedPiece=null;game.hints_used=Number(result.hints_used||0);game.hints_remaining=Number(result.hints_remaining||0);game.hintHighlight=Number(result.target_slot);
+      if(game.slotToPiece.every((v,i)=>v===i)){finishGame();return;}
+      renderGame();
+      const feedback=$('rp-feedback');if(feedback)feedback.textContent='¡Pista aplicada! La ficha correcta quedó resaltada en el tablero.';
+    }catch(e){if(button)button.disabled=false;const feedback=$('rp-feedback');if(feedback)feedback.textContent=e.message;else alert(e.message);}
   }
   async function finishGame(){
     if(!game||game.completed)return;await saveProgress();game.completed=true;
@@ -221,7 +237,7 @@
   const oldAdminInit=window.salaJuegosAdminInit;
   if(oldAdminInit)window.salaJuegosAdminInit=async function(){await oldAdminInit();try{await loadAdmin();}catch(e){const h=$('sj-admin-content');if(h)h.insertAdjacentHTML('beforeend','<div class="card err">No se pudo cargar Rompecabezas: '+esc(e.message)+'</div>');}};
   Object.assign(window,{
-    rompecabezasLoadUser:loadUser,rompecabezasBack:back,rompecabezasRetryFinish:retryFinish,rompecabezasShowReference:showReference,
+    rompecabezasLoadUser:loadUser,rompecabezasBack:back,rompecabezasRetryFinish:retryFinish,rompecabezasShowReference:showReference,rompecabezasUseHint:useHint,
     rompecabezasAdminSaveLevel:saveLevel,rompecabezasAdminEditLevel:editLevel,rompecabezasAdminResetLevel:resetLevel,
     rompecabezasAdminToggleLevel:toggleLevel,rompecabezasAdminDeleteLevel:deleteLevel,rompecabezasAdminUpload:uploadImages,
     rompecabezasAdminToggleImage:toggleImage,rompecabezasAdminDeleteImage:deleteImage
