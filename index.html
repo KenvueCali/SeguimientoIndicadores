@@ -1803,6 +1803,7 @@ async function load(){
     startMisionAlerts();
   }catch(e){S=null;sessionStorage.removeItem('s');login(e.message)}
 }
+window.refreshKingoData=()=>load();
 function login(err=''){
   if(pollTimer)clearInterval(pollTimer);
   if(clockTimer)clearInterval(clockTimer);
@@ -4450,10 +4451,10 @@ function generarExcelCronogramaMisiones(){
     const h=historial.filter(x=>String(x.mision_id)===String(m.id)),ap=h.filter(x=>x.estado==='aprobada'),re=h.filter(x=>x.estado==='rechazada');
     return [m.id,m.titulo||m.nombre||'Misión',m.descripcion||'',estado(m),m.visible===false?'Oculta':'Visible',m.asignacion_tipo||'todos',asignacion(m),m.obligatoria?'Sí':'No',etiquetaDificultadMision(m.dificultad),num(m.puntos),(m.insignia_icono||'🏅')+' '+(m.insignia_nombre||''),fechaTxt(m.fecha_inicio),fechaTxt(m.fecha_limite),(m.retos_aceptados||[]).length,(m.pendientes_validacion||[]).length,ap.length,re.length,ap.reduce((a,x)=>a+num(x.mision_puntos||m.puntos),0)];
   }));
-  addSheet('Detalle agentes',['Cédula','Agente','Equipo','Rol','Puntos totales mes','Puntos indicadores','Puntos misiones','Misiones aprobadas','Atenciones aprobadas','Puntos atenciones','Juegos','Bonos','Mecanografía','Rompecabezas','Ajustes admin','Días con registro'],personas.map(p=>{
+  addSheet('Detalle agentes',['Cédula','Agente','Equipo','Rol','Puntos totales mes','Puntos indicadores','Puntos misiones','Misiones aprobadas','Atenciones aprobadas','Puntos atenciones','Juegos','Bonos','Mecanografía','Rompecabezas','Ruleta diaria','Ajustes admin','Días con registro'],personas.map(p=>{
     const fu=(G?.fuentes_puntos||[]).find(x=>String(x.cedula)===String(p.cedula))||{},u=usuarios.find(x=>String(x.cedula)===String(p.cedula))||{},h=historial.filter(x=>String(x.cedula)===String(p.cedula)),ap=h.filter(x=>x.estado==='aprobada');
     const pi=(Array.isArray(p.por_indicador)?p.por_indicador:Object.values(p.por_indicador||{})).reduce((a,x)=>a+num(x.dias_ok)*num(x.puntos),0),pm=p.pts_misiones!=null?num(p.pts_misiones):ap.reduce((a,x)=>a+num(x.mision_puntos),0);
-    return [p.cedula||'',p.nombre||u.nombre||'',eq(p.nombre||u.nombre||'',p.cedula),u.rol||'',num(p.puntos),pi,pm,p.misiones_ok!=null?num(p.misiones_ok):ap.length,num(p.aprobadas),num(p.pts_post),num(fu.pts_sala_juegos),num(fu.pts_bonos_finalizacion),num(fu.pts_mecanografia),num(fu.pts_rompecabezas),num(fu.pts_ajustes_admin),(p.dias||[]).length];
+    return [p.cedula||'',p.nombre||u.nombre||'',eq(p.nombre||u.nombre||'',p.cedula),u.rol||'',num(p.puntos),pi,pm,p.misiones_ok!=null?num(p.misiones_ok):ap.length,num(p.aprobadas),num(p.pts_post),num(fu.pts_sala_juegos),num(fu.pts_bonos_finalizacion),num(fu.pts_mecanografia),num(fu.pts_rompecabezas),num(fu.pts_ruleta),num(fu.pts_ajustes_admin),(p.dias||[]).length];
   }));
   const detInd=[];personas.forEach(p=>indicadores.forEach((ind,i)=>{const x=(p.por_indicador||{})[i]||(Array.isArray(p.por_indicador)?{}:Object.values(p.por_indicador||{})[i])||{};detInd.push([p.cedula||'',p.nombre||'',eq(p.nombre||'',p.cedula),ind.nombre||('Indicador '+(i+1)),num(ind.puntos),num(x.dias_ok),num(x.dias_total),num(x.dias_ok)*num(x.puntos),x.dias_total?Math.round(num(x.dias_ok)/num(x.dias_total)*100)+'%':'Sin datos']);}));
   addSheet('Indicadores por agente',['Cédula','Agente','Equipo','Indicador','Puntos por día','Días cumplidos','Días evaluados','Puntos acumulados','Cumplimiento'],detInd);
@@ -4794,8 +4795,9 @@ function posView(){
       const pMec = Number(fuente.pts_mecanografia) || 0;
       const pAjustes = Number(fuente.pts_ajustes_admin) || 0;
       const pPuzzle = Number(fuente.pts_rompecabezas) || 0;
+      const pRuleta = Number(fuente.pts_ruleta) || 0;
       const pGames = pSala + pBonos + pMec + pPuzzle;
-      const pOtros = Math.max(0,totalIntegrado-pInd-pMis-pInc-pGames-pAjustes);
+      const pOtros = Math.max(0,totalIntegrado-pInd-pMis-pInc-pGames-pAjustes-pRuleta);
       return {
         ...per,
         _pInd: pInd,
@@ -4803,7 +4805,7 @@ function posView(){
         _cantMis: per.misiones_ok != null ? (Number(per.misiones_ok) || 0) : misInfo.cantidad,
         _pInc: pInc,
         _pGames: pGames, _pSala: pSala, _pBonos: pBonos, _pMec: pMec,
-        _pAjustes: pAjustes, _pPuzzle: pPuzzle, _pOtros: pOtros,
+        _pAjustes: pAjustes, _pPuzzle: pPuzzle, _pRuleta: pRuleta, _pOtros: pOtros,
         puntos: totalIntegrado
       };
     })
@@ -4816,13 +4818,14 @@ function posView(){
   if(!selP||!P.find(p=>p.cedula===selP))selP=P[0].cedula;
   const perfect=ind.reduce((a,x)=>a+x.puntos,0);
 
-  let totIndEquipo=0, totMisEquipo=0, totIncEquipo=0, totGamesEquipo=0, totAjustesEquipo=0, totPtsEquipo=0;
+  let totIndEquipo=0, totMisEquipo=0, totIncEquipo=0, totGamesEquipo=0, totAjustesEquipo=0, totRuletaEquipo=0, totPtsEquipo=0;
   P.forEach(per => {
     totIndEquipo += per._pInd;
     totMisEquipo += per._pMis;
     totIncEquipo += per._pInc;
     totGamesEquipo += per._pGames;
     totAjustesEquipo += per._pAjustes;
+    totRuletaEquipo += per._pRuleta;
     totPtsEquipo += per.puntos;
   });
 
@@ -4854,6 +4857,11 @@ function posView(){
       <div class="k-lbl">🎮 Puntos de juegos</div>
       <div class="k-val" style="color:#269b59">${totGamesEquipo} <small style="font-size:1rem">pts</small></div>
       <div class="k-sub">Sala, bonos, mecanografía y Rompecabezas</div>
+    </div>
+    <div class="kpi-card">
+      <div class="k-lbl">🎡 Ruleta diaria</div>
+      <div class="k-val">${totRuletaEquipo} <small style="font-size:1rem">pts</small></div>
+      <div class="k-sub">Premios y descuentos netos de la ruleta</div>
     </div>
     <div class="kpi-card">
       <div class="k-lbl">🛠 Ajustes administrativos</div>
