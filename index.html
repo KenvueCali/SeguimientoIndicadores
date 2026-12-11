@@ -4216,6 +4216,31 @@ function estadoAdminMision(m){
   if(fin&&fin<now)return 'vencida';
   return 'activa';
 }
+
+async function editarMisionAdmin(id){
+ const m=(MISIONES||[]).find(x=>Number(x.id)===Number(id));if(!m||!['activa','programada'].includes(estadoAdminMision(m))){alert('Solo puedes editar misiones publicadas o programadas.');return;}
+ const ask=(label,def='')=>{const v=prompt(label,def==null?'':String(def));return v===null?null:v;};
+ const titulo=ask('Nombre de la misión',m.titulo);if(titulo===null)return;
+ const descripcion=ask('Descripción o reglas',m.descripcion||'');if(descripcion===null)return;
+ const puntos=Number(ask('Puntos',m.puntos));if(!Number.isInteger(puntos)||puntos<=0){alert('Los puntos deben ser mayores a cero.');return;}
+ const inicio=ask('Fecha de inicio (ISO 8601) o vacío',m.fecha_inicio||'');if(inicio===null)return;
+ const fin=ask('Fecha límite (ISO 8601) o vacío',m.fecha_limite||'');if(fin===null)return;
+ const dificultad=ask('Dificultad: facil, medio, dificil o extremo',normalizarDificultadMision(m.dificultad));if(dificultad===null)return;
+ const icono=ask('Ícono de insignia',m.insignia_icono||'🏅');if(icono===null)return;
+ const insignia=ask('Nombre de insignia',m.insignia_nombre||'');if(insignia===null)return;
+ const obligatoria=ask('¿Es obligatoria? Escribe si o no',m.obligatoria?'si':'no');if(obligatoria===null)return;
+ const tipo=ask('Asignación: todos o algunos',m.asignacion_tipo||'todos');if(tipo===null)return;
+ let cedulas=(m.asignados_cedulas||[]).map(String);
+ if(tipo==='algunos'){const v=ask('Cédulas separadas por coma',cedulas.join(','));if(v===null)return;cedulas=v.split(',').map(x=>x.trim()).filter(Boolean);if(!cedulas.length){alert('Debes indicar al menos una cédula.');return;}}
+ if(!titulo.trim()||!['facil','medio','dificil','extremo'].includes(dificultad)||!['todos','algunos'].includes(tipo)){alert('Revisa nombre, dificultad y asignación.');return;}
+ const ini=inicio.trim()?new Date(inicio).toISOString():null,lim=fin.trim()?new Date(fin).toISOString():null;
+ if(ini&&lim&&new Date(lim)<=new Date(ini)){alert('La fecha límite debe ser posterior al inicio.');return;}
+ try{await rpc('admin_editar_mision',{p_admin:S.clave,p_mision_id:Number(id),p_titulo:titulo.trim(),p_descripcion:descripcion,p_puntos:puntos,p_fecha_inicio:ini,p_fecha_limite:lim,p_obligatoria:/^(si|sí|s|true)$/i.test(obligatoria.trim()),p_asignacion_tipo:tipo,p_asignados_cedulas:cedulas,p_insignia_nombre:insignia,p_insignia_icono:icono,p_dificultad:dificultad});await syncState({silent:false,allowNotif:false});broadcastEvent('mision_actualizada',{mision_id:Number(id),titulo});notify('Misión actualizada','Los cambios están guardados. Las entregas y aprobaciones se conservaron.','success');drawAdmin();}catch(e){alert('No se pudo actualizar: '+e.message);}
+}
+async function verHistorialMision(id){
+ const host=document.getElementById('mision-historial-'+Number(id));if(!host)return;host.innerHTML='<div class="card mute">Consultando historial…</div>';
+ try{const rows=await rpc('admin_mision_historial',{p_admin:S.clave,p_mision_id:Number(id)}),items=Array.isArray(rows)?rows:(rows&&Array.isArray(rows.data)?rows.data:[]);host.innerHTML='<div class="card"><b>🕘 Historial de cambios · Solo administración</b>'+(items.length?items.map(x=>'<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="mute">'+esc(new Date(x.editada_en).toLocaleString('es-CO'))+'</div>'+Object.entries(x.cambios||{}).map(([k,v])=>'<div><b>'+esc(k)+':</b> '+esc(JSON.stringify(v.anterior))+' → <b>'+esc(JSON.stringify(v.nuevo))+'</b></div>').join('')+'</div>').join(''):'<p class="mute">No hay modificaciones registradas.</p>')+'</div>';}catch(e){host.innerHTML='<div class="card err">No se pudo consultar el historial: '+esc(e.message)+'</div>';}
+}
 function tarjetaAdminMision(m,usuariosList){
   const pendientes=m.pendientes_validacion||[];
   const completados=(m.completados||[]).map(c=>{
@@ -4229,7 +4254,7 @@ function tarjetaAdminMision(m,usuariosList){
   const labelEstado=estado==='programada'?'Programada':estado==='vencida'?'Vencida':'Activa';
   const textoBusqueda=[m.id,m.titulo,m.descripcion,...pendientes.map(p=>p.nombre+' '+p.cedula),...completados].join(' ');
   let html='<div class="card reto-card '+(m.obligatoria?'oblig-card':'')+'" data-admin-mision-card data-search="'+esc(textoBusqueda)+'" data-dificultad="'+esc(normalizarDificultadMision(m.dificultad))+'" data-estado="'+estado+'" data-visible="'+(m.visible===false?'false':'true')+'">';
-  html+='<div class="row"><div style="min-width:0"><div><span class="mute">Misión #'+Number(m.id)+'</span> <span class="tag '+(estado==='activa'?'aceptada':estado==='vencida'?'rechazada':'pendiente')+'">'+labelEstado+'</span> '+(m.visible===false?'<span class="tag rechazada">Oculta para usuarios</span>':'<span class="tag aceptada">Visible para usuarios</span>')+'</div><b>'+esc(m.titulo)+'</b> <span class="tag aprobada">+'+Number(m.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(m.dificultad))+'</span> <span class="tag badge-pill">'+esc(m.insignia_icono||'🏅')+' '+esc(m.insignia_nombre||'Insignia')+'</span> '+(m.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>')+'</div><div class="row"><button type="button" class="sec" onclick="alternarVisibilidadMision('+Number(m.id)+','+(m.visible===false?'true':'false')+')">'+(m.visible===false?'Mostrar misión':'Ocultar misión')+'</button><button type="button" class="sec" style="color:var(--coral)" onclick="g(\'admin_borrar_mision\',{p_id:'+Number(m.id)+'})">Borrar</button></div></div>';
+  html+='<div class="row"><div style="min-width:0"><div><span class="mute">Misión #'+Number(m.id)+'</span> <span class="tag '+(estado==='activa'?'aceptada':estado==='vencida'?'rechazada':'pendiente')+'">'+labelEstado+'</span> '+(m.visible===false?'<span class="tag rechazada">Oculta para usuarios</span>':'<span class="tag aceptada">Visible para usuarios</span>')+'</div><b>'+esc(m.titulo)+'</b> <span class="tag aprobada">+'+Number(m.puntos||0)+' pts</span> <span class="tag">'+esc(etiquetaDificultadMision(m.dificultad))+'</span> <span class="tag badge-pill">'+esc(m.insignia_icono||'🏅')+' '+esc(m.insignia_nombre||'Insignia')+'</span> '+(m.obligatoria?'<span class="tag oblig">🔒 Obligatoria</span>':'<span class="tag">Opcional</span>')+'</div><div class="row">'+((estado==='activa'||estado==='programada')?'<button type="button" onclick="editarMisionAdmin('+Number(m.id)+')">✏️ Editar misión</button>':'')+'<button type="button" class="sec" onclick="verHistorialMision('+Number(m.id)+')">🕘 Ver cambios</button><button type="button" class="sec" onclick="alternarVisibilidadMision('+Number(m.id)+','+(m.visible===false?'true':'false')+')">'+(m.visible===false?'Mostrar misión':'Ocultar misión')+'</button><button type="button" class="sec" style="color:var(--coral)" onclick="g(\'admin_borrar_mision\',{p_id:'+Number(m.id)+'})">Borrar</button></div><div id="mision-historial-'+Number(m.id)+'"></div></div>';
   html+='<p class="mute" style="margin:6px 0">'+esc(m.descripcion||'Sin descripción')+'<br><b>'+esc(resumenAsignacion(m))+'</b> · '+esc(resumenVigencia(m.fecha_inicio,m.fecha_limite))+' · '+esc(tiempoRestante(m.fecha_limite,m.fecha_inicio))+'</p>';
   html+='<div class="ind-meta"><span class="pill-ind">📥 '+pendientes.length+' por validar</span><span class="pill-ind">🏅 '+completados.length+' aprobadas</span></div>';
   if(estado==='activa' && m.visible!==false){
@@ -4959,7 +4984,7 @@ Object.assign(window, {
   alternarRolCreador, guardarClaveCreador, yaTieneMisionValidada,
   setUserTab, setVistaRk, setVistaNeg,
   guardarNovedad, editarNovedad, limpiarNovedad, cambiarEstadoNovedad, setAdminMisionesVista, setAdminCatalogoFiltro, filtrarAdminMisiones,
-  generarExcelCronogramaMisiones,
+  generarExcelCronogramaMisiones, editarMisionAdmin, verHistorialMision,
   toggleSelectorAlgunosCreador, enviarPropuestaMision, resolverPropuestaMision,
   aceptarMision, omitirMision, marcarMisionCompletada, copiarImagenLogro,
   reportarNegativo, postular,
