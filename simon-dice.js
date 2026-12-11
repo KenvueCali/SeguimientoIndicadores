@@ -25,9 +25,20 @@
       .sd-ghost{background:#202d48!important;border:1px solid #405170!important;color:#d9e5fa!important}
       .sd-hint{padding:10px 12px;border:1px dashed #526487;border-radius:10px;color:#cbd8ef;margin:7px 0;background:#111b30}
       .sd-status{min-height:24px;color:#9fe9d5;font-weight:750;margin-top:9px}.sd-error{color:#ff9baf}
-      .sd-admin-stage{border:1px solid #344563;border-radius:14px;padding:14px;margin:12px 0;background:#111b30}
-      .sd-admin-stage label{display:block;color:#aebdd6;font-size:.84rem;font-weight:750;margin-top:8px}
-      .sd-admin-stage textarea{min-height:86px}
+      .sd-admin-stage{border:1px solid #344563;border-radius:14px;padding:16px;margin:12px 0;background:#111b30}
+      .sd-admin-stage label{display:block;color:#aebdd6;font-size:.84rem;font-weight:750;margin-top:10px}
+      .sd-admin-stage textarea{min-height:76px}
+      .sd-admin-section{border:1px solid #344563;border-radius:15px;margin:12px 0;background:#101a2e;overflow:hidden}
+      .sd-admin-section>summary{cursor:pointer;list-style:none;padding:15px 17px;font-weight:850;color:#f4f7ff;display:flex;gap:10px;align-items:center}
+      .sd-admin-section>summary::-webkit-details-marker{display:none}
+      .sd-admin-section>summary:after{content:"＋";margin-left:auto;color:#8de8dc;font-size:1.15rem}
+      .sd-admin-section[open]>summary:after{content:"−"}
+      .sd-admin-section[open]>summary{border-bottom:1px solid #344563;background:#17233b}
+      .sd-admin-section-body{padding:15px 17px}
+      .sd-admin-help{color:#9fb0ca;font-size:.84rem;line-height:1.5;margin:5px 0 12px}
+      .sd-admin-summary{padding:12px 14px;border-radius:12px;background:#0b1427;border:1px solid #344563;color:#c6d4e9;font-size:.86rem;line-height:1.55}
+      .sd-admin-question-title{font-size:.88rem;color:#dce7f7;font-weight:800}
+      @media(max-width:650px){.sd-admin-section>summary{padding:13px}.sd-admin-section-body{padding:12px}.sd-admin-stage{padding:12px}}
       .sd-complete{text-align:center;padding:30px 10px}.sd-complete strong{font-size:2rem;color:#9df3d8;display:block}
       @media(max-width:560px){.sd-shell{border-radius:15px;padding:14px}.sd-track{gap:4px}.sd-panel{padding:14px}.sd-question-row{grid-template-columns:1fr!important}.sd-admin-stage>.row{align-items:flex-start;flex-wrap:wrap}.sd-admin-stage>.row .row{flex-wrap:wrap}}
     `;
