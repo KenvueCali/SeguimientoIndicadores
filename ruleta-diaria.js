@@ -44,6 +44,7 @@
    await new Promise(r=>setTimeout(r,4300));
    S.userState=await rpc('ruleta_mi_estado',{p_ced:S.user.ced,p_clave:S.user.clave});
    S.spinning=false;renderUser();
+   await window.refreshKingoData?.();
   }catch(e){
    S.spinning=false;fail(e);
    try{S.userState=await rpc('ruleta_mi_estado',{p_ced:S.user.ced,p_clave:S.user.clave});renderUser();}catch(_){}
@@ -80,7 +81,7 @@
  function editChallenge(id){S.editChallenge=id;renderAdmin();}
  async function publish(){try{await rpc('ruleta_admin_publicar',{p_admin:S.admin});alert('Jornada publicada.');await refreshAdmin();}catch(e){fail(e);}}
  async function pause(v){try{await rpc('ruleta_admin_pausar',{p_admin:S.admin,p_pausar:v,p_motivo:v?'Pausa solicitada por el administrador':null});alert(v?'Ruleta pausada.':'Ruleta reanudada.');await refreshAdmin();}catch(e){fail(e);}}
- async function resolveChallenge(id,approve){try{await rpc('ruleta_admin_reto_resolver',{p_admin:S.admin,p_reto_asignado:id,p_aprobar:approve,p_feedback:$('rd-fb-'+id)?.value||''});alert(approve?'Reto aprobado.':'Reto rechazado.');await refreshAdmin();}catch(e){fail(e);}}
+ async function resolveChallenge(id,approve){try{await rpc('ruleta_admin_reto_resolver',{p_admin:S.admin,p_reto_asignado:id,p_aprobar:approve,p_feedback:$('rd-fb-'+id)?.value||''});alert(approve?'Reto aprobado.':'Reto rechazado.');await window.refreshKingoData?.();await refreshAdmin();}catch(e){fail(e);}}
  window.ruletaUsuarioHtml=userHtml;window.ruletaUserInit=userInit;window.ruletaUserSpin=spin;window.ruletaEnviarReto=submitChallenge;
  window.ruletaAdminHtml=adminHtml;window.ruletaAdminInit=adminInit;window.ruletaGuardarConfig=saveConfig;window.ruletaGuardarPremio=savePrize;
  window.ruletaLimpiarPremio=clearPrize;window.ruletaEditarPremio=editPrize;window.ruletaGuardarReto=saveChallenge;window.ruletaLimpiarReto=clearChallenge;
