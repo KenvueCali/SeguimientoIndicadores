@@ -4,7 +4,7 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const ctx=()=>window.getSalaJuegosContext?.();
   const rpc=(name,args)=>window.rpc(name,args);
-  let userState=null,adminState=null,editLevelId=null,game=null,saveTimer=null,saveInFlight=Promise.resolve();
+  let userState=null,adminState=null,adminRequests=[],editLevelId=null,game=null,saveTimer=null,saveInFlight=Promise.resolve();
   function styles(){
     if($('rp-styles'))return;
     const s=document.createElement('style');s.id='rp-styles';
@@ -182,8 +182,8 @@
       const result=await rpc('rompecabezas_finalizar',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:game.attempt_id,p_solucion:game.slotToPiece});
       await loadUser();
       const earned=Number(result.points_earned||0),today=Number(userState?.points_today||0),remaining=Number(userState?.daily_points_remaining??100);
-      const rewardMessage=result.already_completed?'Este nivel ya estaba completado; no se repitió la recompensa.':remaining===0?'Alcanzaste el máximo diario de 100 puntos. Puedes seguir jugando, pero las recompensas se reactivan mañana.':'Hoy llevas '+today+' de 100 puntos diarios. Te quedan '+remaining+' puntos disponibles.';
-      if(root)root.innerHTML='<div class="card" style="text-align:center;padding:24px"><div style="font-size:3rem">🎉</div><h2>¡Excelente trabajo!</h2><p>Completaste <b>'+esc(game.level_name)+'</b>.</p><div style="font-size:2rem;font-weight:800;color:var(--teal)">+'+earned+' puntos</div><p class="mute">'+rewardMessage+'</p><button type="button" onclick="rompecabezasLoadUser()">Volver a niveles</button></div>';
+      const pending=Number(result.points_pending||0);const rewardMessage=result.already_completed?'Este nivel ya estaba completado; no se repitió la recompensa.':pending>0?'Se registró una solicitud para que el administrador revise '+pending+' puntos excedentes. Los puntos pendientes no se suman al ranking hasta su aprobación.':'Hoy llevas '+today+' de 100 puntos diarios. Te quedan '+remaining+' puntos disponibles.';
+      if(root)root.innerHTML='<div class="card" style="text-align:center;padding:24px"><div style="font-size:3rem">🎉</div><h2>¡Excelente trabajo!</h2><p>Completaste <b>'+esc(game.level_name)+'</b>.</p><div style="font-size:2rem;font-weight:800;color:var(--teal)">+'+earned+' puntos acreditados</div>'+(pending>0?'<div class="tag pendiente" style="margin:8px 0">+'+pending+' puntos pendientes de aprobación</div>':'')+'<p class="mute">'+rewardMessage+'</p><button type="button" onclick="rompecabezasLoadUser()">Volver a niveles</button></div>';
       game=null;
     }catch(e){game.completed=false;if(root)root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" onclick="rompecabezasRetryFinish()">Volver a validar</button><button type="button" class="sec" onclick="rompecabezasBack()">Volver a niveles</button>';}
   }
@@ -238,7 +238,7 @@
   function adminPanel(){
     const levels=adminState||[];
     let html='<section class="card" id="rp-admin-panel" style="border:1px solid #c6d9e7"><h2 style="margin-top:0">🧩 Administración · Rompecabezas</h2><p class="mute">Crea niveles de 4 a 900 fichas (hasta 30 × 30), define los puntos y carga imágenes para que el sistema elija una al azar en cada partida. En niveles grandes, usa imágenes de alta resolución.</p>';
-    html+='<details open style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">1. Crear o editar niveles</summary><div style="padding:8px 0"><input id="rp-level-id" type="hidden" value="'+(editLevelId||'')+'"><div class="row" style="align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:180px"><label>Nombre del nivel</label><input id="rp-level-name" maxlength="70" placeholder="Ej. Nivel inicial"></div><div style="width:100px"><label>Orden</label><input id="rp-level-order" type="number" min="1" value="'+(levels.length+1)+'"></div><div style="width:140px"><label>Cantidad de fichas</label><select id="rp-level-pieces">'+Array.from({length:29},(_,i)=>(i+2)*(i+2)).map(n=>'<option value="'+n+'" '+(n===9?'selected':'')+'>'+n+' fichas ('+Math.sqrt(n)+' × '+Math.sqrt(n)+')'+(n>=400&&n<625?' · Avanzado':n>=625?' · Experto':'')+'</option>').join('')+'</select></div><div style="width:120px"><label>Puntos</label><input id="rp-level-points" type="number" min="0" max="1000" value="5"></div><button type="button" onclick="rompecabezasAdminSaveLevel()">Guardar nivel</button><button type="button" class="sec" onclick="rompecabezasAdminResetLevel()">Limpiar</button></div></div></details>';
+    html+='<details open style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">1. Crear o editar niveles</summary><div style="padding:8px 0"><input id="rp-level-id" type="hidden" value="'+(editLevelId||'')+'"><div class="row" style="align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:180px"><label>Nombre del nivel</label><input id="rp-level-name" maxlength="70" placeholder="Ej. Nivel inicial"></div><div style="width:100px"><label>Orden</label><input id="rp-level-order" type="number" min="1" value="'+(levels.length+1)+'"></div><div style="width:140px"><label>Cantidad de fichas</label><select id="rp-level-pieces" onchange="rompecabezasAdminSuggestPoints()">'+Array.from({length:29},(_,i)=>(i+2)*(i+2)).map(n=>'<option value="'+n+'" '+(n===9?'selected':'')+'>'+n+' fichas ('+Math.sqrt(n)+' × '+Math.sqrt(n)+')'+(n>=400&&n<625?' · Avanzado':n>=625?' · Experto':'')+'</option>').join('')+'</select></div><div style="width:120px"><label>Puntos</label><input id="rp-level-points" type="number" min="0" max="1000" value="5"></div><button type="button" onclick="rompecabezasAdminSaveLevel()">Guardar nivel</button><button type="button" class="sec" onclick="rompecabezasAdminResetLevel()">Limpiar</button></div></div></details>';
     html+='<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">2. Cargar imágenes para un nivel</summary><div style="padding:8px 0"><label>Selecciona el nivel</label><select id="rp-image-level">'+levels.map(l=>'<option value="'+l.id+'">'+esc(l.name)+' · '+l.pieces+' fichas</option>').join('')+'</select><p class="mute">Para niveles básicos: 1600 × 1000 px o más. Para niveles de 400 a 900 fichas: recomendado 3000 × 2000 px o más. La imagen se optimiza automáticamente.</p><input id="rp-image-files" type="file" accept="image/png,image/jpeg,image/webp" multiple onchange="rompecabezasAdminUpload(this.files)"><p class="mute" id="rp-image-status">Puedes seleccionar varias imágenes a la vez.</p></div></details>';
     html+='<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:800;padding:8px 0">3. Niveles e imágenes publicadas ('+levels.length+')</summary><div style="padding:8px 0">';
     if(!levels.length)html+='<p class="mute">Aún no hay niveles.</p>';
@@ -247,16 +247,25 @@
       (l.images||[]).forEach(im=>{html+='<div class="rp-admin-image"><img src="'+im.preview+'" alt=""><div style="flex:1"><b>'+esc(im.name)+'</b><div class="mute">'+(im.active?'Activa':'Oculta')+'</div></div><button type="button" class="sec" onclick="rompecabezasAdminToggleImage(\''+im.id+'\','+(!im.active)+')">'+(im.active?'Ocultar':'Activar')+'</button><button type="button" class="sec" onclick="rompecabezasAdminDeleteImage(\''+im.id+'\')">Eliminar</button></div>';});
       html+='</div>';
     });
+    html+='</div></details>';
+    const pendingCount=adminRequests.filter(r=>r.estado==='pendiente').length;
+    html+='<details style="margin:12px 0" '+(pendingCount?'open':'')+'><summary style="cursor:pointer;font-weight:800;padding:8px 0">4. Solicitudes de puntos excedentes ('+pendingCount+' pendientes)</summary><div style="padding:8px 0"><p class="mute">El sistema acredita automáticamente hasta 100 puntos diarios. El excedente queda pendiente y no entra al ranking hasta su aprobación.</p>';
+    if(!adminRequests.length)html+='<p class="mute">Todavía no hay solicitudes.</p>';
+    adminRequests.forEach(r=>{const pending=r.estado==='pendiente';html+='<div style="padding:12px 0;border-top:1px solid var(--line)"><div class="row"><div><b>'+esc(r.nombre)+' · '+esc(r.nivel)+'</b><div class="mute">'+esc(r.cedula)+' · '+Number(r.piezas)+' piezas · '+new Date(r.creada_en).toLocaleString('es-CO')+'</div></div><span class="tag '+(pending?'pendiente':r.estado==='aprobada'?'aceptada':'rechazada')+'">'+(pending?'Pendiente':r.estado==='aprobada'?'Aprobada':'Rechazada')+'</span></div><div class="row" style="margin:8px 0"><span>Prometidos: <b>'+Number(r.puntos_prometidos)+'</b></span><span>Acreditados: <b>'+Number(r.puntos_otorgados)+'</b></span><span>Pendientes: <b>'+Number(r.puntos_pendientes)+'</b></span></div>'+(pending?'<div class="row"><button type="button" data-rp-request="'+r.id+'" data-rp-approve="true">Aprobar excedente</button><button type="button" class="sec" data-rp-request="'+r.id+'" data-rp-approve="false">Rechazar</button></div>':(r.motivo_admin?'<div class="mute">Observación: '+esc(r.motivo_admin)+'</div>':'')+'<div class="mute">Resuelta por '+esc(r.resuelta_por||'administrador')+'</div>')+'</div>';});
     html+='</div></details></section>';
     return html;
   }
   async function loadAdmin(){
     const c=ctx();if(!c?.S?.a)return;
     adminState=await rpc('rompecabezas_admin_estado',{p_admin:c.S.clave});
+    try{adminRequests=await rpc('rompecabezas_admin_solicitudes_estado',{p_admin:c.S.clave})||[];}catch(e){adminRequests=[];console.warn('No se pudieron cargar solicitudes de puntos de rompecabezas',e);}
     const host=$('sj-admin-content');if(!host)return;
     const old=$('rp-admin-panel');if(old)old.outerHTML=adminPanel();else host.insertAdjacentHTML('beforeend',adminPanel());
+    host.querySelectorAll('[data-rp-request]').forEach(b=>b.addEventListener('click',()=>resolveRequest(b.dataset.rpRequest,b.dataset.rpApprove==='true')));
     if(editLevelId){const l=adminState.find(x=>x.id===editLevelId);if(l){$('rp-level-id').value=l.id;$('rp-level-name').value=l.name;$('rp-level-order').value=l.order;$('rp-level-pieces').value=l.pieces;$('rp-level-points').value=l.points;}}
   }
+  function suggestPoints(){const pieces=Number($('rp-level-pieces')?.value)||4;const points=pieces<=36?5:pieces<=100?10:pieces<=225?20:pieces<=400?35:pieces<=576?50:75;const field=$('rp-level-points');if(field&&!editLevelId)field.value=String(points);}
+  async function resolveRequest(id,approve){const c=ctx();if(!c?.S?.a||!c.S.clave)return;const reason=prompt(approve?'Observación opcional para aprobar el excedente:':'Motivo del rechazo:','');if(reason===null)return;if(!approve&&!reason.trim()){alert('Indica el motivo del rechazo para dejar trazabilidad.');return;}try{await rpc('rompecabezas_admin_solicitud_resolver',{p_admin:c.S.clave,p_solicitud:id,p_aprobar:approve,p_motivo:reason.trim()||null});await loadAdmin();alert(approve?'Excedente aprobado y acreditado.':'Solicitud rechazada.');}catch(e){alert(e.message);}}
   async function saveLevel(){
     const c=ctx(),id=$('rp-level-id')?.value||null,name=$('rp-level-name')?.value.trim(),order=Number($('rp-level-order')?.value),pieces=Number($('rp-level-pieces')?.value),points=Number($('rp-level-points')?.value);
     if(!name||name.length<2||!Number.isInteger(order)||order<1||!Number.isInteger(pieces)||pieces<4||pieces>900||!Number.isInteger(Math.sqrt(pieces))||!Number.isInteger(points)||points<0||points>1000){alert('Revisa el nombre, orden, cantidad de fichas (cuadrado entre 4 y 900) y puntos del nivel.');return;}
@@ -317,6 +326,7 @@
     rompecabezasLoadUser:loadUser,rompecabezasBack:back,rompecabezasRetryFinish:retryFinish,rompecabezasShowReference:showReference,rompecabezasUseHint:useHint,
     rompecabezasAdminSaveLevel:saveLevel,rompecabezasAdminEditLevel:editLevel,rompecabezasAdminResetLevel:resetLevel,
     rompecabezasAdminToggleLevel:toggleLevel,rompecabezasAdminDeleteLevel:deleteLevel,rompecabezasAdminUpload:uploadImages,
-    rompecabezasAdminToggleImage:toggleImage,rompecabezasAdminDeleteImage:deleteImage
+    rompecabezasAdminToggleImage:toggleImage,rompecabezasAdminDeleteImage:deleteImage,
+    rompecabezasAdminSuggestPoints:suggestPoints,rompecabezasAdminResolveRequest:resolveRequest
   });
 })();
