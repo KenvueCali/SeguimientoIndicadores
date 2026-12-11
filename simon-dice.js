@@ -127,7 +127,17 @@
         const preguntas=Array.from(card.querySelectorAll('[data-sd-question]')).map(row=>({pregunta:row.querySelector('[data-q="pregunta"]')?.value.trim()||'',respuesta:row.querySelector('[data-q="respuesta"]')?.value.trim()||''})).filter(q=>q.pregunta||q.respuesta);
         return{titulo:val('titulo').trim(),objetivo:val('objetivo').trim(),pistas:val('pistas').split('\n').map(x=>x.trim()).filter(Boolean),preguntas};
       });
-      const cfg={titulo:$('sd-title-admin')?.value.trim(),introduccion:$('sd-intro-admin')?.value||'',puntos:Number($('sd-points-admin')?.value),activo:!!$('sd-active-admin')?.checked,etapas};
+      const cfg={titulo:$('sd-title-admin')?.value.trim(),introduccion:$('sd-intro-admin')?.value.trim()||'',puntos:Number($('sd-points-admin')?.value),activo:!!$('sd-active-admin')?.checked,etapas};
+      if(!cfg.titulo)throw new Error('Escribe el nombre del desafío.');
+      if(!Number.isInteger(cfg.puntos)||cfg.puntos<0||cfg.puntos>100000)throw new Error('Define una recompensa válida entre 0 y 100000 puntos.');
+      if(!etapas.length)throw new Error('Agrega al menos un objetivo / checkpoint.');
+      for(let i=0;i<etapas.length;i++){
+        const e=etapas[i];
+        if(!e.titulo)throw new Error('Completa el nombre del objetivo '+(i+1)+'.');
+        if(!e.objetivo)throw new Error('Describe qué debe lograr el usuario en el objetivo '+(i+1)+'.');
+        if(!e.preguntas.length)throw new Error('Agrega al menos una pregunta al objetivo '+(i+1)+'.');
+        if(e.preguntas.some(q=>!q.pregunta||!q.respuesta))throw new Error('Completa la pregunta y su respuesta correcta en el objetivo '+(i+1)+'.');
+      }
       await rpc('simon_dice_admin_guardar',{p_admin:c.S.clave,p_config:cfg});
       await loadAdmin();const savedStatus=$('sd-admin-status');if(savedStatus)savedStatus.textContent='Configuración guardada. La nueva versión del desafío ya está lista.';
     }catch(e){if(status){status.textContent=e.message;status.classList.add('sd-error');}if(button){button.disabled=false;button.textContent='Reintentar guardado';}}
