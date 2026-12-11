@@ -21,6 +21,7 @@ create table if not exists public.stop_solicitudes_puntos (
 );
 create index if not exists stop_solicitudes_puntos_fecha_idx on public.stop_solicitudes_puntos(cedula,fecha_local);
 create index if not exists stop_solicitudes_puntos_estado_idx on public.stop_solicitudes_puntos(estado,creada_en desc);
+create index if not exists stop_solicitudes_puntos_partida_idx on public.stop_solicitudes_puntos(partida_id);
 alter table public.stop_solicitudes_puntos enable row level security;
 revoke all on public.stop_solicitudes_puntos from anon, authenticated;
 
