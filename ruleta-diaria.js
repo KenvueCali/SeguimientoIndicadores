@@ -30,8 +30,9 @@
   const state=S.userState,last=(state.spins||[]).slice(-1)[0];
   const extraFrom=state.extra_spin_available&&last?last.id:null;
   const pendingKey='kingo_ruleta_pending_'+S.user.ced+'_'+state.fecha_local;
-  let key=sessionStorage.getItem(pendingKey);
-  if(!key){key=crypto.randomUUID();sessionStorage.setItem(pendingKey,key);}
+  let pending=null;try{pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');}catch(_){}
+  if(!pending||pending.prior!==extraFrom){pending={key:crypto.randomUUID(),prior:extraFrom};sessionStorage.setItem(pendingKey,JSON.stringify(pending));}
+  const key=pending.key;
   S.spinning=true;const b=$('rd-spin');if(b){b.disabled=true;b.textContent='La ruleta está girando…';}
   try{
    const res=await rpc('ruleta_girar',{p_ced:S.user.ced,p_clave:S.user.clave,p_idempotency:key,p_giro_extra_de:extraFrom});
