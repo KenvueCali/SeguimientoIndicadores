@@ -15,9 +15,10 @@
       <b>Elige tu juego</b>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:9px">
         <button type="button" data-kg-game="flappy" class="sec" onclick="salaJuegosSelectGame('flappy')">🐤 Flappy Bird</button>
-        <button type="button" data-kg-game="dibujo" class="sec" onclick="salaJuegosSelectGame('dibujo')">✏️ Dibuja y Adivina</button>
+        <button type="button" data-kg-game="dibujo" class="sec" onclick="salaJuegosSelectGame('dibujo')">✏️ Dibuja y Adivina</button><button type="button" data-kg-game="simon" class="sec" onclick="salaJuegosSelectGame('simon')">⚡ Simón Dice</button>
       </div>
     </div>
+    <section id="sj-game-simon" hidden style="margin-top:12px"><div id="sd-user-root"></div></section>
     <section id="sj-game-flappy">
     <div class="card" style="background:linear-gradient(130deg,#153a57,#176b70);color:#fff;border:0;padding:22px">
       <div class="row"><div><div style="font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;opacity:.8">Sala de juegos · Juego 01</div><h2 style="font-size:1.8rem;margin:4px 0;color:#fff">🐤 Flappy Bird</h2><p style="margin:0;color:#d8f3f0">¡Vuela entre las tuberías y supera tu última partida!</p></div><div style="font-size:3rem">🏆</div></div>
