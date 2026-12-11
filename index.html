@@ -4245,9 +4245,30 @@ function editarMisionAdmin(id){
  document.getElementById('me-personas-'+id).style.display=m.asignacion_tipo==='algunos'?'block':'none';
 }
 async function guardarEdicionMision(id){
- const el=k=>document.getElementById('me-'+k+'-'+id),titulo=el('tit').value.trim(),puntos=Number(el('pts').value),inicio=el('ini').value?new Date(el('ini').value).toISOString():null,fin=el('fin').value?new Date(el('fin').value).toISOString():null,tipo=el('asig').value,cedulas=tipo==='algunos'?Array.from(document.querySelectorAll('.me-ced-'+Number(id)+':checked')).map(x=>String(x.value)):[];
+ const el=k=>document.getElementById('me-'+k+'-'+id),titulo=el('tit').value.trim(),descripcion=el('desc').value,puntos=Number(el('pts').value),inicio=el('ini').value?new Date(el('ini').value).toISOString():null,fin=el('fin').value?new Date(el('fin').value).toISOString():null,tipo=el('asig').value,cedulas=tipo==='algunos'?Array.from(document.querySelectorAll('.me-ced-'+Number(id)+':checked')).map(x=>String(x.value)):[];
  if(!titulo||!Number.isInteger(puntos)||puntos<=0){alert('Ingresa un nombre y puntos mayores a cero.');return;}if(inicio&&fin&&new Date(fin)<=new Date(inicio)){alert('La fecha de fin debe ser posterior al inicio.');return;}if(tipo==='algunos'&&!cedulas.length){alert('Selecciona al menos una persona.');return;}
- try{await rpc('admin_editar_mision',{p_admin:S.clave,p_mision_id:Number(id),p_titulo:titulo,p_descripcion:el('desc').value,p_puntos:puntos,p_fecha_inicio:inicio,p_fecha_limite:fin,p_obligatoria:el('oblig').checked,p_asignacion_tipo:tipo,p_asignados_cedulas:cedulas,p_insignia_nombre:el('nom').value,p_insignia_icono:el('ico').value,p_dificultad:el('dif').value});await syncState({silent:false,allowNotif:false});broadcastEvent('mision_actualizada',{mision_id:Number(id),titulo});notify('Misión actualizada','Los cambios están guardados. Las entregas y aprobaciones se conservaron.','success');drawAdmin();}catch(e){alert('No se pudo actualizar: '+e.message);}
+ const btn=el('tit')?.closest('.card')?.querySelector('button[onclick^="guardarEdicionMision"]');
+ if(btn){btn.disabled=true;btn.textContent='Guardando…';}
+ try{
+  const saved=await rpc('admin_editar_mision',{p_admin:S.clave,p_mision_id:Number(id),p_titulo:titulo,p_descripcion:descripcion,p_puntos:puntos,p_fecha_inicio:inicio,p_fecha_limite:fin,p_obligatoria:el('oblig').checked,p_asignacion_tipo:tipo,p_asignados_cedulas:cedulas,p_insignia_nombre:el('nom').value,p_insignia_icono:el('ico').value,p_dificultad:el('dif').value});
+  if(!saved||Number(saved.id)!==Number(id))throw new Error('El servidor no confirmó la actualización de esta misión.');
+  // Vuelve a leer directamente desde la base de datos. No dependemos de
+  // syncState, que puede estar ocupado por una actualización en segundo plano.
+  const raw=await rpc('listar_misiones',{p_admin:S.clave,p_ced:null})||[];
+  const fresh=enrichMisiones(raw);
+  const persisted=fresh.find(m=>Number(m.id)===Number(id));
+  if(!persisted)throw new Error('La misión se actualizó, pero no apareció al consultar nuevamente la base de datos. Recarga y revisa antes de repetir.');
+  const same=(persisted.titulo||persisted.nombre)===titulo
+    && String(persisted.descripcion||'')===String(descripcion||'')
+    && Number(persisted.puntos)===puntos
+    && (persisted.dificultad||'facil')===el('dif').value;
+  if(!same)throw new Error('La base de datos no devolvió todos los cambios solicitados. No vuelvas a guardar repetidamente; revisa la misión.');
+  MISIONES=fresh;
+  lastSignature=buildSignature(D,H,MISIONES,VALIDACIONES_INC,MISIONES_PROPUESTAS);
+  broadcastEvent('mision_actualizada',{mision_id:Number(id),titulo});
+  notify('Misión actualizada','Los cambios fueron guardados y verificados en la base de datos. Las entregas y aprobaciones existentes se conservaron.','success');
+  drawAdmin();
+ }catch(e){if(btn){btn.disabled=false;btn.textContent='Guardar cambios';}alert('No se pudo confirmar la actualización: '+e.message);}
 }
 async function verHistorialMision(id){
  const host=document.getElementById('mision-historial-'+Number(id));if(!host)return;host.innerHTML='<div class="card mute">Consultando historial…</div>';
