@@ -1669,12 +1669,14 @@ async function loginCreador(){
 }
 
 async function load(){
+  const loginButtons = app.querySelectorAll('#go,#adm,#cre');
+  loginButtons.forEach(b=>{b.disabled=true;b.dataset.originalText=b.textContent;b.textContent='Cargando…'});
   try{
+    // Primero valida credenciales y obtiene el panel esencial. No esperes a que
+    // terminen historial, incentivos, misiones y demás módulos secundarios.
     if(S.a){
       D = await rpc('admin_panel',{p_admin:S.clave});
       D = await enriquecerAvatares(D);
-      try{F=await rpc('admin_fechas',{p_admin:S.clave})}catch(e){F=null}
-      try{G=await rpc('admin_detalle',{p_admin:S.clave})}catch(e){G=null}
     }else{
       D = await rpc('mi_panel',{p_ced:S.ced,p_clave:S.clave});
       D = await enriquecerAvatares(D);
@@ -1683,12 +1685,27 @@ async function load(){
         throw new Error('Esta cuenta no tiene perfil de creador de misiones. Pídele al administrador que te lo asigne.');
       }
       delete S.quiereCreador;
-      try{H=await rpc('mi_historial',{p_ced:S.ced,p_clave:S.clave})}catch(e){H=null}
     }
     aplicarCorteMensual();
-    await loadExtras();
-    lastSignature = buildSignature(D, H, MISIONES, VALIDACIONES_INC, MISIONES_PROPUESTAS);
     safeWriteJSON(sessionStorage,'s',S);
+    draw();
+
+    // El usuario ya puede entrar y consultar su panel mientras cargan los
+    // complementos. Un fallo secundario no debe expulsarlo ni borrar su sesión.
+    const extras = [];
+    if(S.a){
+      extras.push((async()=>{try{F=await rpc('admin_fechas',{p_admin:S.clave})}catch(e){F=null}})());
+      extras.push((async()=>{try{G=await rpc('admin_detalle',{p_admin:S.clave})}catch(e){G=null}})());
+    }else{
+      extras.push((async()=>{try{H=await rpc('mi_historial',{p_ced:S.ced,p_clave:S.clave})}catch(e){H=null}})());
+    }
+    extras.push((async()=>{
+      try{await loadExtras()}
+      catch(e){console.warn('No se pudieron cargar algunos módulos complementarios:',e)}
+    })());
+    await Promise.all(extras);
+    if(!S)return;
+    lastSignature = buildSignature(D, H, MISIONES, VALIDACIONES_INC, MISIONES_PROPUESTAS);
     draw();
     setupRealtime();
     startPolling();
