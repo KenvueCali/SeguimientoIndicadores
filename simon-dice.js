@@ -29,7 +29,7 @@
       .sd-admin-stage label{display:block;color:#aebdd6;font-size:.84rem;font-weight:750;margin-top:8px}
       .sd-admin-stage textarea{min-height:86px}
       .sd-complete{text-align:center;padding:30px 10px}.sd-complete strong{font-size:2rem;color:#9df3d8;display:block}
-      @media(max-width:560px){.sd-shell{border-radius:15px;padding:14px}.sd-track{gap:4px}.sd-panel{padding:14px}}
+      @media(max-width:560px){.sd-shell{border-radius:15px;padding:14px}.sd-track{gap:4px}.sd-panel{padding:14px}.sd-question-row{grid-template-columns:1fr!important}.sd-admin-stage>.row{align-items:flex-start;flex-wrap:wrap}.sd-admin-stage>.row .row{flex-wrap:wrap}}
     `;
     document.head.appendChild(s);
   };
@@ -108,7 +108,7 @@
   window.simonDiceRemoveStage=function(btn){const card=btn.closest('[data-sd-stage]');if(card&&!confirm('¿Eliminar este checkpoint y sus preguntas?'))return;card?.remove();document.querySelectorAll('[data-sd-stage]').forEach((el,i)=>{const h=el.querySelector('.row b');if(h)h.textContent='Checkpoint '+(i+1);});};
   window.simonDiceMoveStage=function(btn,delta){const card=btn.closest('[data-sd-stage]'),list=$('sd-stage-list');if(!card||!list)return;const cards=Array.from(list.querySelectorAll('[data-sd-stage]')),i=cards.indexOf(card),target=cards[i+delta];if(!target)return;if(delta<0)list.insertBefore(card,target);else list.insertBefore(target,card);list.querySelectorAll('[data-sd-stage]').forEach((el,n)=>{const h=el.querySelector('.row b');if(h)h.textContent='Checkpoint '+(n+1);});};
   window.simonDiceSaveAdmin=async function(){
-    if(Number(admin?.version||1)>1&&!confirm('Al guardar una nueva versión, el progreso actual de todos los participantes se reiniciará para mantener la validez de las preguntas y checkpoints. ¿Deseas continuar?'))return;
+    if(Number(admin?.version||1)>1&&!confirm('Vas a publicar una nueva versión del reto. Por seguridad, el avance del reto anterior se reiniciará para todos los participantes. ¿Deseas continuar?')){const st=$('sd-admin-status');if(st)st.textContent='No se guardaron cambios. Puedes seguir editando los checkpoints.';return;}
     const c=context(),status=$('sd-admin-status'),button=$('sd-save-admin');if(button){button.disabled=true;button.textContent='Guardando…';}if(status)status.textContent='Validando configuración…';
     try{
       const etapas=Array.from(document.querySelectorAll('[data-sd-stage]')).map(card=>{
