@@ -115,7 +115,7 @@
       });
       const cfg={titulo:$('sd-title-admin')?.value.trim(),introduccion:$('sd-intro-admin')?.value||'',puntos:Number($('sd-points-admin')?.value),activo:!!$('sd-active-admin')?.checked,etapas};
       await rpc('simon_dice_admin_guardar',{p_admin:c.S.clave,p_config:cfg});
-      if(status)status.textContent='Configuración guardada. La nueva versión del desafío ya está lista.';await loadAdmin();
+      await loadAdmin();const savedStatus=$('sd-admin-status');if(savedStatus)savedStatus.textContent='Configuración guardada. La nueva versión del desafío ya está lista.';
     }catch(e){if(status){status.textContent=e.message;status.classList.add('sd-error');}if(button){button.disabled=false;button.textContent='Reintentar guardado';}}
   };
   window.simonDiceRefresh=loadUser;
