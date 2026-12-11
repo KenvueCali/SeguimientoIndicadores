@@ -6,13 +6,13 @@
 <title>KinGo | Kimberly-Clark · Kenvue · Foundever</title>
 <link rel="icon" type="image/svg+xml" href="kingo-icon.svg?v=20261207-1">
 <link rel="apple-touch-icon" href="kingo-icon.svg?v=20261207-1">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f1f5fa;--card:#fff;--ink:#12345a;--mute:#61758c;--line:#d6e0ec;--teal:#087f8c;--gold:#f2b632;--coral:#d94b50;--purple:#6554a4;--kc-blue:#005a9c;--kc-deep:#003b70;--kenvue-teal:#00a6a6;--foundever-violet:#6554a4;--brand-gradient:linear-gradient(115deg,#005a9c 0%,#087f8c 58%,#6554a4 100%)}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1d31;--card:#122b45;--ink:#edf5fc;--mute:#a9bbcc;--line:#29445e}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Bricolage+Grotesque',system-ui,sans-serif;padding:18px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 'Manrope',system-ui,sans-serif;padding:18px}
 main{max-width:780px;margin:0 auto;position:relative;z-index:1}
 main.wide{max-width:1180px}
 h1,h2,h3{margin:0;line-height:1.18}
@@ -417,6 +417,28 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(max-width:1120px){.kg-layout,.kg-admin-layout{grid-template-columns:68px minmax(0,1fr);gap:10px}.kg-sidebar{padding:10px 6px}.kg-side-nav button{width:44px;height:44px}.kg-workspace .kg-home{grid-template-columns:minmax(190px,.85fr) minmax(0,1.5fr)}.kg-workspace .kg-indicators{grid-column:1/-1;position:static;max-height:none}}
 @media(max-width:760px){body{padding:7px}.kg-layout,.kg-admin-layout{grid-template-columns:1fr;gap:8px}.kg-sidebar{position:relative;top:auto;min-height:0;align-items:stretch;padding:7px 9px;border-radius:14px}.kg-side-brand{justify-content:flex-start;padding:0 2px 7px;border:0}.kg-side-mark{width:34px;height:34px;border-radius:11px}.kg-side-nav{display:flex;overflow-x:auto;gap:5px;padding:2px 0 1px;scrollbar-width:thin}.kg-side-nav button{flex:0 0 42px;width:42px;height:42px}.kg-side-nav button.active:before{left:10px;right:10px;top:auto;bottom:-4px;width:auto;height:3px}.kg-side-nav button[title]:hover:after,.kg-side-nav button[title]:focus-visible:after{display:none}.kg-topbar{padding:9px 12px;margin-bottom:8px}.kg-topbar h1{font-size:1.08rem}.kg-top-actions{gap:5px}.kg-workspace .kg-home{grid-template-columns:1fr}.kg-workspace .kg-ranking,.kg-workspace .kg-indicators{position:static;max-height:none}.kg-workspace .kg-center{order:1}.kg-workspace .kg-ranking{order:2}.kg-workspace .kg-indicators{order:3}.kg-workspace .kg-post-form{grid-template-columns:1fr}.kg-admin-section-head{padding:9px 12px}.kg-admin-workspace .row{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.kg-workspace,.kg-admin-workspace{animation:none!important}*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* KinGo editorial polish: expressive type, discreet preferences and footer metadata */
+.kg-topbar{padding:14px 18px;border-radius:18px;background:linear-gradient(112deg,rgba(255,253,249,.98),rgba(242,235,224,.94));box-shadow:0 10px 26px rgba(67,55,39,.075);position:relative;isolation:isolate;overflow:visible}
+.kg-topbar:before{content:"";position:absolute;z-index:-1;right:7%;top:-28px;width:150px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(21,157,145,.16),rgba(118,88,181,.08) 58%,transparent 72%);pointer-events:none}
+.kg-topbar h1,.kg-admin-section-head h2,.kg-workspace h2,.kg-admin-workspace h2,.kg-content h3{font-family:"Bricolage Grotesque","Manrope",sans-serif;font-weight:800;letter-spacing:-.04em}
+.kg-topbar h1{font-size:clamp(1.45rem,2vw,1.9rem);line-height:1.05}
+.kg-admin-section-head{position:relative;overflow:hidden;padding:14px 18px;border-radius:17px;box-shadow:0 8px 22px rgba(67,55,39,.07)}
+.kg-admin-section-head:after{content:"";position:absolute;right:22px;top:-34px;width:116px;height:116px;border-radius:35px;transform:rotate(28deg);background:linear-gradient(135deg,rgba(21,157,145,.11),rgba(118,88,181,.12));pointer-events:none}
+.kg-admin-section-head h2{font-size:clamp(1.4rem,2vw,1.8rem);line-height:1.05}
+.kg-content>.card,.kg-zone{box-shadow:0 9px 26px rgba(67,55,39,.065),0 1px 3px rgba(67,55,39,.035)}
+.kg-pref-details{position:relative;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.kg-pref-details>summary{list-style:none;display:grid;place-items:center;width:40px;height:40px;border:1px solid #e5ddd1;border-radius:13px;background:#f5f0e8;color:#53635c;cursor:pointer;font-size:1.05rem}
+.kg-pref-details>summary::-webkit-details-marker{display:none}
+.kg-pref-details[open]>summary{background:#e5f1eb;border-color:#c9e1d5;color:#315f70}
+.kg-pref-panel{position:absolute;right:0;top:48px;z-index:500;min-width:min(310px,calc(100vw - 30px));padding:14px;border:1px solid #e5ddd1;border-radius:15px;background:#fffdf9;box-shadow:0 16px 40px rgba(40,61,59,.18)}
+.kg-pref-panel label{font-size:.8rem;font-weight:700}
+.kg-pref-panel .kg-pref-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.kg-pref-panel .kg-pref-note{font-size:.7rem;color:#8b948d;margin:8px 0 0}
+.upd{margin:14px 2px 2px;padding:7px 10px;border:0;border-top:1px solid rgba(112,96,73,.10);border-radius:0;background:transparent;color:#a0a69f;font-size:.68rem;display:flex;justify-content:space-between;align-items:center;gap:10px;opacity:.78}
+.upd b{font-weight:700;color:#8c968e}.upd button{font-size:.68rem;color:#929b93;border-color:#e7e1d8;padding:4px 8px}
+@media(max-width:760px){.kg-topbar{padding:11px 13px}.kg-pref-panel{right:-44px}.kg-admin-section-head:after{right:5px}}
+
 </style>
 </head>
 <body>
@@ -650,21 +672,22 @@ function toggleNotificationSound(enabled){
   const settings = getNotificationSoundSettings();
   settings.enabled = !!enabled;
   saveNotificationSoundSettings(settings);
-  drawUser();
+  const slider=document.getElementById('notif-volume');
+  if(slider) slider.disabled=!settings.enabled;
+  const state=document.getElementById('notif-sound-state');
+  if(state) state.textContent=settings.enabled?'Activado':'Desactivado';
 }
 function notificationSoundControls(){
   const settings = getNotificationSoundSettings();
-  return `<details class="card" style="margin:0 0 12px;padding:10px 14px">
-    <summary style="cursor:pointer;font-weight:700">🔊 Ajustes de sonido de notificaciones</summary>
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
-      <label style="display:flex;align-items:center;gap:7px;margin:0"><input type="checkbox" style="width:auto;margin:0" ${settings.enabled?'checked':''} onchange="toggleNotificationSound(this.checked)"> Activar sonidos</label>
-      <label for="notif-volume" style="margin:0">Volumen</label>
-      <input id="notif-volume" type="range" min="0" max="100" step="5" value="${settings.volume}" style="width:min(220px,45vw);margin:0" ${settings.enabled?'':'disabled'} oninput="setNotificationVolume(this.value)">
-      <b id="notif-volume-label">${settings.volume}%</b>
-      <button type="button" class="sec" style="padding:6px 10px" onclick="playTone('info')">Probar</button>
-    </div>
-    <p class="mute" style="margin:7px 0 0">El ajuste se guarda en este navegador y solo afecta los sonidos de tus notificaciones.</p>
-  </details>`;
+  return `<details class="kg-pref-details" aria-label="Preferencias de notificaciones">
+    <summary title="Preferencias de notificaciones" aria-label="Preferencias de notificaciones">⚙</summary>
+    <div class="kg-pref-panel"><b>Preferencias de notificaciones</b>
+      <div class="kg-pref-row" style="margin-top:12px"><label for="notif-sound-toggle">Sonidos de alerta</label><span id="notif-sound-state" class="mute" style="font-size:.72rem">${settings.enabled?'Activado':'Desactivado'}</span></div>
+      <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="notif-sound-toggle" type="checkbox" style="width:auto;margin:0" ${settings.enabled?'checked':''} onchange="toggleNotificationSound(this.checked)"> Activar sonidos</label>
+      <div class="kg-pref-row"><label for="notif-volume">Nivel de sonido</label><b id="notif-volume-label">${settings.volume}%</b></div>
+      <input id="notif-volume" type="range" min="0" max="100" step="5" value="${settings.volume}" style="width:100%" ${settings.enabled?'':'disabled'} oninput="setNotificationVolume(this.value)">
+      <button type="button" class="sec" style="padding:6px 10px;width:100%" onclick="playTone('info')">Probar sonido</button>
+      <p class="kg-pref-note">Se guarda en este navegador y solo afecta tus alertas sonoras.</p></div></details>`;
 }
 function playMisionTone(type){
   // Sonidos exclusivos de misiones (distintos al resto de notificaciones)
@@ -2934,10 +2957,9 @@ function drawUser(){
   <div class="kg-layout">
     ${navUser}
     <section class="kg-workspace">
-      <header class="kg-topbar"><div><span class="kg-eyebrow">KINGO · FOUNDEVER EXPERIENCE</span><h1>${esc(({home:'Tu espacio KinGo',dashboard:'Mi progreso',misiones:'Misiones e insignias',juegos:'Sala de juegos',calendario:'Calendario',dias:'Mi día a día',resultados:'Premios e incentivos',postular:'Atención increíble',novedades:'Novedades',negativos:'Conducta',avatar:'Mi avatar'})[userTab]||'Tu espacio KinGo')}</h1><p>Hola, ${esc(nombreUsr.split(' ')[0])} · ${esc(mesAct)}</p></div><div class="kg-top-actions">${rtBadgeHtml()}<button type="button" class="kg-logout" aria-label="Cerrar sesión" title="Cerrar sesión" onclick="out()">↗</button></div></header>
-      ${updTxt()}
-      ${notificationSoundControls()}
+      <header class="kg-topbar"><div><span class="kg-eyebrow">KINGO · FOUNDEVER EXPERIENCE</span><h1>${esc(({home:'Tu espacio KinGo',dashboard:'Mi progreso',misiones:'Misiones e insignias',juegos:'Sala de juegos',calendario:'Calendario',dias:'Mi día a día',resultados:'Premios e incentivos',postular:'Atención increíble',novedades:'Novedades',negativos:'Conducta',avatar:'Mi avatar'})[userTab]||'Tu espacio KinGo')}</h1><p>Hola, ${esc(nombreUsr.split(' ')[0])} · ${esc(mesAct)}</p></div><div class="kg-top-actions">${rtBadgeHtml()}${notificationSoundControls()}<button type="button" class="kg-logout" aria-label="Cerrar sesión" title="Cerrar sesión" onclick="out()">↗</button></div></header>
       <div class="kg-content">${cuerpoUser}</div>
+      ${updTxt()}
     </section>
   </div>`;
   if(userTab==='juegos'){window.salaJuegosSelectGame?.(window.kingoSalaJuegosSeleccion||'flappy');}else{window.kingoDibujoPause?.();window.salaJuegosPauseIfRunning?.();}
@@ -4090,7 +4112,7 @@ function drawAdmin(){
     <h1><span class="kg-eyebrow">KINgo · CONTROL CENTER</span></h1>
     <div style="display:flex;gap:6px;align-items:center">
       ${campanaAdminHtml()}
-      <button type="button" class="sec" title="Probar sonido" aria-label="Probar sonido" onclick="playTone('info');notify('🔊 Sonido activo','Alertas en tiempo real habilitadas.','info')">♫</button>
+      ${notificationSoundControls()}
       <button type="button" class="sec" title="Cerrar sesión" aria-label="Cerrar sesión" onclick="out()">↗</button>
     </div>
   </div>
