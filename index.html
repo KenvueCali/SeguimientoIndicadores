@@ -4239,36 +4239,47 @@ function editarMisionAdmin(id){
  const m=(MISIONES||[]).find(x=>Number(x.id)===Number(id)),host=document.getElementById('mision-editor-'+Number(id));
  if(!m||!host||!['activa','programada'].includes(estadoAdminMision(m))){alert('Solo puedes editar misiones publicadas o programadas.');return;}
  const users=(D&&D.usuarios)||[],sel=(m.asignados_cedulas||[]).map(String);
- host.innerHTML='<div class="card" style="margin-top:10px;border:2px solid var(--kenvue-teal)"><div class="row"><b>✏️ Editar misión #'+Number(id)+'</b><button type="button" class="sec" onclick="document.getElementById(\'mision-editor-'+Number(id)+'\').innerHTML=\'\'">Cerrar</button></div><label>Nombre de la misión</label><input id="me-tit-'+id+'" value="'+esc(m.titulo||'')+'"><label>Descripción o reglas</label><textarea id="me-desc-'+id+'" rows="3">'+esc(m.descripcion||'')+'</textarea><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px"><div><label>Puntos</label><input id="me-pts-'+id+'" type="number" min="1" value="'+Number(m.puntos||1)+'"></div><div><label>Disponible desde</label><input id="me-ini-'+id+'" type="datetime-local" value="'+valorFechaEditorMision(m.fecha_inicio)+'"></div><div><label>Disponible hasta</label><input id="me-fin-'+id+'" type="datetime-local" value="'+valorFechaEditorMision(m.fecha_limite)+'"></div></div><label>Dificultad</label><select id="me-dif-'+id+'"><option value="facil">🟢 Fácil</option><option value="medio">🟤 Medio</option><option value="dificil">🏆 Difícil</option><option value="extremo">💎 Extremo</option></select><div style="display:grid;grid-template-columns:110px 1fr;gap:8px"><div><label>Ícono de insignia</label><input id="me-ico-'+id+'" maxlength="8" value="'+esc(m.insignia_icono||'🏅')+'"></div><div><label>Nombre de insignia</label><input id="me-nom-'+id+'" value="'+esc(m.insignia_nombre||'')+'"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center"><div><label>Asignación</label><select id="me-asig-'+id+'" onchange="document.getElementById(\'me-personas-'+Number(id)+'\').style.display=this.value===\'algunos\'?\'block\':\'none\'"><option value="todos">Todos los integrantes</option><option value="algunos">Personas específicas</option></select></div><label class="chk-item" style="padding-top:18px"><input id="me-oblig-'+id+'" type="checkbox" '+(m.obligatoria?'checked':'')+'><span>Misión obligatoria</span></label></div><div id="me-personas-'+id+'" style="display:none"><label>Personas asignadas</label><div class="chk-list" style="max-height:220px;overflow:auto">'+users.map(u=>'<label class="chk-item"><input type="checkbox" class="me-ced-'+Number(id)+'" value="'+esc(u.cedula)+'" '+(sel.includes(String(u.cedula))?'checked':'')+'><span>'+esc(u.nombre)+'</span></label>').join('')+'</div></div><p class="mute" style="font-size:.82rem">Las entregas y aprobaciones existentes se conservarán. Si ya hay personas aprobadas, no se permitirá cambiar los puntos para proteger lo que ya ganaron.</p><button type="button" onclick="guardarEdicionMision('+Number(id)+')">Guardar cambios</button></div>';
+ host.innerHTML='<div class="card" style="margin-top:10px;border:2px solid var(--kenvue-teal)"><div class="row"><b>✏️ Editar misión #'+Number(id)+'</b><button type="button" class="sec" onclick="document.getElementById(\'mision-editor-'+Number(id)+'\').innerHTML=\'\'">Cerrar</button></div><label>Nombre de la misión</label><input id="me-tit-'+id+'" value="'+esc(m.titulo||'')+'"><label>Descripción o reglas</label><textarea id="me-desc-'+id+'" rows="3">'+esc(m.descripcion||'')+'</textarea><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px"><div><label>Puntos</label><input id="me-pts-'+id+'" type="number" min="1" value="'+Number(m.puntos||1)+'"></div><div><label>Disponible desde</label><input id="me-ini-'+id+'" type="datetime-local" value="'+valorFechaEditorMision(m.fecha_inicio)+'"></div><div><label>Disponible hasta</label><input id="me-fin-'+id+'" type="datetime-local" value="'+valorFechaEditorMision(m.fecha_limite)+'"></div></div><label>Dificultad</label><select id="me-dif-'+id+'"><option value="facil">🟢 Fácil</option><option value="medio">🟤 Medio</option><option value="dificil">🏆 Difícil</option><option value="extremo">💎 Extremo</option></select><div style="display:grid;grid-template-columns:110px 1fr;gap:8px"><div><label>Ícono de insignia</label><input id="me-ico-'+id+'" maxlength="8" value="'+esc(m.insignia_icono||'🏅')+'"></div><div><label>Nombre de insignia</label><input id="me-nom-'+id+'" value="'+esc(m.insignia_nombre||'')+'"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center"><div><label>Asignación</label><select id="me-asig-'+id+'" onchange="document.getElementById(\'me-personas-'+Number(id)+'\').style.display=this.value===\'algunos\'?\'block\':\'none\'"><option value="todos">Todos los integrantes</option><option value="algunos">Personas específicas</option></select></div><label class="chk-item" style="padding-top:18px"><input id="me-oblig-'+id+'" type="checkbox" '+(m.obligatoria?'checked':'')+'><span>Misión obligatoria</span></label></div><div id="me-personas-'+id+'" style="display:none"><label>Personas asignadas</label><div class="chk-list" style="max-height:220px;overflow:auto">'+users.map(u=>'<label class="chk-item"><input type="checkbox" class="me-ced-'+Number(id)+'" value="'+esc(u.cedula)+'" '+(sel.includes(String(u.cedula))?'checked':'')+'><span>'+esc(u.nombre)+'</span></label>').join('')+'</div></div><p class="mute" style="font-size:.82rem">Las entregas y aprobaciones existentes se conservarán. Si ya hay personas aprobadas, no se permitirá cambiar los puntos para proteger lo que ya ganaron.</p><button type="button" onclick="guardarEdicionMision('+Number(id)+')">Guardar cambios</button><div id="me-status-'+Number(id)+'" role="status" aria-live="polite" style="min-height:20px;margin-top:8px;font-size:.88rem"></div></div>';
  document.getElementById('me-dif-'+id).value=normalizarDificultadMision(m.dificultad);
  document.getElementById('me-asig-'+id).value=m.asignacion_tipo==='algunos'?'algunos':'todos';
  document.getElementById('me-personas-'+id).style.display=m.asignacion_tipo==='algunos'?'block':'none';
 }
 async function guardarEdicionMision(id){
- const el=k=>document.getElementById('me-'+k+'-'+id),titulo=el('tit').value.trim(),descripcion=el('desc').value,puntos=Number(el('pts').value),inicio=el('ini').value?new Date(el('ini').value).toISOString():null,fin=el('fin').value?new Date(el('fin').value).toISOString():null,tipo=el('asig').value,cedulas=tipo==='algunos'?Array.from(document.querySelectorAll('.me-ced-'+Number(id)+':checked')).map(x=>String(x.value)):[];
- if(!titulo||!Number.isInteger(puntos)||puntos<=0){alert('Ingresa un nombre y puntos mayores a cero.');return;}if(inicio&&fin&&new Date(fin)<=new Date(inicio)){alert('La fecha de fin debe ser posterior al inicio.');return;}if(tipo==='algunos'&&!cedulas.length){alert('Selecciona al menos una persona.');return;}
- const btn=el('tit')?.closest('.card')?.querySelector('button[onclick^="guardarEdicionMision"]');
- if(btn){btn.disabled=true;btn.textContent='Guardando…';}
+ const editor=document.getElementById('mision-editor-'+Number(id));
+ const el=k=>editor?.querySelector('#me-'+k+'-'+Number(id));
+ const btn=editor?.querySelector('button[onclick^="guardarEdicionMision"]');
+ const status=editor?.querySelector('#me-status-'+Number(id));
+ const setStatus=(message,type='info')=>{if(status){status.textContent=message;status.style.color=type==='error'?'var(--coral)':type==='success'?'var(--teal)':'var(--muted)';}};
+ if(!editor){alert('No se encontró el formulario de edición. Cierra y vuelve a abrir la misión.');return;}
+ if(btn?.disabled)return;
+ const originalText=btn?.textContent||'Guardar cambios';
+ if(btn){btn.disabled=true;btn.textContent='Guardando…';btn.setAttribute('aria-busy','true');}
+ setStatus('Guardando cambios en la base de datos…');
  try{
-  const saved=await rpc('admin_editar_mision',{p_admin:S.clave,p_mision_id:Number(id),p_titulo:titulo,p_descripcion:descripcion,p_puntos:puntos,p_fecha_inicio:inicio,p_fecha_limite:fin,p_obligatoria:el('oblig').checked,p_asignacion_tipo:tipo,p_asignados_cedulas:cedulas,p_insignia_nombre:el('nom').value,p_insignia_icono:el('ico').value,p_dificultad:el('dif').value});
-  if(!saved||Number(saved.id)!==Number(id))throw new Error('El servidor no confirmó la actualización de esta misión.');
-  // Vuelve a leer directamente desde la base de datos. No dependemos de
-  // syncState, que puede estar ocupado por una actualización en segundo plano.
-  const raw=await rpc('listar_misiones',{p_admin:S.clave,p_ced:null})||[];
-  const fresh=enrichMisiones(raw);
-  const persisted=fresh.find(m=>Number(m.id)===Number(id));
-  if(!persisted)throw new Error('La misión se actualizó, pero no apareció al consultar nuevamente la base de datos. Recarga y revisa antes de repetir.');
-  const same=(persisted.titulo||persisted.nombre)===titulo
-    && String(persisted.descripcion||'')===String(descripcion||'')
-    && Number(persisted.puntos)===puntos
-    && (persisted.dificultad||'facil')===el('dif').value;
-  if(!same)throw new Error('La base de datos no devolvió todos los cambios solicitados. No vuelvas a guardar repetidamente; revisa la misión.');
-  MISIONES=fresh;
-  lastSignature=buildSignature(D,H,MISIONES,VALIDACIONES_INC,MISIONES_PROPUESTAS);
-  broadcastEvent('mision_actualizada',{mision_id:Number(id),titulo});
-  notify('Misión actualizada','Los cambios fueron guardados y verificados en la base de datos. Las entregas y aprobaciones existentes se conservaron.','success');
-  drawAdmin();
- }catch(e){if(btn){btn.disabled=false;btn.textContent='Guardar cambios';}alert('No se pudo confirmar la actualización: '+e.message);}
+   const fields=['tit','desc','pts','ini','fin','asig','oblig','nom','ico','dif'];
+   const missing=fields.filter(k=>!el(k));
+   if(missing.length)throw new Error('No se encontraron estos campos del formulario: '+missing.join(', ')+'. Cierra y vuelve a abrir la edición.');
+   const titulo=el('tit').value.trim(),descripcion=el('desc').value,puntos=Number(el('pts').value);
+   const fechaLocalToIso=(value,label)=>{if(!value)return null;const date=new Date(value);if(!Number.isFinite(date.getTime()))throw new Error('La fecha '+label+' no es válida. Selecciónala nuevamente.');return date.toISOString();};
+   const inicio=fechaLocalToIso(el('ini').value,'de inicio'),fin=fechaLocalToIso(el('fin').value,'de finalización');
+   const tipo=el('asig').value,cedulas=tipo==='algunos'?Array.from(editor.querySelectorAll('.me-ced-'+Number(id)+':checked')).map(x=>String(x.value)):[];
+   if(!titulo||!Number.isInteger(puntos)||puntos<=0)throw new Error('Ingresa un nombre y puntos mayores a cero.');
+   if(inicio&&fin&&new Date(fin).getTime()<=new Date(inicio).getTime())throw new Error('La fecha de fin debe ser posterior a la fecha de inicio.');
+   if(tipo==='algunos'&&!cedulas.length)throw new Error('Selecciona al menos una persona.');
+   const payload={p_admin:S.clave,p_mision_id:Number(id),p_titulo:titulo,p_descripcion:descripcion,p_puntos:puntos,p_fecha_inicio:inicio,p_fecha_limite:fin,p_obligatoria:el('oblig').checked,p_asignacion_tipo:tipo,p_asignados_cedulas:cedulas,p_insignia_nombre:el('nom').value,p_insignia_icono:el('ico').value,p_dificultad:el('dif').value};
+   const saved=await rpc('admin_editar_mision',payload);
+   if(!saved||Number(saved.id)!==Number(id))throw new Error('El servidor no confirmó la actualización de esta misión.');
+   setStatus('Guardado en el servidor. Verificando las fechas y demás cambios…');
+   const raw=await rpc('listar_misiones',{p_admin:S.clave,p_ced:null})||[],fresh=enrichMisiones(raw),persisted=fresh.find(m=>Number(m.id)===Number(id));
+   if(!persisted)throw new Error('La misión se actualizó, pero no apareció al consultar nuevamente la base de datos. Recarga y revisa antes de repetir.');
+   const sameDate=(actual,expected)=>{if(!expected)return actual===null||actual===undefined||actual==='';const a=new Date(actual).getTime(),e=new Date(expected).getTime();return Number.isFinite(a)&&Number.isFinite(e)&&a===e;};
+   const checks=[(persisted.titulo||persisted.nombre)===titulo,String(persisted.descripcion||'')===String(descripcion||''),Number(persisted.puntos)===puntos,(persisted.dificultad||'facil')===el('dif').value,sameDate(persisted.fecha_inicio,inicio),sameDate(persisted.fecha_limite,fin)];
+   if(checks.some(ok=>!ok))throw new Error('La base de datos no confirmó exactamente las fechas y los demás cambios. No vuelvas a guardar repetidamente; recarga la misión y revisa los valores.');
+   MISIONES=fresh;lastSignature=buildSignature(D,H,MISIONES,VALIDACIONES_INC,MISIONES_PROPUESTAS);
+   broadcastEvent('mision_actualizada',{mision_id:Number(id),titulo});
+   notify('Misión actualizada','Las fechas y los demás cambios fueron guardados y verificados en la base de datos. Las entregas y aprobaciones existentes se conservaron.','success');
+   drawAdmin();
+ }catch(e){const message=e?.message||String(e)||'Error desconocido al guardar.';setStatus('No se guardó: '+message,'error');if(btn){btn.disabled=false;btn.textContent=originalText;btn.removeAttribute('aria-busy');}alert('No se pudo guardar la misión: '+message);}
 }
 async function verHistorialMision(id){
  const host=document.getElementById('mision-historial-'+Number(id));if(!host)return;host.innerHTML='<div class="card mute">Consultando historial…</div>';
