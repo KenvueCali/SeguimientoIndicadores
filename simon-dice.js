@@ -35,9 +35,9 @@
   };
   function addUserMarkup(html){
     let out=String(html||'');
-    const drawing='<button type="button" data-kg-game="dibujo" class="sec" onclick="salaJuegosSelectGame(\\'dibujo\\')">✏️ Dibuja y Adivina</button>';
+    const drawing=`<button type="button" data-kg-game="dibujo" class="sec" onclick="salaJuegosSelectGame('dibujo')">✏️ Dibuja y Adivina</button>`;
     if(!out.includes('data-kg-game="simon"')){
-      out=out.replace(drawing,drawing+'<button type="button" data-kg-game="simon" class="sec" onclick="salaJuegosSelectGame(\\'simon\\')">⚡ Simón Dice</button>');
+      out=out.replace(drawing,drawing+`<button type="button" data-kg-game="simon" class="sec" onclick="salaJuegosSelectGame('simon')">⚡ Simón Dice</button>`);
     }
     if(!out.includes('id="sj-game-simon"')){
       out=out.replace('<section id="sj-game-flappy">','<section id="sj-game-simon" hidden style="margin-top:12px"><div id="sd-user-root"></div></section><section id="sj-game-flappy">');
