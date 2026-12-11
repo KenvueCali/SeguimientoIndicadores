@@ -35,7 +35,7 @@
   };
   function addUserMarkup(html){
     return String(html||'').replace(/(<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:9px">)/,'$1<button type="button" data-kg-game="simon" class="sec" onclick="salaJuegosSelectGame(\'simon\')">⚡ Simón Dice</button>')
-      .replace(/(<\/div>\s*<\/div>\s*<section id="sj-game-flappy">)/,'$1<section id="sj-game-simon" hidden style="margin-top:12px"><div id="sd-user-root"></div></section>');
+      .replace(/(<\/div>\s*<\/div>)(<section id="sj-game-flappy">)/,'$1<section id="sj-game-simon" hidden style="margin-top:12px"><div id="sd-user-root"></div></section>$2');
   }
   function addAdminMarkup(html){return String(html||'')+'<div id="sd-admin-root"></div>';}
   const oldUserHtml=window.salaJuegosHtml,oldAdminHtml=window.salaJuegosAdminHtml;
