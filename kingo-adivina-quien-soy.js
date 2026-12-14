@@ -181,6 +181,18 @@
     if(poll)clearInterval(poll);if(clock)clearInterval(clock);poll=clock=null;
     remember(null);state=null;active=false;lobby();
   }
+  async function checkAvailability(){
+    try{
+      const available=await rpc('kingo_adivina_disponibilidad',{});
+      const button=document.querySelector('[data-kg-game="adivina"]');
+      if(button)button.hidden=!available?.activo;
+      return !!available?.activo;
+    }catch(e){
+      const button=document.querySelector('[data-kg-game="adivina"]');
+      if(button)button.hidden=true;
+      return false;
+    }
+  }
   async function init(){
     style();const r=el();if(!r)return;
     const c=ctx();if(!c?.S?.ced){lobby('Inicia sesión para jugar.');return;}
@@ -270,7 +282,7 @@
     try{await rpc('kingo_adivina_admin_imagen_eliminar',{p_admin:c.S.clave,p_id:id});await adminMount($('sj-admin-content'));}catch(e){alert(e.message);}
   }
 
-  window.kingoAdivinaInit=init;window.kingoAdivinaPause=pause;window.kingoAdivinaIsActive=isActive;
+  window.kingoAdivinaInit=init;window.kingoAdivinaPause=pause;window.kingoAdivinaIsActive=isActive;window.kingoAdivinaCheckAvailability=checkAvailability;
   window.kingoAdivinaCrear=create;window.kingoAdivinaUnirse=join;window.kingoAdivinaIniciar=start;
   window.kingoAdivinaIniciarAdivinanzas=startGuessing;window.kingoAdivinaGuardarPistas=saveHints;
   window.kingoAdivinaPedirPista=askHint;window.kingoAdivinaResponder=answer;window.kingoAdivinaCopiar=copyCode;window.kingoAdivinaSalir=leave;
