@@ -21,7 +21,7 @@ create table if not exists public.kingo_adivina_imagenes (
   titulo text not null check (length(btrim(titulo)) between 2 and 100),
   respuesta text not null check (length(btrim(respuesta)) between 2 and 100),
   alias_respuestas text[] not null default '{}',
-  imagen_url text not null check (length(btrim(imagen_url)) between 8 and 2000),
+  imagen_url text not null check (length(btrim(imagen_url)) between 8 and 480000),
   activa boolean not null default true,
   creado_en timestamptz not null default now(),
   actualizado_en timestamptz not null default now()
@@ -230,7 +230,7 @@ declare v_id uuid;
 begin
   perform public._admin(p_admin);
   if length(btrim(coalesce(p_titulo,''))) not between 2 and 100 or length(btrim(coalesce(p_respuesta,''))) not between 2 and 100
-    or length(btrim(coalesce(p_imagen_url,'')))<8 or length(p_imagen_url)>2000 then raise exception 'Completa título, respuesta e imagen válida'; end if;
+    or length(btrim(coalesce(p_imagen_url,'')))<8 or length(p_imagen_url)>480000 then raise exception 'Completa título, respuesta e imagen válida'; end if;
   if p_id is null then
     insert into public.kingo_adivina_imagenes(titulo,respuesta,alias_respuestas,imagen_url,activa)
     values(btrim(p_titulo),btrim(p_respuesta),coalesce(p_alias,'{}'),btrim(p_imagen_url),coalesce(p_activa,true)) returning id into v_id;
@@ -324,7 +324,7 @@ begin
   from public.kingo_adivina_jugadores j left join public.kingo_adivina_resultados res on res.partida_id=j.partida_id and res.cedula=j.cedula and res.ronda_id=r.id
   where j.partida_id=p_partida and j.presente;
   select coalesce(jsonb_agg(jsonb_build_object('propietario',j.nombre,'propietario_cedula',j.cedula,
-    'imagen_id',a.imagen_id,'titulo',im.titulo,'imagen_url',im.imagen_url,
+    'imagen_url',im.imagen_url,
     'mis_pistas',coalesce((select jsonb_agg(jsonb_build_object('numero',h.numero,'texto',h.texto) order by h.numero)
       from public.kingo_adivina_pistas h where h.ronda_id=r.id and h.propietario_cedula=j.cedula and h.autor_cedula=p_ced),'[]'::jsonb))
     order by j.orden),'[]'::jsonb) into imgs
@@ -385,6 +385,7 @@ begin
   perform public._user(p_ced,p_clave);
   select * into r from public.kingo_adivina_rondas where partida_id=p_partida and numero=(select ronda_actual from public.kingo_adivina_partidas where id=p_partida);
   if r.estado<>'adivinando' or r.vence_en<=now() then raise exception 'La ronda no está recibiendo solicitudes de pistas'; end if;
+  if not exists(select 1 from public.kingo_adivina_resultados where ronda_id=r.id and cedula=p_ced and resuelto_en is null) then raise exception 'No tienes un enfrentamiento activo en esta ronda'; end if;
   select pistas_por_jugador into maxh from public.kingo_adivina_partidas where id=p_partida;
   select count(*) into requested from public.kingo_adivina_pistas_solicitadas where ronda_id=r.id and propietario_cedula=p_ced;
   if requested>=maxh then raise exception 'Ya solicitaste todas las pistas disponibles'; end if;
