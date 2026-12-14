@@ -129,7 +129,7 @@
       state=next;
       if(force||sig(next)!==lastSig)render();
       active=next.room.status==='jugando';
-    }catch(e){showError(e.message);}
+    }catch(e){if(!state)lobby(e.message);else showError(e.message);}
   }
   function showError(message){
     const r=el();if(!r)return;
@@ -175,7 +175,12 @@
     try{const x=await action('kingo_adivina_adivinar',{p_partida:roomId,p_respuesta:value},false);if(x?.correcta){await refresh(true);}else{showError((x?.mensaje||'No es correcto.')+(x?.penalizacion?' Penalización: '+x.penalizacion+' puntos internos.':''));}}catch(e){}
   }
   async function copyCode(){try{await navigator.clipboard.writeText(state?.room?.code||'');}catch(e){showError('No se pudo copiar el código.');}}
-  function leave(){if(poll)clearInterval(poll);if(clock)clearInterval(clock);poll=clock=null;remember(null);state=null;active=false;lobby();}
+  async function leave(){
+    const oldId=roomId;
+    try{if(oldId)await rpc('kingo_adivina_salir',{...credentials(),p_partida:oldId});}catch(e){}
+    if(poll)clearInterval(poll);if(clock)clearInterval(clock);poll=clock=null;
+    remember(null);state=null;active=false;lobby();
+  }
   async function init(){
     style();const r=el();if(!r)return;
     const c=ctx();if(!c?.S?.ced){lobby('Inicia sesión para jugar.');return;}
