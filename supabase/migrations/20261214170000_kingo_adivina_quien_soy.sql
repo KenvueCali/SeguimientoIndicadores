@@ -336,7 +336,7 @@ begin
   from public.kingo_adivina_asignaciones a
   join public.kingo_adivina_jugadores j on j.partida_id=a.partida_id and j.cedula=a.propietario_cedula
   join public.kingo_adivina_imagenes im on im.id=a.imagen_id
-  where a.ronda_id=r.id and a.propietario_cedula<>p_ced;
+  where a.ronda_id=r.id and a.propietario_cedula<>p_ced and j.presente;
   select coalesce(jsonb_agg(jsonb_build_object('numero',numero,'texto',texto) order by numero),'[]'::jsonb) into mine
     from public.kingo_adivina_pistas_solicitadas q join public.kingo_adivina_pistas h on h.id=q.pista_id
     where q.ronda_id=r.id and q.propietario_cedula=p_ced;
@@ -473,6 +473,8 @@ begin
     select id into r_id from public.kingo_adivina_rondas where partida_id=p_partida and numero=s.ronda_actual;
     update public.kingo_adivina_resultados set adivino=false,resuelto_en=now()
       where ronda_id=r_id and cedula=p_ced and resuelto_en is null;
+    delete from public.kingo_adivina_pistas where ronda_id=r_id and propietario_cedula=p_ced;
+    delete from public.kingo_adivina_asignaciones where ronda_id=r_id and propietario_cedula=p_ced;
     perform public._kingo_adivina_avanzar(p_partida);
   elsif s.estado='lobby' and s.creador_cedula=p_ced then
     select cedula into next_host from public.kingo_adivina_jugadores
