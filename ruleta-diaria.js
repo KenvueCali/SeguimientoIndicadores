@@ -145,7 +145,7 @@
  }
  function updateProbabilityPreview(){
   const el=$('rd-prob-preview');if(!el)return;
-  const t=probabilityTotals(),fmt=n=>n.toFixed(3).replace(/\\.?0+$/,'');
+  const t=probabilityTotals(),fmt=n=>n.toFixed(3).replace(/\.?0+$/,'');
   const diff=100-t.projected;
   if(t.complete){el.innerHTML='<b style="color:#18845b">✓ La suma proyectada queda en 100%.</b> Puedes guardar y publicar cuando corresponda.';}
   else if(diff>0){el.innerHTML='<b style="color:#a66a00">Faltan '+fmt(diff)+'% para llegar al 100%.</b> Total con este cambio: '+fmt(t.projected)+'%.';}
