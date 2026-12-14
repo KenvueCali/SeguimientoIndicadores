@@ -103,7 +103,7 @@
    S.spinning=false;renderUser();
    const registered=(S.userState?.spins||[]).find(x=>x.id&&res.id&&String(x.id)===String(res.id));
    const latest=(S.userState?.spins||[]).slice(-1)[0];
-   showResultPopup(registered||latest||serverResult);
+   showResultPopup(registered||serverResult);
    try{await window.refreshKingoData?.();}catch(_){}
   }catch(e){
    S.spinning=false;fail(e);
