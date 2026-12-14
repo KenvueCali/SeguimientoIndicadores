@@ -5,7 +5,7 @@
   let userState=null, userStateCed=null, adminState=null, selectedBird=null;
   let canvas=null, ctx=null, raf=0, sessionId=null, game=null, savePending=false;
   let soundEnabled=true, audioCtx=null, pipeTopImage=null, pipeBottomImage=null;
-  window.salaJuegosIsActive=()=>!!((game&&(game.running||game.finishing))||window.kingoDibujoIsActive?.());
+  window.salaJuegosIsActive=()=>!!((game&&(game.running||game.finishing))||window.kingoDibujoIsActive?.()||window.kingoAdivinaIsActive?.());
 
   function context(){ return window.getSalaJuegosContext ? window.getSalaJuegosContext() : null; }
   function userHtml(){
@@ -16,6 +16,7 @@
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:9px">
         <button type="button" data-kg-game="flappy" class="sec" onclick="salaJuegosSelectGame('flappy')">🐤 Flappy Bird</button>
         <button type="button" data-kg-game="dibujo" class="sec" onclick="salaJuegosSelectGame('dibujo')">✏️ Dibuja y Adivina</button>
+        <button type="button" data-kg-game="adivina" class="sec" onclick="salaJuegosSelectGame('adivina')">🕵️ ¿Adivina quién soy?</button>
       </div>
     </div>
     <section id="sj-game-flappy">
@@ -102,7 +103,8 @@
       ${a.records.length?a.records.slice(0,20).map((r,i)=>`<div class="rk"><span class="n">${i+1}</span><span>${esc(r.nombre)}</span><span><b>${r.record}</b> · ${r.points} pts</span></div>`).join(''):'<p class="mute">Aún no hay partidas registradas.</p>'}
     </div>
     </section>
-    <div id="kingo-dibujo-root" hidden><div class="card"><b>✏️ KinGo Dibuja y Adivina</b><p class="mute">Cargando el juego clásico…</p></div></div>`;
+    <div id="kingo-dibujo-root" hidden><div class="card"><b>✏️ KinGo Dibuja y Adivina</b><p class="mute">Cargando el juego clásico…</p></div></div>
+    <section id="sj-game-adivina" hidden><div id="kingo-adivina-root"></div></section>`;
   }
   async function loadUser(){
     const c=context(); if(!c||!c.S||!c.S.ced)return;
@@ -315,7 +317,7 @@
   async function adminLoad(){
     const c=context();if(!c?.S?.a)return;
     adminState=await window.rpc('sala_juegos_admin_estado',{p_admin:c.S.clave});
-    const el=$('sj-admin-content');if(el)el.innerHTML=adminContent();
+    const el=$('sj-admin-content');if(el){el.innerHTML=adminContent();window.kingoAdivinaAdminMount?.(el);}
   }
   async function adminPipePreview(which,file){
     if(!file)return;
@@ -447,17 +449,20 @@
   }
   window.kingoSalaJuegosSeleccion=window.kingoSalaJuegosSeleccion||'flappy';
   window.salaJuegosSelectGame=function(which){
-    const game=which==='dibujo'?'dibujo':'flappy';
+    const game=['dibujo','adivina'].includes(which)?which:'flappy';
     window.kingoSalaJuegosSeleccion=game;
-    const flappy=document.getElementById('sj-game-flappy'),drawing=document.getElementById('kingo-dibujo-root');
+    const flappy=document.getElementById('sj-game-flappy'),drawing=document.getElementById('kingo-dibujo-root'),adivina=document.getElementById('sj-game-adivina');
     if(flappy)flappy.hidden=game!=='flappy';
     if(drawing)drawing.hidden=game!=='dibujo';
+    if(adivina)adivina.hidden=game!=='adivina';
     document.querySelectorAll('[data-kg-game]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-kg-game')===game));
-    if(game==='dibujo'){window.salaJuegosPauseIfRunning?.();window.kingoDibujoInit?.();}else{window.kingoDibujoPause?.();window.salaJuegosInit?.();}
+    if(game==='dibujo'){window.salaJuegosPauseIfRunning?.();window.kingoAdivinaPause?.();window.kingoDibujoInit?.();}
+    else if(game==='adivina'){window.salaJuegosPauseIfRunning?.();window.kingoDibujoPause?.();window.kingoAdivinaInit?.();}
+    else{window.kingoDibujoPause?.();window.kingoAdivinaPause?.();window.salaJuegosInit?.();}
   };
   window.salaJuegosHtml=userHtml;
   window.salaJuegosAdminHtml=adminHtml;
-  window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
+  window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();window.kingoAdivinaCheckAvailability?.();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
   window.salaJuegosAdminInit=async function(){try{await adminLoad();}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
   window.salaJuegosStart=start;
   window.salaJuegosSelectBird=selectBird;
