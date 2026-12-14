@@ -830,13 +830,14 @@ function isMissionCreationOpen(){
   return !!(S && S.a && tab==='mis' && window.adminMisionesVista==='crear');
 }
 function canApplyBackgroundRender(){
-  return !window.salaJuegosIsActive?.() && !document.hidden && !isMissionCreationOpen() && !isUserEditing()
+  // La ruleta conserva su propio estado visual; nunca reemplazarla por un sondeo de fondo.
+  return !(S && !S.a && userTab === 'ruleta') && !window.salaJuegosIsActive?.() && !document.hidden && !isMissionCreationOpen() && !isUserEditing()
     && (Date.now()-lastUserInteractionAt)>1800;
 }
 function flushPendingSyncRender(){
   // Mientras el administrador completa una misión, nunca reemplazar el formulario.
   // Los datos remotos se actualizan en memoria y se dibujarán al salir de esta vista.
-  if(!pendingSyncRender || !S || document.hidden || window.salaJuegosIsActive?.() || isMissionCreationOpen()) return;
+  if(!pendingSyncRender || !S || document.hidden || (S && !S.a && userTab === 'ruleta') || window.salaJuegosIsActive?.() || isMissionCreationOpen()) return;
   if(syncRenderTimer) clearTimeout(syncRenderTimer);
   syncRenderTimer=setTimeout(()=>{
     syncRenderTimer=null;
