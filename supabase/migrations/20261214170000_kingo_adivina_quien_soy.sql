@@ -199,9 +199,9 @@ begin
 end $$;
 
 create or replace function public.kingo_adivina_disponibilidad()
-returns jsonb language sql stable security definer set search_path to public as $
+returns jsonb language sql stable security definer set search_path to public as $$
   select jsonb_build_object('activo',coalesce((select activo from public.kingo_adivina_config where id=true),false));
-$;
+$$;
 
 create or replace function public.kingo_adivina_admin_estado(p_admin text)
 returns jsonb language plpgsql security definer set search_path to public,extensions as $$
@@ -468,7 +468,7 @@ revoke all on function public.kingo_adivina_admin_imagen_guardar(text,uuid,text,
 revoke all on function public.kingo_adivina_admin_imagen_eliminar(text,uuid) from public,anon,authenticated;
 
 create or replace function public.kingo_adivina_salir(p_ced text,p_clave text,p_partida uuid)
-returns jsonb language plpgsql security definer set search_path to public,extensions as $
+returns jsonb language plpgsql security definer set search_path to public,extensions as $$
 declare s public.kingo_adivina_partidas%rowtype; next_host text; r_id uuid;
 begin
   perform public._user(p_ced,p_clave);
@@ -492,7 +492,7 @@ begin
     end if;
   end if;
   return jsonb_build_object('ok',true);
-end $;
+end $$;
 
 revoke all on function public.kingo_adivina_salir(text,text,uuid) from public,authenticated;
 revoke all on function public.kingo_adivina_crear_sala(text,text) from public,authenticated;
