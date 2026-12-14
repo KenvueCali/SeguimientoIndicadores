@@ -75,6 +75,10 @@ create table if not exists public.kingo_adivina_asignaciones (
   partida_id uuid not null,
   propietario_cedula text not null,
   imagen_id uuid not null references public.kingo_adivina_imagenes(id),
+  titulo_snapshot text not null,
+  respuesta_snapshot text not null,
+  alias_snapshot text[] not null default '{}',
+  imagen_url_snapshot text not null,
   primary key(ronda_id,propietario_cedula),
   unique(ronda_id,imagen_id),
   foreign key(ronda_id,partida_id) references public.kingo_adivina_rondas(id,partida_id) on delete cascade,
@@ -160,8 +164,10 @@ begin
   ), players as (
     select cedula,row_number() over(order by orden) rn from public.kingo_adivina_jugadores where partida_id=p_partida and presente
   )
-  insert into public.kingo_adivina_asignaciones(ronda_id,partida_id,propietario_cedula,imagen_id)
-  select v_round,p_partida,p.cedula,i.id from players p join imgs i on i.rn=p.rn;
+  insert into public.kingo_adivina_asignaciones(ronda_id,partida_id,propietario_cedula,imagen_id,titulo_snapshot,respuesta_snapshot,alias_snapshot,imagen_url_snapshot)
+  select v_round,p_partida,p.cedula,i.id,i.titulo,i.respuesta,i.alias_respuestas,i.imagen_url
+  from players p join (select id,titulo,respuesta,alias_respuestas,imagen_url,row_number() over(order by random()) rn
+    from public.kingo_adivina_imagenes where activa) i on i.rn=p.rn;
   insert into public.kingo_adivina_resultados(ronda_id,partida_id,cedula)
   select v_round,p_partida,cedula from public.kingo_adivina_jugadores where partida_id=p_partida and presente;
   update public.kingo_adivina_partidas set ronda_actual=p_numero where id=p_partida;
@@ -329,13 +335,12 @@ begin
   from public.kingo_adivina_jugadores j left join public.kingo_adivina_resultados res on res.partida_id=j.partida_id and res.cedula=j.cedula and res.ronda_id=r.id
   where j.partida_id=p_partida and j.presente;
   select coalesce(jsonb_agg(jsonb_build_object('propietario',j.nombre,'propietario_cedula',j.cedula,
-    'imagen_url',im.imagen_url,
+    'imagen_url',a.imagen_url_snapshot,
     'mis_pistas',coalesce((select jsonb_agg(jsonb_build_object('numero',h.numero,'texto',h.texto) order by h.numero)
       from public.kingo_adivina_pistas h where h.ronda_id=r.id and h.propietario_cedula=j.cedula and h.autor_cedula=p_ced),'[]'::jsonb))
     order by j.orden),'[]'::jsonb) into imgs
   from public.kingo_adivina_asignaciones a
   join public.kingo_adivina_jugadores j on j.partida_id=a.partida_id and j.cedula=a.propietario_cedula
-  join public.kingo_adivina_imagenes im on im.id=a.imagen_id
   where a.ronda_id=r.id and a.propietario_cedula<>p_ced and j.presente;
   select coalesce(jsonb_agg(jsonb_build_object('numero',numero,'texto',texto) order by numero),'[]'::jsonb) into mine
     from public.kingo_adivina_pistas_solicitadas q join public.kingo_adivina_pistas h on h.id=q.pista_id
@@ -425,10 +430,9 @@ begin
   select * into res from public.kingo_adivina_resultados where ronda_id=r.id and cedula=p_ced for update;
   if res.ronda_id is null or res.resuelto_en is not null then raise exception 'Tu enfrentamiento ya terminó'; end if;
   select * into a from public.kingo_adivina_asignaciones where ronda_id=r.id and propietario_cedula=p_ced;
-  select * into im from public.kingo_adivina_imagenes where id=a.imagen_id;
   normalized:=lower(regexp_replace(btrim(coalesce(p_respuesta,'')),'[^[:alnum:]]','','g'));
-  expected:=lower(regexp_replace(btrim(im.respuesta),'[^[:alnum:]]','','g'));
-  ok:=normalized=expected or exists(select 1 from unnest(im.alias_respuestas) x where normalized=lower(regexp_replace(btrim(x),'[^[:alnum:]]','','g')));
+  expected:=lower(regexp_replace(btrim(a.respuesta_snapshot),'[^[:alnum:]]','','g'));
+  ok:=normalized=expected or exists(select 1 from unnest(a.alias_snapshot) x where normalized=lower(regexp_replace(btrim(x),'[^[:alnum:]]','','g')));
   if not ok then
     penalty:=s.penalizacion_error;
     insert into public.kingo_adivina_intentos(ronda_id,cedula,respuesta,correcta,penalizacion)
