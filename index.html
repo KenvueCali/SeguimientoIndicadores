@@ -2116,6 +2116,19 @@ function getDesglosePuntosUsuario(ptsRankingTotal=0){
   };
 }
 
+function explicacionPuntosHtml(){
+  return \`<section class="card" style="border:2px solid #b8cbe0;background:linear-gradient(115deg,#f1f7ff,#fff 58%,#effaf7);margin:12px 0">
+    <span class="tag" style="background:#dceaff;color:#174c83">ACLARACIÓN IMPORTANTE</span>
+    <h3 style="margin:7px 0 4px">🎯 No confundas puntaje de juego con puntos KinGo</h3>
+    <p class="mute" style="margin:0">Son dos conceptos diferentes y cumplen funciones distintas.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;margin-top:12px">
+      <div style="padding:12px;border-radius:10px;background:#eaf2ff;border:1px solid #b9d0ef"><b style="color:#174c83">🎮 Puntaje del juego</b><p style="margin:5px 0 0;font-size:.9rem">Mide tu resultado, récord o avance dentro de cada juego. Sirve para superar niveles y comparar partidas. <b>No se convierte automáticamente</b> en puntos KinGo.</p></div>
+      <div style="padding:12px;border-radius:10px;background:#e8f7f0;border:1px solid #a9d9c3"><b style="color:#176b48">🏆 Puntos KinGo</b><p style="margin:5px 0 0;font-size:.9rem">Son los puntos oficialmente acreditados a tu cuenta y los que cuentan para el ranking KinGo. Se obtienen al cumplir las reglas de cada actividad y cuando corresponda, tras su validación.</p></div>
+    </div>
+    <p style="margin:10px 0 0;font-size:.88rem"><b>Importante:</b> superar un récord o conseguir una puntuación alta dentro de un juego no significa que esa misma cifra se sume al ranking. Solo cuentan los puntos de recompensa que el sistema acredita como puntos KinGo. Si una actividad requiere aprobación, aparecerá pendiente hasta que el administrador la resuelva.</p>
+  </section>\`;
+}
+
 function dashboardUsuarioView(pts){
   const dg = getDesglosePuntosUsuario(pts);
   const basePct = Math.max(1, dg.totalReal);
@@ -2135,6 +2148,8 @@ function dashboardUsuarioView(pts){
     </div>
   </div>
 
+  ${explicacionPuntosHtml()}
+
   <div class="dash-kpis">
     <div class="kpi-card k-ind">
       <div class="k-lbl">📊 Por Indicadores</div>
@@ -2152,9 +2167,9 @@ function dashboardUsuarioView(pts){
       <div class="k-sub">${dg.totalReal ? pctInc : 0}% del total · ${dg.atencionesAprobadas.length} aprobadas</div>
     </div>
     <div class="kpi-card" style="border-top:4px solid #269b59">
-      <div class="k-lbl">🎮 Sala de juegos</div>
+      <div class="k-lbl">Otros puntos acreditados</div>
       <div class="k-val" style="color:#269b59">${dg.ptsJuegos} <small style="font-size:1rem">pts</small></div>
-      <div class="k-sub">${dg.totalReal ? pctGames : 0}% del total · Nuevos récords de partida</div>
+      <div class="k-sub">${dg.totalReal ? pctGames : 0}% del total · Saldo no desglosado en indicadores, misiones o atenciones</div>
     </div>
     <div class="kpi-card k-tot">
       <div class="k-lbl">🏆 Total Acumulado</div>
@@ -2944,7 +2959,7 @@ function drawUser(){
     const post='<div class="kg-post" id="postular"><div class="row"><b>✨ Postular una atención increíble</b><span class="tag">+'+PTS_INCREIBLE+' pts si se aprueba</span></div><div style="margin:10px 0;padding:12px 14px;border:1px solid #e7c66d;border-radius:12px;background:rgba(242,182,50,.10)"><b>⭐ ¿Qué se considera una Atención Increíble?</b><p style="margin:5px 0 8px">Es una gestión que supera los estándares habituales y genera un impacto positivo excepcional para el consumidor, la marca o la operación. <b>No basta con haber atendido correctamente.</b></p><p style="margin:0 0 7px"><b>Tu postulación debe demostrar al menos 3 de estos 7 criterios:</b></p><ol style="margin:0;padding-left:22px"><li>Recuperaste exitosamente una experiencia negativa del consumidor.</li><li>El consumidor reconoció explícitamente tu gestión.</li><li>Resolviste una situación compleja o poco habitual.</li><li>Tomaste una iniciativa adicional que generó valor para el consumidor.</li><li>Evitaste una posible escalación o un impacto reputacional.</li><li>Aplicaste procesos o políticas de manera ejemplar.</li><li>Aportaste evidencia clara del resultado obtenido.</li></ol><p style="margin:8px 0 0;font-size:.88rem"><b>¿Cómo se evalúa?</b> Se revisan los hechos documentados y la evidencia. La evaluación usa los mismos criterios para todos; no depende de tu antigüedad, cargo, relación con quien evalúa, ranking ni resultados anteriores. Si no se aprueba, recibirás una observación que explique el motivo.</p><p style="margin:7px 0 0;font-size:.88rem"><b>Postulaciones sin límite:</b> puedes presentar todas las Atenciones Increíbles que consideres. No existe un máximo diario ni mensual. Cada caso se evalúa de forma independiente con los mismos criterios y sin penalizar la cantidad de postulaciones.</p></div><div class="kg-post-form"><label>Número de caso<input id="nc" maxlength="60" placeholder="Ej.: número de caso"></label><label>Cuéntanos qué ocurrió, qué hiciste y qué resultado lograste<textarea id="t" rows="3" maxlength="2000" placeholder="Explica los hechos y señala cuáles de los 7 criterios cumples. Incluye el resultado o evidencia que permite comprobarlo."></textarea><small id="kg-count">0 / 2000</small></label><button onclick="postular()">✨ Postular</button></div></div>';
     cuerpoUser = `<div class="card"><h2 style="margin-top:0">✨ Postular una Atención Increíble</h2><p class="mute">Registra un caso excepcional. Puedes enviar todas las postulaciones que consideres; no existe límite diario ni mensual.</p></div>` + post;
   }else if(userTab === 'juegos'){
-    cuerpoUser = window.salaJuegosHtml();
+    cuerpoUser = explicacionPuntosHtml() + window.salaJuegosHtml();
   }else if(userTab === 'avatar'){
     cuerpoUser = `<div class="card"><h2 style="margin-top:0">👤 Mi avatar</h2><p class="mute">Elige tu personaje de KinGo. Lo verás en tu perfil y en el ranking.</p></div>` + avatarSelectorHtml();
   }else if(userTab === 'dashboard'){
@@ -3001,7 +3016,7 @@ function drawUser(){
       +'</aside><section class="kg-zone kg-center">'
       +'<div class="kg-greet"><div><small>ESTE MES PUEDES LLEGAR MÁS LEJOS</small><h1>Hola '+esc(String(nombreUsr).split(' ')[0])+'</h1><p>'+gapCopy+'</p></div><b class="kg-points">'+pts+'<small>puntos</small></b></div>'
       +'<div class="kg-progress"><i style="width:'+pr+'%"></i></div><div class="kg-meta"><span>Puesto '+(iAct+1)+' de '+rkActivo.length+'</span><span>Racha: '+calcRachaPerfecta()+' días</span><span>'+esc(mesAct)+'</span></div>'
-      +'<div class="kg-home-stats"><div><b>'+doneToday+'/'+indicatorTotal+'</b><span>Indicadores cumplidos hoy</span></div><div><b>'+missionCount+'</b><span>Retos por completar</span></div><div><b>'+badgeCount+'</b><span>Logros desbloqueados</span></div></div>'
+      +explicacionPuntosHtml()+'<div class="kg-home-stats"><div><b>'+doneToday+'/'+indicatorTotal+'</b><span>Indicadores cumplidos hoy</span></div><div><b>'+missionCount+'</b><span>Retos por completar</span></div><div><b>'+badgeCount+'</b><span>Logros desbloqueados</span></div></div>'
       +'<div class="kg-curiosity-grid">'
       +'<button type="button" class="kg-curiosity kg-curiosity-mission" data-user-tab="misiones"><small>EL SIGUIENTE RETO</small><b>'+esc(missionTitle)+'</b><span>'+missionMeta+'</span><strong>Descubre tus misiones <i>→</i></strong></button>'
       +'<button type="button" class="kg-curiosity kg-curiosity-prize" data-user-tab="resultados"><small>¿QUÉ PUEDES GANAR?</small>'+prizeTeaser+'<strong>Descubre los premios del mes <i>→</i></strong></button>'
