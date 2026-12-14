@@ -172,7 +172,7 @@
   }
   async function answer(){
     const value=$('kaw-answer')?.value?.trim();if(!value)return showError('Escribe una respuesta antes de comprobar.');
-    try{const x=await action('kingo_adivina_adivinar',{p_partida:roomId,p_respuesta:value},false);if(x?.correcta){await refresh(true);}else{showError((x?.mensaje||'No es correcto.')+(x?.penalizacion?' Penalización: '+x.penalizacion+' puntos internos.':''));}}catch(e){}
+    try{const x=await action('kingo_adivina_adivinar',{p_partida:roomId,p_respuesta:value},false);await refresh(true);if(!x?.correcta)showError((x?.mensaje||'No es correcto.')+(x?.penalizacion?' Penalización: '+x.penalizacion+' puntos internos.':''));}catch(e){}
   }
   async function copyCode(){try{await navigator.clipboard.writeText(state?.room?.code||'');}catch(e){showError('No se pudo copiar el código.');}}
   async function leave(){
@@ -185,7 +185,13 @@
     style();const r=el();if(!r)return;
     const c=ctx();if(!c?.S?.ced){lobby('Inicia sesión para jugar.');return;}
     const saved=(()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}})();
-    if(saved){roomId=saved;try{await refresh(true);startTimers();return;}catch(e){remember(null);}}
+    if(saved){roomId=saved;await refresh(true);if(state){startTimers();return;}remember(null);}
+    try{
+      const available=await rpc('kingo_adivina_disponibilidad',{});
+      const button=document.querySelector('[data-kg-game="adivina"]');
+      if(button)button.hidden=!available?.activo;
+      if(!available?.activo){lobby('Este juego todavía no está publicado por administración.');return;}
+    }catch(e){lobby('No pudimos verificar si el juego está disponible. Inténtalo nuevamente.');return;}
     lobby();
   }
   function pause(){if(poll)clearInterval(poll);if(clock)clearInterval(clock);poll=clock=null;}
