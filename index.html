@@ -483,8 +483,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
 
 <script src="stop.js?v=20261214-stop-name-points-1"></script>
-<script src="kingo-dibuja.js?v=20261209-classic-7"></script>
-<script src="kingo-adivina-quien-soy.js?v=20261214-option-a-1"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -3024,7 +3022,7 @@ function drawUser(){
       ${updTxt()}
     </section>
   </div>`;
-  if(userTab==='ruleta'){window.ruletaUserInit?.(S);}else if(userTab==='juegos'){window.salaJuegosSelectGame?.(window.kingoSalaJuegosSeleccion||'flappy');}else{window.kingoDibujoPause?.();window.salaJuegosPauseIfRunning?.();}
+  if(userTab==='ruleta'){window.ruletaUserInit?.(S);}else if(userTab==='juegos'){window.salaJuegosSelectGame?.();}else{window.salaJuegosPauseIfRunning?.();}
 }
 
 function tiempoRestante(fechaLimite, fechaInicio=''){
