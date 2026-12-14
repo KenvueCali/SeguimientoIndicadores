@@ -51,7 +51,7 @@
   if(S.spinning||!S.user||!S.userState?.can_spin)return;
   const state=S.userState,last=(state.spins||[]).slice(-1)[0];
   const extraFrom=state.extra_spin_available&&last?last.id:null;
-  const paidSpin=Number(state.free_spins_remaining??Math.max(0,Number(state.max_spins||2)-Number(state.base_spins_used??state.spins_used||0)))===0&&!extraFrom;
+  const paidSpin=Number(state.free_spins_remaining??Math.max(0,Number(state.max_spins||2)-Number((state.base_spins_used??state.spins_used) || 0)))===0&&!extraFrom;
   if(paidSpin){
    const balance=Number(state.puntos_disponibles||0);
    if(balance<300){alert('No tienes giros gratuitos disponibles ni los 300 puntos KINGO necesarios.');return;}
