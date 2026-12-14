@@ -462,7 +462,7 @@
   };
   window.salaJuegosHtml=userHtml;
   window.salaJuegosAdminHtml=adminHtml;
-  window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
+  window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();window.kingoAdivinaCheckAvailability?.();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
   window.salaJuegosAdminInit=async function(){try{await adminLoad();}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
   window.salaJuegosStart=start;
   window.salaJuegosSelectBird=selectBird;
