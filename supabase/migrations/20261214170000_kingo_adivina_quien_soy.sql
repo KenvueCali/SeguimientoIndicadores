@@ -194,6 +194,11 @@ begin
   end if;
 end $$;
 
+create or replace function public.kingo_adivina_disponibilidad()
+returns jsonb language sql stable security definer set search_path to public as $
+  select jsonb_build_object('activo',coalesce((select activo from public.kingo_adivina_config where id=true),false));
+$;
+
 create or replace function public.kingo_adivina_admin_estado(p_admin text)
 returns jsonb language plpgsql security definer set search_path to public,extensions as $$
 declare c public.kingo_adivina_config%rowtype; imgs jsonb;
@@ -449,6 +454,8 @@ end $$;
 
 revoke all on function public._kingo_adivina_nueva_ronda(uuid,integer) from public,anon,authenticated;
 revoke all on function public._kingo_adivina_avanzar(uuid) from public,anon,authenticated;
+revoke all on function public.kingo_adivina_disponibilidad() from public,authenticated;
+grant execute on function public.kingo_adivina_disponibilidad() to anon;
 revoke all on function public.kingo_adivina_admin_estado(text) from public,anon,authenticated;
 revoke all on function public.kingo_adivina_admin_config_guardar(text,boolean,integer,integer,integer,integer,integer,integer) from public,anon,authenticated;
 revoke all on function public.kingo_adivina_admin_imagen_guardar(text,uuid,text,text,text[],text,boolean) from public,anon,authenticated;
