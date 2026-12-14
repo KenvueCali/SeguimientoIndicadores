@@ -343,9 +343,10 @@ begin
   from public.kingo_adivina_asignaciones a
   join public.kingo_adivina_jugadores j on j.partida_id=a.partida_id and j.cedula=a.propietario_cedula
   where a.ronda_id=r.id and a.propietario_cedula<>p_ced and j.presente;
-  select coalesce(jsonb_agg(jsonb_build_object('numero',numero,'texto',texto) order by numero),'[]'::jsonb) into mine
-    from public.kingo_adivina_pistas_solicitadas q join public.kingo_adivina_pistas h on h.id=q.pista_id
-    where q.ronda_id=r.id and q.propietario_cedula=p_ced;
+  select coalesce(jsonb_agg(jsonb_build_object('numero',n,'texto',texto) order by n),'[]'::jsonb) into mine
+    from (select row_number() over(order by q.solicitada_en) n,h.texto
+      from public.kingo_adivina_pistas_solicitadas q join public.kingo_adivina_pistas h on h.id=q.pista_id
+      where q.ronda_id=r.id and q.propietario_cedula=p_ced) requested;
   select jsonb_build_object('puntos_internos',coalesce(sum(puntos_internos),0),'rondas_ganadas',count(*) filter(where adivino),
     'puntos_kingo',coalesce(sum(puntos_kingo),0))
     into summary from public.kingo_adivina_resultados where partida_id=p_partida and cedula=p_ced;
