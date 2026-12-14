@@ -159,9 +159,7 @@ begin
   if v_count<2 or v_count>4 then raise exception 'La partida necesita entre 2 y 4 participantes presentes'; end if;
   if v_images<v_count then raise exception 'El catálogo necesita al menos una imagen activa por participante'; end if;
   insert into public.kingo_adivina_rondas(partida_id,numero) values(p_partida,p_numero) returning id into v_round;
-  with imgs as (
-    select id,row_number() over(order by random()) rn from public.kingo_adivina_imagenes where activa
-  ), players as (
+  with players as (
     select cedula,row_number() over(order by orden) rn from public.kingo_adivina_jugadores where partida_id=p_partida and presente
   )
   insert into public.kingo_adivina_asignaciones(ronda_id,partida_id,propietario_cedula,imagen_id,titulo_snapshot,respuesta_snapshot,alias_snapshot,imagen_url_snapshot)
@@ -222,6 +220,9 @@ create or replace function public.kingo_adivina_admin_config_guardar(
 ) returns jsonb language plpgsql security definer set search_path to public,extensions as $$
 begin
   perform public._admin(p_admin);
+  if coalesce(p_activo,false) and (select count(*) from public.kingo_adivina_imagenes where activa)<2 then
+    raise exception 'Agrega al menos dos imágenes activas antes de publicar el juego';
+  end if;
   if p_duracion_segundos not between 60 and 900 or p_rondas not between 1 and 5 or p_pistas not between 1 and 3
     or p_penalizacion not between 0 and 100 or p_recompensa_kingo not between 0 and 100000
     or (p_tope_kingo is not null and p_tope_kingo not between 0 and 1000000) then
