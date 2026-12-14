@@ -355,6 +355,10 @@ begin
   select * into r from public.kingo_adivina_rondas where partida_id=p_partida and numero=(select ronda_actual from public.kingo_adivina_partidas where id=p_partida);
   if r.estado<>'pistas' then raise exception 'La preparación de pistas ya terminó'; end if;
   if p_ced=p_propietario then raise exception 'No puedes preparar pistas para tu propia imagen'; end if;
+  if not exists(select 1 from public.kingo_adivina_jugadores where partida_id=p_partida and cedula=p_ced and presente)
+    or not exists(select 1 from public.kingo_adivina_jugadores where partida_id=p_partida and cedula=p_propietario and presente) then
+    raise exception 'Solo los participantes presentes pueden preparar pistas';
+  end if;
   if p_numero not between 1 and 3 or length(btrim(coalesce(p_texto,''))) not between 2 and 180 then raise exception 'La pista debe tener entre 2 y 180 caracteres'; end if;
   if not exists(select 1 from public.kingo_adivina_asignaciones where ronda_id=r.id and propietario_cedula=p_propietario) then raise exception 'Ese jugador no pertenece a esta ronda'; end if;
   select pistas_por_jugador into maxh from public.kingo_adivina_partidas where id=p_partida;
@@ -374,6 +378,10 @@ begin
   if s.creador_cedula<>p_ced then raise exception 'Solo el anfitrión puede iniciar las adivinanzas'; end if;
   select * into r from public.kingo_adivina_rondas where partida_id=p_partida and numero=s.ronda_actual for update;
   if r.estado<>'pistas' then raise exception 'La ronda ya está en curso'; end if;
+  if exists(select 1 from public.kingo_adivina_asignaciones a where a.ronda_id=r.id
+    and not exists(select 1 from public.kingo_adivina_pistas h where h.ronda_id=r.id and h.propietario_cedula=a.propietario_cedula)) then
+    raise exception 'Todavía faltan pistas para uno o más participantes';
+  end if;
   update public.kingo_adivina_rondas set estado='adivinando',iniciada_en=now(),vence_en=now()+make_interval(secs=>s.duracion_segundos) where id=r.id;
   return public.kingo_adivina_estado(p_ced,p_clave,p_partida);
 end $$;
@@ -445,7 +453,33 @@ revoke all on function public.kingo_adivina_admin_estado(text) from public,anon,
 revoke all on function public.kingo_adivina_admin_config_guardar(text,boolean,integer,integer,integer,integer,integer,integer) from public,anon,authenticated;
 revoke all on function public.kingo_adivina_admin_imagen_guardar(text,uuid,text,text,text[],text,boolean) from public,anon,authenticated;
 revoke all on function public.kingo_adivina_admin_imagen_eliminar(text,uuid) from public,anon,authenticated;
-revoke all on function public.kingo_adivina_crear_sala(text,text) from public,authenticated;
+
+create or replace function public.kingo_adivina_salir(p_ced text,p_clave text,p_partida uuid)
+returns jsonb language plpgsql security definer set search_path to public,extensions as $
+declare s public.kingo_adivina_partidas%rowtype; next_host text; r_id uuid;
+begin
+  perform public._user(p_ced,p_clave);
+  select * into s from public.kingo_adivina_partidas where id=p_partida for update;
+  if s.id is null then return jsonb_build_object('ok',true); end if;
+  update public.kingo_adivina_jugadores set presente=false where partida_id=p_partida and cedula=p_ced;
+  if s.estado='jugando' then
+    select id into r_id from public.kingo_adivina_rondas where partida_id=p_partida and numero=s.ronda_actual;
+    update public.kingo_adivina_resultados set adivino=false,resuelto_en=now()
+      where ronda_id=r_id and cedula=p_ced and resuelto_en is null;
+    perform public._kingo_adivina_avanzar(p_partida);
+  elsif s.estado='lobby' and s.creador_cedula=p_ced then
+    select cedula into next_host from public.kingo_adivina_jugadores
+      where partida_id=p_partida and presente order by orden limit 1;
+    if next_host is null then
+      update public.kingo_adivina_partidas set estado='finalizada',finalizada_en=now() where id=p_partida;
+    else
+      update public.kingo_adivina_partidas set creador_cedula=next_host where id=p_partida;
+    end if;
+  end if;
+  return jsonb_build_object('ok',true);
+end $;
+
+revoke all on function public.kingo_adivina_salir(text,text,uuid) from public,authenticated;\nrevoke all on function public.kingo_adivina_crear_sala(text,text) from public,authenticated;
 revoke all on function public.kingo_adivina_unirse_sala(text,text,text) from public,authenticated;
 revoke all on function public.kingo_adivina_iniciar(text,text,uuid) from public,authenticated;
 revoke all on function public.kingo_adivina_estado(text,text,uuid) from public,authenticated;
@@ -457,7 +491,7 @@ grant execute on function public.kingo_adivina_admin_estado(text) to anon;
 grant execute on function public.kingo_adivina_admin_config_guardar(text,boolean,integer,integer,integer,integer,integer,integer) to anon;
 grant execute on function public.kingo_adivina_admin_imagen_guardar(text,uuid,text,text,text[],text,boolean) to anon;
 grant execute on function public.kingo_adivina_admin_imagen_eliminar(text,uuid) to anon;
-grant execute on function public.kingo_adivina_crear_sala(text,text) to anon;
+grant execute on function public.kingo_adivina_salir(text,text,uuid) to anon;\ngrant execute on function public.kingo_adivina_crear_sala(text,text) to anon;
 grant execute on function public.kingo_adivina_unirse_sala(text,text,text) to anon;
 grant execute on function public.kingo_adivina_iniciar(text,text,uuid) to anon;
 grant execute on function public.kingo_adivina_estado(text,text,uuid) to anon;
