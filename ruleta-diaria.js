@@ -36,25 +36,34 @@
   else if(!s.open)status='<div class="rd-status">🕒 Ventana diaria: '+esc(String(s.hora_apertura||'').slice(0,5))+' a '+esc(String(s.hora_cierre||'').slice(0,5))+' · '+esc(s.zona_horaria||'America/Bogota')+'</div>';
   else if(!s.can_spin)status='<div class="rd-status">✓ Ya utilizaste tu oportunidad de hoy. '+(s.extra_spin_available?'Tienes un giro adicional disponible.':'Vuelve mañana para participar de nuevo.')+'</div>';
   const reportedUsed=Number(s.spins_used), used=Math.max(0,Number.isFinite(reportedUsed)?reportedUsed:0,spins.length), reportedMax=Number(s.max_spins), max=Math.max(1,Number.isFinite(reportedMax)&&reportedMax>0?reportedMax:2);
-  const quotaAvailable=used<max, extraAvailable=!!s.extra_spin_available&&quotaAvailable, canSpin=!!s.can_spin&&quotaAvailable;
-  const remaining=Math.max(0,max-used);
-  const wheelBox=s.publicada&&s.eligible&&wheel.length?'<div class="rd-wheel-area"><div class="rd-wheel-shell"><div class="rd-pointer" aria-hidden="true"></div><div class="rd-wheel" id="rd-wheel" style="background:'+gradient(wheel)+'"><div class="rd-wheel-center"><b>KINGO</b></div></div></div><button type="button" class="rd-spin-btn" id="rd-spin" '+(!canSpin||S.spinning?'disabled':'')+' onclick="window.ruletaUserSpin()">🎡 '+(extraAvailable?'USAR GIRO EXTRA':'GIRAR AHORA')+'</button><div class="rd-muted">¡Mucha suerte!</div></div>':'';
+  const baseUsed=Math.max(0,Number(s.base_spins_used??used));
+  const remaining=Math.max(0,Number(s.free_spins_remaining??(max-baseUsed)));
+  const extraAvailable=!!s.extra_spin_available;
+  const canSpin=!!s.can_spin&&(remaining>0||extraAvailable||Number(s.puntos_disponibles||0)>=300);
+  const paidSpin=remaining===0&&!extraAvailable;
+  const wheelBox=s.publicada&&s.eligible&&wheel.length?'<div class="rd-wheel-area"><div class="rd-wheel-shell"><div class="rd-pointer" aria-hidden="true"></div><div class="rd-wheel" id="rd-wheel" style="background:'+gradient(wheel)+'"><div class="rd-wheel-center"><b>KINGO</b></div></div></div><button type="button" class="rd-spin-btn" id="rd-spin" '+(!canSpin||S.spinning?'disabled':'')+' onclick="window.ruletaUserSpin()">🎡 '+(extraAvailable?'USAR GIRO EXTRA':paidSpin?'GIRAR POR 300 PUNTOS':'GIRAR AHORA')+'</button><div class="rd-muted">'+(paidSpin?'Saldo disponible: '+Number(s.puntos_disponibles||0)+' puntos KINGO. Este giro cuesta 300 puntos.':'Giros gratuitos disponibles: '+(remaining+(extraAvailable?1:0))+'.')+'</div></div>':'';
   // Las probabilidades y el catálogo de resultados solo son visibles en administración.
-  root.innerHTML='<div class="rd-hero"><div><small style="letter-spacing:.15em;font-weight:900">TU OPORTUNIDAD DE HOY</small><h2>La suerte también se juega en KINGO</h2><p>Gira la ruleta y descubre tu resultado.</p></div><div class="rd-stat-row" aria-live="polite"><div class="rd-stat"><b>'+used+' / '+max+'</b><small>GIROS QUE HAS HECHO</small></div><div class="rd-stat"><b>'+remaining+'</b><small>GIROS QUE TE QUEDAN</small></div></div></div><p class="rd-muted">Cada giro cuenta dentro del máximo diario, incluso si el resultado es un giro adicional.</p>'+status+wheelBox+prizeListHtml(wheel)+(spins.length?'<details class="rd-accordion" open><summary>Mis resultados de hoy ('+spins.length+')</summary><div class="rd-list">'+spins.map(resultHtml).join('')+'</div></details>':'');
+  root.innerHTML='<div class="rd-hero"><div><small style="letter-spacing:.15em;font-weight:900">TU OPORTUNIDAD DE HOY</small><h2>La suerte también se juega en KINGO</h2><p>Gira la ruleta y descubre tu resultado.</p></div><div class="rd-stat-row" aria-live="polite"><div class="rd-stat"><b>'+used+' / '+max+'</b><small>GIROS QUE HAS HECHO</small></div><div class="rd-stat"><b>'+remaining+'</b><small>GIROS QUE TE QUEDAN</small></div></div></div><p class="rd-muted">Tienes 2 giros gratuitos diarios. Si ganas “Gira de nuevo”, ese giro adicional no consume tus 2 oportunidades. Cuando agotes todos los giros gratuitos y adicionales, puedes girar por 300 puntos KINGO.</p>'+status+wheelBox+prizeListHtml(wheel)+(spins.length?'<details class="rd-accordion" open><summary>Mis resultados de hoy ('+spins.length+')</summary><div class="rd-list">'+spins.map(resultHtml).join('')+'</div></details>':'');
  }
  function prepareSpinSound(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;const ctx=new AC();if(ctx.state==='suspended')ctx.resume();return ()=>{try{const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='sawtooth';osc.frequency.setValueAtTime(150,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(720,ctx.currentTime+3.7);filter.type='lowpass';filter.frequency.value=1100;gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.055,ctx.currentTime+.12);gain.gain.setValueAtTime(.04,ctx.currentTime+3.4);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+4.05);osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+4.1);osc.onended=()=>ctx.close().catch(()=>{});}catch(_){ctx.close().catch(()=>{});}};}catch(_){return null;}} 
  function showResultPopup(sp){const old=$('rd-result-overlay');if(old)old.remove();const r=sp.resultado||{},lost=r.tipo==='perder_puntos'||r.tipo==='perder_beneficio'||Number(sp.puntos_delta||0)<0,noPrize=r.tipo==='sin_premio';const heading=lost?'¡Oh, no!':noPrize?'¡Sigue intentando!':'¡Felicidades!';const overlay=document.createElement('div');overlay.id='rd-result-overlay';overlay.className='rd-result-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.innerHTML='<div class="rd-result-modal"><div style="font-size:2.2rem">'+(lost?'😮':noPrize?'🎡':'🎉')+'</div><h2>'+heading+'</h2>'+resultHtml(sp)+'<button type="button" class="rd-result-close" id="rd-result-close">CONTINUAR</button></div>';document.body.appendChild(overlay);$('rd-result-close').onclick=()=>overlay.remove();overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});}
  async function spin(){
-  if(S.spinning||!S.user||!S.userState?.can_spin||Number(S.userState.spins_used||0)>=Math.max(1,Number(S.userState.max_spins||2)))return;
+  if(S.spinning||!S.user||!S.userState?.can_spin)return;
   const state=S.userState,last=(state.spins||[]).slice(-1)[0];
   const extraFrom=state.extra_spin_available&&last?last.id:null;
-  const pendingKey='kingo_ruleta_pending_'+S.user.ced+'_'+state.fecha_local;
+  const paidSpin=Number(state.free_spins_remaining??Math.max(0,Number(state.max_spins||2)-Number(state.base_spins_used??state.spins_used||0)))===0&&!extraFrom;
+  if(paidSpin){
+   const balance=Number(state.puntos_disponibles||0);
+   if(balance<300){alert('No tienes giros gratuitos disponibles ni los 300 puntos KINGO necesarios.');return;}
+   if(!confirm('Este giro adicional cuesta 300 puntos KINGO. Tu saldo actual es '+balance+' puntos. ¿Deseas continuar?'))return;
+  }
+  const pendingKey='kingo_ruleta_pending_'+S.user.ced+'_'+state.fecha_local+'_'+(paidSpin?'paid':extraFrom?'extra':'free');
   let pending=null;try{pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');}catch(_){}
   if(!pending||pending.prior!==extraFrom){pending={key:crypto.randomUUID(),prior:extraFrom};sessionStorage.setItem(pendingKey,JSON.stringify(pending));}
   const key=pending.key;
   S.spinning=true;const startSpinSound=prepareSpinSound();const b=$('rd-spin');if(b){b.disabled=true;b.textContent='La ruleta está girando…';}
   try{
-   const res=await rpc('ruleta_girar',{p_ced:S.user.ced,p_clave:S.user.clave,p_idempotency:key,p_giro_extra_de:extraFrom});
+   const res=await rpc('ruleta_girar',{p_ced:S.user.ced,p_clave:S.user.clave,p_idempotency:key,p_giro_extra_de:extraFrom,p_pagar_con_puntos:paidSpin});
    sessionStorage.removeItem(pendingKey);
    if(!res?.ok){alert(res?.message||'La ruleta está pausada.');S.userState=await rpc('ruleta_mi_estado',{p_ced:S.user.ced,p_clave:S.user.clave});S.spinning=false;renderUser();return;}
    const i=Math.max(0,Number(res.resultado?.indice||1)-1),items=state.wheel||[];
