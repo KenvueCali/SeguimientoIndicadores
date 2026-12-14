@@ -10,7 +10,7 @@
  function fail(e){alert(e?.message||String(e||'Ocurrió un error'));}
  function date(v){if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':d.toLocaleString('es-CO',{dateStyle:'short',timeStyle:'short'});}
  function userHtml(){return '<div id="rd-user-root" class="rd-wrap"><div class="card"><p class="mute">Cargando tu oportunidad diaria…</p></div></div>';}
- async function userInit(session){css();S.user=session;S.spinning=false;try{S.userState=await rpc('ruleta_mi_estado',{p_ced:session.ced,p_clave:session.clave});renderUser();}catch(e){const r=$('rd-user-root');if(r)r.innerHTML='<div class="card"><h3>No pudimos cargar la ruleta</h3><p class="mute">'+esc(e.message)+'</p></div>';}}
+ async function userInit(session){css();S.user=session;try{S.userState=await rpc('ruleta_mi_estado',{p_ced:session.ced,p_clave:session.clave});if(!S.spinning)renderUser();}catch(e){const r=$('rd-user-root');if(r)r.innerHTML='<div class="card"><h3>No pudimos cargar la ruleta</h3><p class="mute">'+esc(e.message)+'</p></div>';}}
  function gradient(items){const colors=['#e8b74b','#49a9a0','#7564ba','#d77765','#6b8dc6','#d49b6a','#4e8d7e','#9b78ad'];const count=Math.max(1,items.length),step=100/count;return 'conic-gradient('+items.map((x,i)=>{const a=i*step,b=(i+1)*step;return colors[i%colors.length]+' '+a+'% '+b+'%';}).join(',')+')';}
  function prizeDescription(p){
   const v=Math.max(0,Number(p.valor||0)),t=String(p.tipo||'');
@@ -104,7 +104,7 @@
    const registered=(S.userState?.spins||[]).find(x=>x.id&&res.id&&String(x.id)===String(res.id));
    const latest=(S.userState?.spins||[]).slice(-1)[0];
    showResultPopup(registered||serverResult);
-   try{await window.refreshKingoData?.();}catch(_){}
+   // No recargar el panel completo: la ruleta ya actualizó su estado y debe conservar la animación.
   }catch(e){
    S.spinning=false;fail(e);
    try{S.userState=await rpc('ruleta_mi_estado',{p_ced:S.user.ced,p_clave:S.user.clave});renderUser();}catch(_){}
