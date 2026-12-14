@@ -24,7 +24,7 @@
   // Las probabilidades y el catálogo de resultados solo son visibles en administración.
   root.innerHTML='<div class="rd-hero"><div><small style="letter-spacing:.15em;font-weight:900">TU OPORTUNIDAD DE HOY</small><h2>La suerte también se juega en KINGO</h2><p>Gira la ruleta y descubre tu resultado.</p></div><div class="rd-stat-row"><div class="rd-stat"><b>'+Number(s.spins_used||0)+'</b><small>Giros usados</small></div><div class="rd-stat"><b>'+remaining+'</b><small>Giros disponibles</small></div></div></div>'+status+wheelBox+(spins.length?'<details class="rd-accordion" open><summary>Mis resultados de hoy ('+spins.length+')</summary><div class="rd-list">'+spins.map(resultHtml).join('')+'</div></details>':'');
  }
- function playSpinSound(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=new AC();if(ctx.state==='suspended')ctx.resume();const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='sawtooth';osc.frequency.setValueAtTime(150,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(720,ctx.currentTime+3.7);filter.type='lowpass';filter.frequency.value=1100;gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.055,ctx.currentTime+.12);gain.gain.setValueAtTime(.04,ctx.currentTime+3.4);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+4.05);osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+4.1);osc.onended=()=>ctx.close().catch(()=>{});}catch(_){}} 
+ function prepareSpinSound(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;const ctx=new AC();if(ctx.state==='suspended')ctx.resume();return ()=>{try{const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='sawtooth';osc.frequency.setValueAtTime(150,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(720,ctx.currentTime+3.7);filter.type='lowpass';filter.frequency.value=1100;gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.055,ctx.currentTime+.12);gain.gain.setValueAtTime(.04,ctx.currentTime+3.4);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+4.05);osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+4.1);osc.onended=()=>ctx.close().catch(()=>{});}catch(_){ctx.close().catch(()=>{});}};}catch(_){return null;}} 
  function showResultPopup(sp){const old=$('rd-result-overlay');if(old)old.remove();const r=sp.resultado||{},lost=r.tipo==='perder_puntos'||r.tipo==='perder_beneficio'||Number(sp.puntos_delta||0)<0,noPrize=r.tipo==='sin_premio';const heading=lost?'¡Oh, no!':noPrize?'¡Sigue intentando!':'¡Felicidades!';const overlay=document.createElement('div');overlay.id='rd-result-overlay';overlay.className='rd-result-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.innerHTML='<div class="rd-result-modal"><div style="font-size:2.2rem">'+(lost?'😮':noPrize?'🎡':'🎉')+'</div><h2>'+heading+'</h2>'+resultHtml(sp)+'<button type="button" class="rd-result-close" id="rd-result-close">CONTINUAR</button></div>';document.body.appendChild(overlay);$('rd-result-close').onclick=()=>overlay.remove();overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});}
  async function spin(){
   if(S.spinning||!S.user||!S.userState?.can_spin)return;
@@ -34,14 +34,14 @@
   let pending=null;try{pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');}catch(_){}
   if(!pending||pending.prior!==extraFrom){pending={key:crypto.randomUUID(),prior:extraFrom};sessionStorage.setItem(pendingKey,JSON.stringify(pending));}
   const key=pending.key;
-  S.spinning=true;const b=$('rd-spin');if(b){b.disabled=true;b.textContent='La ruleta está girando…';}
+  S.spinning=true;const startSpinSound=prepareSpinSound();const b=$('rd-spin');if(b){b.disabled=true;b.textContent='La ruleta está girando…';}
   try{
    const res=await rpc('ruleta_girar',{p_ced:S.user.ced,p_clave:S.user.clave,p_idempotency:key,p_giro_extra_de:extraFrom});
    sessionStorage.removeItem(pendingKey);
    if(!res?.ok){alert(res?.message||'La ruleta está pausada.');S.userState=await rpc('ruleta_mi_estado',{p_ced:S.user.ced,p_clave:S.user.clave});S.spinning=false;renderUser();return;}
    const i=Math.max(0,Number(res.resultado?.indice||1)-1),items=state.wheel||[];
    const center=((i+.5)/Math.max(1,items.length))*360,w=$('rd-wheel');
-   playSpinSound();
+   startSpinSound?.();
    if(w)w.style.transform='rotate('+(360*6+360-center)+'deg)';
    await new Promise(r=>setTimeout(r,4300));
    S.userState=await rpc('ruleta_mi_estado',{p_ced:S.user.ced,p_clave:S.user.clave});
