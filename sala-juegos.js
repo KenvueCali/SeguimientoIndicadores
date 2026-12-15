@@ -51,13 +51,28 @@
   }
   function adminHtml(){
     const a=adminState;
-    return `<div id="sj-admin-content">${a?adminContent(): '<div class="card"><p class="mute">Cargando configuración de Sala de juegos…</p></div>'}</div>`;
+    return `<div id="sj-admin-content">
+      <div class="card" style="padding:14px;margin-bottom:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div><h2 style="margin:0;color:#174c72">Administración de juegos</h2><p class="mute" style="margin:4px 0 0">Selecciona un juego para administrar sus contenidos y reglas.</p></div>
+          <span class="tag">Panel de configuración</span>
+        </div>
+        <nav aria-label="Secciones de administración de juegos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button type="button" data-sj-admin-tab="flappy" onclick="salaJuegosAdminSelect('flappy')">Flappy Bird y mundos</button>
+          <button type="button" class="sec" data-sj-admin-tab="typing" onclick="salaJuegosAdminSelect('typing')">Mecanografía</button>
+          <button type="button" class="sec" data-sj-admin-tab="puzzle" onclick="salaJuegosAdminSelect('puzzle')">Rompecabezas</button>
+        </nav>
+      </div>
+      <section id="sj-admin-flappy">${a?adminContent(): '<div class="card"><p class="mute">Cargando configuración de Flappy Bird…</p></div>'}</section>
+      <section id="sj-admin-typing" style="display:none"></section>
+      <section id="sj-admin-puzzle" style="display:none"></section>
+    </div>`;
   }
   function adminContent(){
     const a=adminState||{birds:[],levels:[],records:[],points_per_record:2};
     return `
     <div class="card">
-      <h2 style="margin-top:0">⚙️ Configuración de recompensas</h2>
+      <h3 style="margin-top:0">Recompensas</h3>
       <p class="mute">Define cuántos puntos recibe una persona cada vez que supera el puntaje de su partida inmediatamente anterior. La primera partida establece la referencia inicial y no entrega puntos.</p>
       <div class="row" style="align-items:flex-end"><div style="width:180px"><label for="sj-admin-points">Puntos por superar partida anterior</label><input id="sj-admin-points" type="number" min="0" max="1000" value="${Number(a.points_per_record)||0}"></div><button type="button" onclick="salaJuegosSavePoints()">Guardar puntos</button></div>
       <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
@@ -65,13 +80,13 @@
       <div class="row" style="align-items:flex-end"><div style="width:220px"><label for="sj-admin-completion-bonus">Puntos por completar todos los niveles</label><input id="sj-admin-completion-bonus" type="number" min="0" max="100000" step="1" inputmode="numeric" value="${Number(a.completion_bonus_points??500)}"></div><button type="button" onclick="salaJuegosSaveCompletionBonus()">Guardar bono de finalización</button></div><small id="sj-admin-completion-bonus-status" class="mute" role="status" aria-live="polite">Valor configurado: ${Number(a.completion_bonus_points??500)} puntos. Puedes cambiarlo y guardar.</small>
     </div>
     <div class="card">
-      <h2 style="margin-top:0">🗺️ Niveles y desbloqueos</h2>
+      <h3 style="margin-top:0">Niveles y desbloqueos</h3>
       <p class="mute">Crea niveles indicando el récord necesario. Los pájaros asignados a ese puntaje solo aparecen para usuarios que ya lo hayan alcanzado.</p>
       <input id="sj-level-id" type="hidden" value=""><div class="row" style="align-items:flex-end"><div style="flex:1;min-width:150px"><label for="sj-level-name">Nombre del nivel</label><input id="sj-level-name" maxlength="40" placeholder="Ej. Maestro del vuelo"></div><div style="width:150px"><label for="sj-level-score">Récord requerido</label><input id="sj-level-score" type="number" min="0" max="500" placeholder="Ej. 25"></div><button type="button" onclick="salaJuegosAdminSaveLevel()">Guardar nivel</button></div>
       ${a.levels.map(l=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span><b>${esc(l.name)}</b> · ${l.score} puntos · ${l.active?'Activo':'Inactivo'}</span><span class="row" style="gap:6px"><button class="sec" type="button" onclick="salaJuegosAdminEditLevel('${l.id}')">Editar</button><button class="sec" type="button" onclick="salaJuegosAdminToggleLevel('${l.id}',${!l.active})">${l.active?'Desactivar':'Activar'}</button>${Number(l.score)>0?`<button class="sec" type="button" onclick="salaJuegosAdminDeleteLevel('${l.id}')">Eliminar</button>`:''}</span></div>`).join('')}
     </div>
     <div class="card">
-      <h2 style="margin-top:0">🐦 Catálogo de pájaros</h2>
+      <h3 style="margin-top:0">Catálogo de pájaros</h3>
       <p class="mute">Sube imágenes oficiales para que todos los usuarios puedan escogerlas. Se optimizan automáticamente para el juego.</p>
       <label for="sj-admin-bird-name">Nombre del pájaro</label><input id="sj-admin-bird-name" maxlength="40" placeholder="Ej. Colibrí explorador">
       <label>Imagen del pájaro (PNG, JPG o WebP)</label>
@@ -85,13 +100,13 @@
       <button type="button" onclick="salaJuegosAdminSaveBird()">Agregar al catálogo</button>
       <p class="mute" id="sj-admin-bird-status" aria-live="polite">La imagen se guarda en el catálogo común.</p>
     </div>
-    <div class="card"><b>Imágenes publicadas (${a.birds.length})</b>
+    <div class="card"><b>Imágenes del catálogo (${a.birds.length})</b>
       ${a.birds.length?a.birds.map(b=>`<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line)">
         <div class="row" style="justify-content:flex-start;gap:12px"><img src="${b.image}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:10px;background:var(--bg)"><div><b>${esc(b.name)}</b><div class="mute">${b.active?'Disponible':'Oculta'} · Desbloqueo: ${Number(b.unlock_score)||0} pts de récord</div></div></div>
         <div class="row" style="gap:6px"><button type="button" class="sec" onclick="salaJuegosAdminToggleBird('${b.id}',${!b.active})">${b.active?'Ocultar':'Publicar'}</button><button type="button" class="sec" style="color:var(--coral)" onclick="salaJuegosAdminDeleteBird('${b.id}')">Eliminar</button></div>
       </div>`).join(''):'<p class="mute">Todavía no hay imágenes. Agrega la primera arriba.</p>'}
     </div>
-    <div class="card"><h2 style="margin-top:0">🏆 Récords de usuarios</h2>
+    <div class="card"><h3 style="margin-top:0">Récords de usuarios</h3>
       ${a.records.length?a.records.slice(0,20).map((r,i)=>`<div class="rk"><span class="n">${i+1}</span><span>${esc(r.nombre)}</span><span><b>${r.record}</b> · ${r.points} pts</span></div>`).join(''):'<p class="mute">Aún no hay partidas registradas.</p>'}
     </div>
     </section>
@@ -445,6 +460,17 @@
     window.salaJuegosInit?.();
   };
   window.salaJuegosHtml=userHtml;
+  let adminSelectedTab='flappy';
+  function selectAdminTab(tab){
+    if(!['flappy','typing','puzzle'].includes(tab))return;
+    adminSelectedTab=tab;
+    ['flappy','typing','puzzle'].forEach(id=>{
+      const panel=$('sj-admin-'+id);if(panel)panel.style.display=id===tab?'':'none';
+      const button=document.querySelector('[data-sj-admin-tab="'+id+'"]');
+      if(button){button.classList.toggle('sec',id!==tab);button.setAttribute('aria-pressed',id===tab?'true':'false');}
+    });
+  }
+  window.salaJuegosAdminSelect=selectAdminTab;
   window.salaJuegosAdminHtml=adminHtml;
   window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
   window.salaJuegosAdminInit=async function(){try{await adminLoad();}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
