@@ -3022,7 +3022,7 @@ function drawUser(){
       ${updTxt()}
     </section>
   </div>`;
-  if(userTab==='ruleta'){window.ruletaUserInit?.(S);}else if(userTab==='juegos'){window.salaJuegosSelectGame?.();}else{window.salaJuegosPauseIfRunning?.();}
+  if(userTab==='ruleta'){window.ruletaUserInit?.(S);}else if(userTab!=='juegos'){window.salaJuegosPauseIfRunning?.();}
 }
 
 function tiempoRestante(fechaLimite, fechaInicio=''){
