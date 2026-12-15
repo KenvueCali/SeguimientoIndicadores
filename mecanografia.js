@@ -172,7 +172,9 @@
   async function togglePhrase(id,active){const p=(adminState?.phrases||[]).find(x=>x.id===id);if(!p)return;const c=ctx();try{await rpc('mecanografia_admin_frase_guardar',{p_admin:c.S.clave,p_id:id,p_frase:p.phrase,p_orden:p.order,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
   function resetPhrase(){editPhraseId=null;const id=$('mg-phrase-id');if(id)id.value='';const t=$('mg-phrase-text');if(t)t.value='';const o=$('mg-phrase-order');if(o)o.value=String((adminState?.phrases||[]).length+1);}
   const validGames=['flappybird','typing','puzzle','stop'];
-  let selectedGame=(()=>{try{const saved=sessionStorage.getItem('kingo-sala-juego-activo');return validGames.includes(saved)?saved:'flappybird';}catch(_){return 'flappybird';}})();
+  // La Sala de juegos siempre inicia en el menú. La selección vive en memoria
+  // mientras el usuario permanece en KinGo y no fuerza un juego al entrar.
+  let selectedGame=null;
   // La sincronización de fondo no debe reconstruir el DOM mientras un juego está visible.
   // Esto evita reiniciar cualquier juego seleccionado.
   const previousGameActivity=window.salaJuegosIsActive;
@@ -182,9 +184,9 @@
     return selectedPanelVisible||!!previousGameActivity?.();
   };
   function showGame(game){
-    const nextGame=validGames.includes(game)?game:'flappybird';
+    if(!validGames.includes(game))return;
+    const nextGame=game;
     const changed=nextGame!==selectedGame;selectedGame=nextGame;
-    try{sessionStorage.setItem('kingo-sala-juego-activo',selectedGame);}catch(_){}
     const panels={flappybird:$('sj-game-flappybird'),typing:$('sj-game-typing'),puzzle:$('sj-game-puzzle'),stop:$('sj-game-stop')};
     Object.entries(panels).forEach(([id,el])=>{if(el)el.style.display=selectedGame===id?'':'none';});
     document.querySelectorAll('[data-sj-game]').forEach(btn=>{
@@ -206,8 +208,8 @@
     const btn=(id,icon,title,desc)=>'<button type="button" data-sj-game="'+id+'" aria-pressed="'+(active===id?'true':'false')+'" onclick="mecanografiaShowGame(\''+id+'\')" style="min-height:92px;white-space:normal;border-radius:14px;padding:12px;background:'+(active===id?'#174c72':'#fff')+';color:'+(active===id?'#fff':'#174c72')+';border:2px solid '+(active===id?'#174c72':'#c6d9e7')+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">'+icon+'</span><b>'+title+'</b><small style="font-weight:400;opacity:.9">'+desc+'</small></button>';
     const panel=(id,html)=>'<div id="sj-game-'+id+'" style="display:'+(active===id?'':'none')+'">'+html+'</div>';
     return '<section class="card" style="padding:16px;margin-bottom:16px;border:1px solid #d5e3ec;background:linear-gradient(135deg,#f8fbfd,#edf5fa)">'+
-      '<h2 style="margin:0 0 5px;color:#174c72">🎮 Elige tu juego</h2>'+
-      '<p class="mute" style="margin:0 0 14px">Selecciona una opción para jugar. Tu juego activo se mantiene seleccionado mientras navegas por la plataforma.</p>'+
+      '<div class="row" style="align-items:center;justify-content:space-between;margin-bottom:12px"><h2 style="margin:0;color:#174c72">🎮 Sala de juegos</h2><span class="tag">'+(active?'Juego seleccionado':'Selecciona un juego')+'</span></div>'+
+      '<p class="mute" style="margin:0 0 14px">Elige una opción para comenzar. Puedes cambiar de juego desde este mismo menú cuando quieras.</p>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px">'+
       btn('flappybird','🐤','Flappy Bird','Vuela y supera tu récord')+
       btn('typing','⌨️','Reto de Mecanografía','Escribe y gana puntos')+

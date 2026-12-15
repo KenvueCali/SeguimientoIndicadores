@@ -11,13 +11,7 @@
   function userHtml(){
     const r=userState||{};
     return `
-    <div class="card" style="padding:12px">
-      <b>Elige tu juego</b>
-      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:9px">
-        <button type="button" data-kg-game="flappy" class="sec" onclick="salaJuegosSelectGame('flappy')">🐤 Flappy Bird</button>
-      </div>
-    </div>
-    <section id="sj-game-flappy">
+    <section id="sj-game-flappybird">
     <div class="card" style="background:linear-gradient(130deg,#153a57,#176b70);color:#fff;border:0;padding:22px">
       <div class="row"><div><div style="font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;opacity:.8">Sala de juegos · Juego 01</div><h2 style="font-size:1.8rem;margin:4px 0;color:#fff">🐤 Flappy Bird</h2><p style="margin:0;color:#d8f3f0">¡Vuela entre las tuberías y supera tu última partida!</p></div><div style="font-size:3rem">🏆</div></div>
     </div>
