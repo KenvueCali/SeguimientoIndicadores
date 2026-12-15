@@ -128,9 +128,8 @@
   function adminPanel(){
     const a=adminState||{},c=a.config||{},phrases=a.phrases||[];
     return `
-    <section class="card" id="mg-admin-panel" style="border:1px solid #b9d8ed">
-      <h2 style="margin-top:0">⌨️ Administración · Reto de Mecanografía</h2>
-      <p class="mute">Crea y administra las oraciones, define el orden y ajusta los rangos de velocidad, los puntos y el límite diario de sesiones.</p>
+    <section class="card" id="mg-admin-panel">
+      <p class="mute">Administra las oraciones, los rangos de velocidad, los puntos y el límite diario de sesiones.</p>
       <h3>Configuración de velocidad y recompensas</h3>
       <div class="row" style="align-items:flex-end;flex-wrap:wrap">
         <div><label>Rápida desde (PPM)</label><input id="mg-fast-ppm" type="number" min="2" value="${c.ppm_rapida??35}"></div>
@@ -153,7 +152,7 @@
   async function loadAdmin(){
     const c=ctx();if(!c?.S?.a)return;
     adminState=await rpc('mecanografia_admin_estado',{p_admin:c.S.clave});
-    const host=$('sj-admin-content');if(!host)return;
+    const host=$('sj-admin-typing');if(!host)return;
     const old=$('mg-admin-panel');if(old)old.outerHTML=adminPanel();else host.insertAdjacentHTML('beforeend',adminPanel());
     if(editPhraseId){const p=(adminState.phrases||[]).find(x=>x.id===editPhraseId);if(p){$('mg-phrase-id').value=p.id;$('mg-phrase-text').value=p.phrase;$('mg-phrase-order').value=p.order;}}
   }
