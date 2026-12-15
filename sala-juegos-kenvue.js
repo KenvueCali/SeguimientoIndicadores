@@ -105,7 +105,7 @@
   const originalUserHtml=window.salaJuegosHtml;
   if(originalUserHtml)window.salaJuegosHtml=function(){return originalUserHtml().replace('<div class="stats">','<div class="card" id="sj-world-map"><b>🌎 Tu recorrido Kenvue</b><p class="mute">Cargando mundos…</p></div><div class="stats">');};
   const originalAdminHtml=window.salaJuegosAdminHtml;
-  if(originalAdminHtml)window.salaJuegosAdminHtml=function(){return originalAdminHtml().replace('<div id="sj-admin-content">','<div id="sj-admin-content"><div id="sj-world-admin-placeholder"></div>');};
+  if(originalAdminHtml)window.salaJuegosAdminHtml=function(){return originalAdminHtml().replace('<section id="sj-admin-flappy">','<section id="sj-admin-flappy"><div id="sj-world-admin-placeholder"></div>');};
   function readImage(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,900/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/webp',.78));};img.onerror=reject;img.src=reader.result;};reader.onerror=reject;reader.readAsDataURL(file);});}
   async function preview(file,kind){if(!file)return;try{const data=await readImage(file);if(kind==='cover')coverData=data;else backgroundData=data;const img=$(kind==='cover'?'sjk-cover-preview':'sjk-bg-preview');if(img){img.src=data;img.style.display='block';}}catch(e){alert('No se pudo procesar la imagen.');}}
   function adminHtml(){
