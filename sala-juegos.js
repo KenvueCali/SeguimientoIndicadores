@@ -505,21 +505,21 @@
   window.salaJuegosAdminSelect=selectAdminTab;
   window.salaJuegosAdminHtml=adminHtml;
   window.salaJuegosInit=async function(){
-    // Primero termina de montar y preparar el DOM de Flappy Bird.
-    // Después se inicializa el acertijo para evitar que su consulta ocurra
-    // antes de que exista su contenedor en la vista del usuario.
-    try{await loadUser();}catch(e){setText('sj-message','No se pudo cargar Flappy Bird: '+e.message);}
-    renderCanvas();chooseBird();
-    try{
-      if(!$('million-user')){
-        const gameHost=$('sj-game-flappybird');
-        if(gameHost&&typeof window.kingoMillionUserHtml==='function'){
-          gameHost.insertAdjacentHTML('beforeend',window.kingoMillionUserHtml());
-        }
+    // El DOM ya fue montado por drawUser antes de invocar esta función.
+    // El acertijo debe iniciar sin esperar ninguna consulta de Flappy Bird.
+    renderCanvas();
+    if(!$('million-user')){
+      const gameHost=$('sj-game-flappybird');
+      if(gameHost&&typeof window.kingoMillionUserHtml==='function'){
+        gameHost.insertAdjacentHTML('beforeend',window.kingoMillionUserHtml());
       }
+    }
+    try{
       if(typeof window.kingoMillionUserInit!=='function')throw new Error('El módulo del acertijo no está disponible. Recarga la página.');
       await window.kingoMillionUserInit();
     }catch(e){const h=$('million-user');if(h)h.textContent='No se pudo cargar La pregunta del millón: '+(e.message||'Error');}
+    // Flappy Bird carga en paralelo lógico: nunca bloquea la consulta del acertijo.
+    try{await loadUser();chooseBird();}catch(e){setText('sj-message','No se pudo cargar Flappy Bird: '+e.message);}
   };
   window.salaJuegosAdminInit=async function(){const active=adminSelectedTab;adminSelectedTab=null;await selectAdminTab(active);};
   window.salaJuegosAdminIsActive=()=>!!adminSelectedTab;
