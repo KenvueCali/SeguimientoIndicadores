@@ -217,7 +217,7 @@
       btn('stop','🛑','STOP','Juega en equipo y suma puntos')+
       btn('million','💡','La pregunta del millón','Resuelve el acertijo y gana el premio')+
       '</div></section>'+
-      panel('flappybird',oldUserHtml())+
+      panel('flappybird',oldUserHtml().replace('id="sj-game-flappybird"','id="sj-game-flappy-content"'))+
       panel('typing',userPanel())+
       panel('puzzle','<section class="card" id="rp-root"><p class="mute">Selecciona Rompecabezas para cargar los niveles.</p></section>')+
       panel('stop','<section class="card" id="stop-root"><p class="mute">Cargando STOP…</p></section>')+
