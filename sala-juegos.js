@@ -48,7 +48,7 @@
       <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos. Máximo: 100 puntos de recompensa al día.</p>
     </div>
     <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic sobre el área del juego o pulsa la tecla <b>S</b> para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>
-    ${window.kingoMillionUserHtml?.() || ''}`;
+    ${window.kingoMillionUserHtml?.() || ''}<section id="stop-root"></section>`;
   }
   function adminHtml(){
     return `<div id="sj-admin-content">
@@ -518,7 +518,12 @@
       if(typeof window.kingoMillionUserInit!=='function')throw new Error('El módulo del acertijo no está disponible. Recarga la página.');
       await window.kingoMillionUserInit();
     }catch(e){const h=$('million-user');if(h)h.textContent='No se pudo cargar La pregunta del millón: '+(e.message||'Error');}
-    // Flappy Bird carga en paralelo lógico: nunca bloquea la consulta del acertijo.
+    // STOP tiene su propio contenedor y carga independiente de Flappy Bird y del acertijo.
+    try{
+      if(typeof window.kingoStopLoad!=='function')throw new Error('El módulo de STOP no está disponible. Recarga la página.');
+      await window.kingoStopLoad();
+    }catch(e){const h=$('stop-root');if(h)h.innerHTML='<div class="card"><b>No se pudo iniciar STOP</b><p class="mute">'+String(e.message||e)+'</p></div>';}
+    // Flappy Bird carga de forma independiente.
     try{await loadUser();chooseBird();}catch(e){setText('sj-message','No se pudo cargar Flappy Bird: '+e.message);}
   };
   window.salaJuegosAdminInit=async function(){const active=adminSelectedTab;adminSelectedTab=null;await selectAdminTab(active);};
