@@ -128,12 +128,21 @@
   async function saveLevel(){const id=$('sjk-level-id').value||null,world=$('sjk-level-world').value,name=$('sjk-level-name').value.trim(),order=Number($('sjk-level-order').value),target=Number($('sjk-level-target').value),difficulty=$('sjk-level-difficulty').value,speed=Number($('sjk-level-speed').value),gap=Number($('sjk-level-gap').value);if(!world||!name||!Number.isInteger(order)||!Number.isInteger(target)){alert('Completa los datos del nivel.');return;}try{await window.rpc('sala_juegos_admin_nivel_mundo_guardar',{p_admin:window.getSalaJuegosContext().S.clave,p_id:id,p_mundo_id:world,p_nombre:name,p_orden:order,p_objetivo:target,p_dificultad:difficulty,p_velocidad:speed,p_espacio:gap,p_activa:true});await refreshAdmin();}catch(e){alert(e.message);}}
   async function toggleLevel(worldId,id,active){const w=adminWorlds.find(x=>x.id===worldId),l=(w?.levels||[]).find(x=>x.id===id);if(!l)return;try{await window.rpc('sala_juegos_admin_nivel_mundo_guardar',{p_admin:window.getSalaJuegosContext().S.clave,p_id:id,p_mundo_id:worldId,p_nombre:l.name,p_orden:l.order,p_objetivo:l.target,p_dificultad:l.difficulty,p_velocidad:l.speed,p_espacio:l.gap,p_activa:active});await refreshAdmin();}catch(e){alert(e.message);}}
   window.salaJuegosKenvuePreview=preview;window.salaJuegosKenvuePipePreview=previewLevelPipe;window.salaJuegosKenvueSavePipes=saveLevelPipes;window.salaJuegosKenvueResetPipes=resetLevelPipes;window.salaJuegosKenvueSaveWorld=saveWorld;window.salaJuegosKenvueEditWorld=editWorld;window.salaJuegosKenvueToggleWorld=toggleWorld;window.salaJuegosKenvueSaveLevel=saveLevel;window.salaJuegosKenvueEditLevel=editLevel;window.salaJuegosKenvueToggleLevel=toggleLevel;
+  function mountWorldAdmin(){
+    const flappy=$('sj-admin-flappy');
+    if(!flappy)return;
+    const panel=$('sj-world-admin');
+    if(panel){if(!flappy.contains(panel))flappy.appendChild(panel);return;}
+    const placeholder=$('sj-world-admin-placeholder');
+    if(placeholder){placeholder.outerHTML=adminHtml();return;}
+    flappy.insertAdjacentHTML('beforeend',adminHtml());
+  }
   function observeAdmin(){
     const host=$('sj-admin-content');if(!host||host.dataset.kenvueObserver)return;
     host.dataset.kenvueObserver='1';
-    const obs=new MutationObserver(()=>{if(!$('sj-world-admin')){const worlds=window.__sjKenvueAdminWorlds||[];const placeholder=$('sj-world-admin-placeholder');if(placeholder)placeholder.outerHTML=adminHtml();else host.insertAdjacentHTML('afterbegin',adminHtml());}});
+    const obs=new MutationObserver(()=>mountWorldAdmin());
     obs.observe(host,{childList:true,subtree:true});
-    if(!$('sj-world-admin'))host.insertAdjacentHTML('afterbegin',adminHtml());
+    mountWorldAdmin();
   }
   const originalAdminInit=window.salaJuegosAdminInit;
   if(originalAdminInit)window.salaJuegosAdminInit=async function(){await originalAdminInit();observeAdmin();};
