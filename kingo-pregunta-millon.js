@@ -83,9 +83,9 @@
   try{if(navigator.clipboard?.write&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);window.kingoNotify?.('Imagen copiada','Pega tu logro en WhatsApp o Teams.','success');return;}}catch(e){}
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='kingo-pregunta-del-millon.png';a.click();URL.revokeObjectURL(url);window.kingoNotify?.('Imagen preparada','Se descargó tu reconocimiento.','info');
  }
- function listen(){if(channel||!window.__kingoSb)return;channel=window.__kingoSb.channel('kingo-pregunta-millon-v1').on('broadcast',{event:'million_winner'},({payload})=>{if(payload?.id){lastWinner=payload.name;window.kingoNotify?.('🏆 ¡Acertijo resuelto!',payload.name+' ganó La pregunta del millón.','success','', 'million-winner-'+payload.id,30000);userLoad();}}).subscribe();}
+ function listen(){if(channel||!window.__kingoSb||!ctx()?.S?.ced)return;channel=window.__kingoSb.channel('kingo-pregunta-millon-v1').on('broadcast',{event:'million_winner'},({payload})=>{if(payload?.id){lastWinner=payload.name;window.kingoNotify?.('🏆 ¡Acertijo resuelto!',payload.name+' ganó La pregunta del millón.','success','', 'million-winner-'+payload.id,30000);userLoad();}}).subscribe();}
  async function userInit(){if(timer)clearInterval(timer);listen();await userLoad();timer=setInterval(()=>{if(document.visibilityState==='visible'&&$('million-user'))userLoad();},12000);}
- window.kingoMillionUserHtml=userHtml;window.kingoMillionUserInit=userInit;
+ window.kingoMillionUserHtml=userHtml;window.kingoMillionUserInit=userInit;window.kingoMillionListen=listen;window.kingoMillionCleanup=()=>{if(timer)clearInterval(timer);timer=null;if(channel){window.__kingoSb?.removeChannel(channel);channel=null;}};
  window.kingoMillionAdminHtml=adminHtml;window.kingoMillionAdminInit=async()=>{try{await adminLoad();}catch(e){const h=$('million-list');if(h)h.textContent='No se pudo cargar: '+e.message;}};
  window.kingoMillionAddClue=()=>addClue();window.kingoMillionSave=save;window.kingoMillionEdit=edit;window.kingoMillionClear=clear;window.kingoMillionAnswer=answer;window.kingoMillionShare=share;
 })();
