@@ -489,6 +489,10 @@
         const panel=$('sj-admin-million');
         if(panel&&!panel.dataset.loaded){panel.innerHTML=window.kingoMillionAdminHtml?.()||'<div class="card">No se pudo abrir la configuración.</div>';panel.dataset.loaded='1';}
         await window.kingoMillionAdminInit?.();
+      }else if(tab==='stop'){
+        const panel=$('sj-admin-stop');
+        if(panel&&!panel.dataset.loaded){panel.innerHTML=window.kingoStopAdminHtml?.()||'<div class="card">No se pudo abrir la configuración.</div>';panel.dataset.loaded='1';}
+        await window.kingoStopAdminInit?.();
       }
     }catch(e){const panel=$('sj-admin-'+tab);if(panel)panel.innerHTML='<div class="card err">No se pudo abrir esta configuración: '+esc(e.message)+'</div>';}
   }
