@@ -50,24 +50,23 @@
     <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic sobre el área del juego o pulsa la tecla <b>S</b> para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
   }
   function adminHtml(){
-    const a=adminState;
     return `<div id="sj-admin-content">
       <div class="card" style="padding:14px;margin-bottom:14px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <div><h2 style="margin:0;color:#174c72">Administración de juegos</h2><p class="mute" style="margin:4px 0 0">Selecciona un juego para administrar sus contenidos y reglas.</p></div>
-          <span class="tag">Panel de configuración</span>
+          <div><h2 style="margin:0;color:#174c72">Administración de juegos</h2><p class="mute" style="margin:4px 0 0">Selecciona un juego para abrir sus opciones de administración.</p></div>
+          <span class="tag">Menú de juegos</span>
         </div>
         <nav aria-label="Secciones de administración de juegos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-          <button type="button" data-sj-admin-tab="flappy" aria-pressed="true" onclick="salaJuegosAdminSelect('flappy')"><span>🐦</span> Flappy Bird</button>
+          <button type="button" class="sec" data-sj-admin-tab="flappy" aria-pressed="false" onclick="salaJuegosAdminSelect('flappy')"><span>🐦</span> Flappy Bird</button>
           <button type="button" class="sec" data-sj-admin-tab="typing" aria-pressed="false" onclick="salaJuegosAdminSelect('typing')"><span>⌨️</span> Mecanografía</button>
           <button type="button" class="sec" data-sj-admin-tab="puzzle" aria-pressed="false" onclick="salaJuegosAdminSelect('puzzle')"><span>🧩</span> Rompecabezas</button>
           <button type="button" class="sec" data-sj-admin-tab="million" aria-pressed="false" onclick="salaJuegosAdminSelect('million')"><span>💡</span> La pregunta del millón</button>
         </nav>
       </div>
-      <section id="sj-admin-flappy">${a?adminContent(): '<div class="card"><p class="mute">Cargando configuración de Flappy Bird…</p></div>'}</section>
+      <section id="sj-admin-flappy" style="display:none"></section>
       <section id="sj-admin-typing" style="display:none"></section>
       <section id="sj-admin-puzzle" style="display:none"></section>
-      <section id="sj-admin-million" style="display:none">${window.kingoMillionAdminHtml?.() || '<div class="card"><p class="mute">Cargando configuración de La pregunta del millón…</p></div>'}</section>
+      <section id="sj-admin-million" style="display:none"></section>
     </div>`;
   }
   function adminContent(){
@@ -112,7 +111,6 @@
       ${a.records.length?a.records.slice(0,20).map((r,i)=>`<div class="rk"><span class="n">${i+1}</span><span>${esc(r.nombre)}</span><span><b>${r.record}</b> · ${r.points} pts</span></div>`).join(''):'<p class="mute">Aún no hay partidas registradas.</p>'}
     </div>
       ${window.salaJuegosKenvueAdminHtml?.() || ''}
-    </section>
 `;
   }
   async function loadUser(){
@@ -325,8 +323,15 @@
   function selectBird(id){const allowed=(userState?.birds||[]).some(b=>b.id===id);selectedBird=allowed?(id||null):null;chooseBird();setText('sj-bird-status',allowed?'Pájaro seleccionado.':'Usando el pájaro clásico.');}
   async function adminLoad(){
     const c=context();if(!c?.S?.a)return;
-    adminState=await window.rpc('sala_juegos_admin_estado',{p_admin:c.S.clave});
-    const el=$('sj-admin-content');if(el){el.innerHTML=adminContent();}
+    const panel=$('sj-admin-flappy');if(!panel)return;
+    panel.innerHTML='<div class="card"><p class="mute">Cargando configuración de Flappy Bird…</p></div>';
+    try{
+      adminState=await window.rpc('sala_juegos_admin_estado',{p_admin:c.S.clave});
+      panel.innerHTML=adminContent();
+    }catch(e){
+      panel.innerHTML='<div class="card err">No se pudo cargar Flappy Bird: '+esc(e.message)+'</div>';
+      throw e;
+    }
   }
   async function adminPipePreview(which,file){
     if(!file)return;
@@ -463,21 +468,32 @@
     window.salaJuegosInit?.();
   };
   window.salaJuegosHtml=userHtml;
-  let adminSelectedTab=(function(){try{const saved=sessionStorage.getItem('kingo_admin_game_tab');return ['flappy','typing','puzzle','million'].includes(saved)?saved:'flappy';}catch(e){return 'flappy';}})();
-  function selectAdminTab(tab){
-    if(!['flappy','typing','puzzle','million'].includes(tab))return;
+  let adminSelectedTab=null;
+  async function selectAdminTab(tab){
+    if(tab!==null&&!['flappy','typing','puzzle','million'].includes(tab))return;
+    if(tab&&adminSelectedTab===tab)tab=null;
     adminSelectedTab=tab;
-    try{sessionStorage.setItem('kingo_admin_game_tab',tab);}catch(e){}
     ['flappy','typing','puzzle','million'].forEach(id=>{
-      const panel=$('sj-admin-'+id);if(panel)panel.style.display=id===tab?'':'none';
+      const panel=$('sj-admin-'+id);if(panel)panel.style.display=id===tab?'block':'none';
       const button=document.querySelector('[data-sj-admin-tab="'+id+'"]');
       if(button){button.classList.toggle('sec',id!==tab);button.setAttribute('aria-pressed',id===tab?'true':'false');}
     });
+    if(!tab)return;
+    try{
+      if(tab==='flappy')await adminLoad();
+      else if(tab==='typing')await window.mecanografiaAdminInit?.();
+      else if(tab==='puzzle')await window.rompecabezasAdminInit?.();
+      else if(tab==='million'){
+        const panel=$('sj-admin-million');
+        if(panel&&!panel.dataset.loaded){panel.innerHTML=window.kingoMillionAdminHtml?.()||'<div class="card">No se pudo abrir la configuración.</div>';panel.dataset.loaded='1';}
+        await window.kingoMillionAdminInit?.();
+      }
+    }catch(e){const panel=$('sj-admin-'+tab);if(panel)panel.innerHTML='<div class="card err">No se pudo abrir esta configuración: '+esc(e.message)+'</div>';}
   }
   window.salaJuegosAdminSelect=selectAdminTab;
   window.salaJuegosAdminHtml=adminHtml;
   window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
-  window.salaJuegosAdminInit=async function(){try{await adminLoad();selectAdminTab(adminSelectedTab);}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
+  window.salaJuegosAdminInit=async function(){adminSelectedTab=null;await selectAdminTab(null);}
   window.salaJuegosStart=start;
   window.salaJuegosSelectBird=selectBird;
   window.salaJuegosPauseToggle=pauseToggle;
