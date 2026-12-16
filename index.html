@@ -474,6 +474,26 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 <body>
 <div id="toast-box" aria-live="polite"></div>
 <main id="app"></main>
+<script>
+/* Arranque seguro de KinGo: los scripts de juegos (clásicos) se ejecutan ANTES del módulo
+   principal (que descarga supabase desde esm.sh). Si un juego llama a rpc() o al contexto
+   antes de tiempo, antes fallaba en silencio y la pantalla se quedaba en "Cargando".
+   Ahora esas llamadas esperan a que el módulo principal termine de iniciar. */
+(function(){
+  var done;
+  window.__kingoReady=new Promise(function(r){done=r});
+  window.__kingoResolveReady=function(){done(true)};
+  window.getSalaJuegosContext=window.getSalaJuegosContext||function(){return {S:null,D:null}};
+  window.kingoGamesSurfaceActive=window.kingoGamesSurfaceActive||function(){return false};
+  if(typeof window.rpc!=='function'){
+    var stub=function(){var a=arguments;return window.__kingoReady.then(function(){
+      if(window.rpc===stub)throw new Error('KinGo aún no está listo. Recarga la página.');
+      return window.rpc.apply(null,a)})};
+    window.rpc=stub;
+  }
+  window.addEventListener('unhandledrejection',function(e){console.warn('[KinGo] Promesa rechazada:',e.reason)});
+})();
+</script>
 <script src="kingo-pregunta-millon.js?v=20261216-async-userload-fix-1"></script>
 <script src="sala-juegos.js?v=20261216-stop-user-mount-fix-1"></script>
 <script src="sala-juegos-kenvue.js?v=20261216-flappy-inline-worlds-3"></script>
@@ -830,15 +850,22 @@ function isUserEditing(){
 function isMissionCreationOpen(){
   return !!(S && S.a && tab==='mis' && window.adminMisionesVista==='crear');
 }
+function kingoGamesSurfaceActive(){
+  // Mientras el usuario está en la Sala de juegos (Stop, Pregunta del Millón, etc.) o el admin
+  // en su panel, un redibujado de fondo borra el DOM del juego y lo deja en "Cargando".
+  return !!(S && ((!S.a && userTab==='juegos') || (S.a && tab==='sala')))
+    || !!window.salaJuegosIsActive?.() || !!window.salaJuegosAdminIsActive?.()
+    || !!window.kingoStopIsActive?.() || !!window.kingoMillionIsActive?.();
+}
 function canApplyBackgroundRender(){
   // La ruleta conserva su propio estado visual; nunca reemplazarla por un sondeo de fondo.
-  return !(S && !S.a && userTab === 'ruleta') && !window.salaJuegosIsActive?.() && !window.salaJuegosAdminIsActive?.() && !document.hidden && !isMissionCreationOpen() && !isUserEditing()
+  return !(S && !S.a && userTab === 'ruleta') && !kingoGamesSurfaceActive() && !window.salaJuegosIsActive?.() && !window.salaJuegosAdminIsActive?.() && !document.hidden && !isMissionCreationOpen() && !isUserEditing()
     && (Date.now()-lastUserInteractionAt)>1800;
 }
 function flushPendingSyncRender(){
   // Mientras el administrador completa una misión, nunca reemplazar el formulario.
   // Los datos remotos se actualizan en memoria y se dibujarán al salir de esta vista.
-  if(!pendingSyncRender || !S || document.hidden || (S && !S.a && userTab === 'ruleta') || window.salaJuegosIsActive?.() || window.salaJuegosAdminIsActive?.() || isMissionCreationOpen()) return;
+  if(!pendingSyncRender || !S || document.hidden || (S && !S.a && userTab === 'ruleta') || kingoGamesSurfaceActive() || window.salaJuegosIsActive?.() || window.salaJuegosAdminIsActive?.() || isMissionCreationOpen()) return;
   if(syncRenderTimer) clearTimeout(syncRenderTimer);
   syncRenderTimer=setTimeout(()=>{
     syncRenderTimer=null;
@@ -867,8 +894,16 @@ async function rpc(fn,body){
     rpcName='sala_juegos_iniciar_nivel';
     rpcBody={...body,p_nivel_id:window.__sjKenvueSelectedLevelId};
   }
-  const r=await fetch(`${URL_}/rest/v1/rpc/${rpcName}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(rpcBody)});
-  const tx=await r.text(); let j=null; try{j=tx?JSON.parse(tx):null}catch(e){j={message:tx}}
+  // Sin tiempo límite una petición colgada deja la pantalla en "Cargando" para siempre.
+  const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),25000);
+  let r,tx;
+  try{
+    r=await fetch(`${URL_}/rest/v1/rpc/${rpcName}`,{method:'POST',signal:ctl.signal,headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(rpcBody)});
+    tx=await r.text();
+  }catch(e){
+    throw new Error(e&&e.name==='AbortError'?'La conexión tardó demasiado. Inténtalo de nuevo.':'Error de conexión');
+  }finally{clearTimeout(to)}
+  let j=null; try{j=tx?JSON.parse(tx):null}catch(e){j={message:tx}}
   if(r.ok)return j;
   throw new Error((j&&j.message)||'Error de conexión');
 }
@@ -1743,7 +1778,7 @@ function startClockTick(){
         el.textContent = '⏳ ' + tiempoRestante(dl, ini);
       }
     });
-    if(redrawNeeded && S && !S.a){
+    if(redrawNeeded && S && !S.a && !kingoGamesSurfaceActive()){
       draw();
     }
   }, 30000);
@@ -1798,7 +1833,7 @@ async function load(){
     await Promise.all(extras);
     if(!S)return;
     lastSignature = buildSignature(D, H, MISIONES, VALIDACIONES_INC, MISIONES_PROPUESTAS);
-    draw();
+    if(kingoGamesSurfaceActive()) pendingSyncRender=true; else draw();
     setupRealtime();
     startPolling();
     startClockTick();
@@ -3024,7 +3059,33 @@ function drawUser(){
       ${updTxt()}
     </section>
   </div>`;
-  if(userTab==='ruleta'){window.ruletaUserInit?.(S);}else if(userTab==='juegos'){window.salaJuegosInit?.();}else{window.salaJuegosPauseIfRunning?.();}
+  if(userTab==='ruleta'){window.ruletaUserInit?.(S);}
+  else if(userTab==='juegos'){
+    try{ const p=window.salaJuegosInit?.(); if(p&&typeof p.catch==='function')p.catch(e=>console.error('Error iniciando la Sala de juegos:',e)); }
+    catch(e){ console.error('Error iniciando la Sala de juegos:',e); }
+    kingoGamesWatchdog();
+  }else{window.salaJuegosPauseIfRunning?.();}
+}
+
+let kingoGamesWatchTimer=null;
+function kingoGamesWatchdog(){
+  // Si tras 15 s algún juego sigue mostrando "Cargando", ofrece reintentar en lugar de quedarse colgado.
+  if(kingoGamesWatchTimer)clearTimeout(kingoGamesWatchTimer);
+  kingoGamesWatchTimer=setTimeout(()=>{
+    kingoGamesWatchTimer=null;
+    if(!S||S.a||userTab!=='juegos')return;
+    const box=document.querySelector('.kg-content');
+    if(!box||document.getElementById('kg-games-retry'))return;
+    if(!/cargando/i.test(box.textContent||''))return;
+    console.warn('[KinGo] Un juego sigue en "Cargando" tras 15 s; se ofrece reintento.');
+    const d=document.createElement('div');d.className='card';d.id='kg-games-retry';
+    d.innerHTML='<b>⏳ Algunos juegos tardan en cargar</b><p class="mute">Si no aparecen, pulsa reintentar. Se recargarán tus datos sin cerrar la sesión.</p><button type="button" onclick="kingoRetryGames()">Reintentar</button>';
+    box.prepend(d);
+  },15000);
+}
+async function kingoRetryGames(){
+  try{await syncState({silent:true,allowNotif:false});}catch(e){}
+  if(S&&!S.a)drawUser();
 }
 
 function tiempoRestante(fechaLimite, fechaInicio=''){
@@ -5143,7 +5204,7 @@ async function lote(){
 
 Object.assign(window, {
   out, drawUser, drawAdmin, syncState, playTone, notify, asignarPuntosAdmin, generarFelicitacionLogro,
-  getSalaJuegosContext:()=>({S,D}),
+  getSalaJuegosContext:()=>({S,D}), kingoGamesSurfaceActive, kingoRetryGames,
   nivelEdit, nivelAgregar, nivelQuitar, nivelesRestaurar, guardarNiveles,
   alternarRolCreador, guardarClaveCreador, yaTieneMisionValidada,
   setUserTab, setVistaRk, setVistaNeg,
@@ -5160,6 +5221,7 @@ Object.assign(window, {
   popTz, popOpenF, popClose, popPost, g, del, evaluar, lote
 });
 
+window.__kingoResolveReady?.();
 S?load():login();
 </script>
 </body>
