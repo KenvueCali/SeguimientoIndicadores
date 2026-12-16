@@ -32,7 +32,8 @@
   if(!c?.S?.a)return;
   const title=$('million-title').value.trim(),question=$('million-question').value.trim(),answer=$('million-answer').value.trim(),points=Number($('million-points').value),start=$('million-start').value,end=$('million-end').value;
   const rows=[...document.querySelectorAll('#million-clues [data-clue]')],clues=rows.map((r,i)=>({order:i+1,text:r.querySelector('textarea').value.trim(),publish_at:iso(r.querySelector('input').value)}));
-  const editing=!!$('million-id').value;\n  if(!title||!question||(!editing&&!answer)||!start||!end){say('Completa el nombre, acertijo, '+(editing?'':'respuesta y ' )+'vigencia.');return;}
+  const editing=!!$('million-id').value;
+   if(!title||!question||(!editing&&!answer)||!start||!end){say('Completa el nombre, acertijo, '+(editing?'':'respuesta y ' )+'vigencia.');return;}
   if(new Date(end)<=new Date(start)){say('La fecha final debe ser posterior al inicio.');return;}
   if(!Number.isInteger(points)||points<0||points>1000000){say('El premio debe estar entre 0 y 1.000.000 puntos.');return;}
   if(rows.length>20||clues.some(x=>!x.text||!x.publish_at)){say('Completa todas las pistas y sus horarios. Máximo 20.');return;}
