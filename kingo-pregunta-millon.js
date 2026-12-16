@@ -61,7 +61,7 @@
   s.scheduled?'':'<div><div class="row"><b>Tus oportunidades</b><b id="million-attempts-left">'+Number(s.attempts_left||0)+' de 3</b></div><div id="million-attempt-bars" class="row" style="gap:5px;margin:6px 0 10px">'+[0,1,2].map(i=>'<span style="height:7px;flex:1;border-radius:6px;background:'+(i<Number(s.attempts_left||0)?'var(--teal)':'var(--line)')+'"></span>').join('')+'</div><label for="million-user-answer">Tu respuesta</label><input id="million-user-answer" maxlength="200" placeholder="Escribe tu respuesta" '+(Number(s.attempts_left||0)===0?'disabled':'')+'><button type="button" id="million-submit" onclick="kingoMillionAnswer()" '+(Number(s.attempts_left||0)===0?'disabled':'')+'>'+(Number(s.attempts_left||0)===0?'Vuelve mañana':'Enviar respuesta')+'</button><p id="million-user-status" class="mute" aria-live="polite">Tienes 3 oportunidades por día. Se renuevan a medianoche (hora Colombia). Solo el primer acierto gana.</p></div>')+recentBanner(s.recent_winner,s.id)+'</section>';
  }
  let userLoadPending=false;
- async function userLoad(){
+ async async function userLoad(){
   const c=ctx(),host=$('million-user');
   if(!host||userLoadPending)return;
   if(!c?.S?.ced||!c?.S?.clave){host.textContent='No se pudo identificar tu sesión. Cierra sesión e ingresa nuevamente para cargar el acertijo.';return;}
