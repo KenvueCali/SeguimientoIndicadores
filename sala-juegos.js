@@ -67,7 +67,7 @@
       <section id="sj-admin-flappy">${a?adminContent(): '<div class="card"><p class="mute">Cargando configuración de Flappy Bird…</p></div>'}</section>
       <section id="sj-admin-typing" style="display:none"></section>
       <section id="sj-admin-puzzle" style="display:none"></section>
-      <section id="sj-admin-million" style="display:none"></section>
+      <section id="sj-admin-million" style="display:none">${window.kingoMillionAdminHtml?.() || '<div class="card"><p class="mute">Cargando configuración de La pregunta del millón…</p></div>'}</section>
     </div>`;
   }
   function adminContent(){
@@ -462,10 +462,11 @@
     window.salaJuegosInit?.();
   };
   window.salaJuegosHtml=userHtml;
-  let adminSelectedTab='flappy';
+  let adminSelectedTab=(function(){try{const saved=sessionStorage.getItem('kingo_admin_game_tab');return ['flappy','typing','puzzle','million'].includes(saved)?saved:'flappy';}catch(e){return 'flappy';}})();
   function selectAdminTab(tab){
     if(!['flappy','typing','puzzle','million'].includes(tab))return;
     adminSelectedTab=tab;
+    try{sessionStorage.setItem('kingo_admin_game_tab',tab);}catch(e){}
     ['flappy','typing','puzzle','million'].forEach(id=>{
       const panel=$('sj-admin-'+id);if(panel)panel.style.display=id===tab?'':'none';
       const button=document.querySelector('[data-sj-admin-tab="'+id+'"]');
