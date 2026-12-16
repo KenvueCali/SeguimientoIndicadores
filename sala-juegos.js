@@ -505,26 +505,30 @@
   window.salaJuegosAdminSelect=selectAdminTab;
   window.salaJuegosAdminHtml=adminHtml;
   window.salaJuegosInit=async function(){
-    // El DOM ya fue montado por drawUser antes de invocar esta función.
-    // El acertijo debe iniciar sin esperar ninguna consulta de Flappy Bird.
+    // Cada juego se inicia de forma independiente: una consulta lenta nunca bloquea a los demás.
     renderCanvas();
     if(!$('million-user')){
       const gameHost=$('sj-game-flappybird');
-      if(gameHost&&typeof window.kingoMillionUserHtml==='function'){
-        gameHost.insertAdjacentHTML('beforeend',window.kingoMillionUserHtml());
-      }
+      if(gameHost&&typeof window.kingoMillionUserHtml==='function')gameHost.insertAdjacentHTML('beforeend',window.kingoMillionUserHtml());
     }
-    try{
+    const jobs=[];
+    const launch=(label,fn,onError)=>{
+      const task=Promise.resolve().then(fn).catch(error=>{
+        console.error('[KinGo] Error iniciando '+label+':',error);
+        try{onError?.(error);}catch(e){}
+      });
+      jobs.push(task);
+    };
+    launch('La pregunta del millón',async()=>{
       if(typeof window.kingoMillionUserInit!=='function')throw new Error('El módulo del acertijo no está disponible. Recarga la página.');
       await window.kingoMillionUserInit();
-    }catch(e){const h=$('million-user');if(h)h.textContent='No se pudo cargar La pregunta del millón: '+(e.message||'Error');}
-    // STOP tiene su propio contenedor y carga independiente de Flappy Bird y del acertijo.
-    try{
+    },error=>{const h=$('million-user');if(h)h.textContent='No se pudo cargar La pregunta del millón: '+(error.message||'Error');});
+    launch('STOP',async()=>{
       if(typeof window.kingoStopLoad!=='function')throw new Error('El módulo de STOP no está disponible. Recarga la página.');
       await window.kingoStopLoad();
-    }catch(e){const h=$('stop-root');if(h)h.innerHTML='<div class="card"><b>No se pudo iniciar STOP</b><p class="mute">'+String(e.message||e)+'</p></div>';}
-    // Flappy Bird carga de forma independiente.
-    try{await loadUser();chooseBird();}catch(e){setText('sj-message','No se pudo cargar Flappy Bird: '+e.message);}
+    },error=>{const h=$('stop-root');if(h)h.innerHTML='<div class="card"><b>No se pudo iniciar STOP</b><p class="mute">'+esc(error.message||error)+'</p><button type="button" class="sec" onclick="kingoStopLoad()">Reintentar</button></div>';});
+    launch('Flappy Bird',async()=>{await loadUser();chooseBird();},error=>setText('sj-message','No se pudo cargar Flappy Bird: '+(error.message||'Error')));
+    return Promise.allSettled(jobs);
   };
   window.salaJuegosAdminInit=async function(){const active=adminSelectedTab;adminSelectedTab=null;await selectAdminTab(active);};
   window.salaJuegosAdminIsActive=()=>!!adminSelectedTab;
