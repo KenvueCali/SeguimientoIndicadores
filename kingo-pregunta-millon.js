@@ -2,6 +2,7 @@
 (function(){
  const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const ctx=()=>window.getSalaJuegosContext?.()||null, rpc=(n,a)=>window.rpc(n,a);
+  async function rpcWithTimeout(n,a,ms=12000){let id;try{return await Promise.race([rpc(n,a),new Promise((_,reject)=>{id=setTimeout(()=>reject(new Error('El servicio '+n+' tardó más de '+Math.round(ms/1000)+' segundos.')),ms);})]);}finally{clearTimeout(id);}}
  const iso=v=>v?new Date(v).toISOString():null, local=v=>{if(!v)return '';const d=new Date(v),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes());};
  let challenges=[],activeId=null,timer=null,channel=null,lastWinner=null,shareData=null;const openedClues=new Set();
  function addClue(text='',at=''){
@@ -23,7 +24,7 @@
  function adminHtml(){return '<div id="million-admin"><div class="card" style="background:linear-gradient(120deg,#172f59,#6650a0);color:white;border:0"><span>DESAFÍO ESPECIAL · KINGO</span><h2 style="color:white;margin:5px 0">LA PREGUNTA DEL MILLÓN</h2><p style="margin:0;color:#eee7ff">Tú redactas el acertijo, la respuesta y cada pista. KINGO gestiona la publicación y el ganador.</p></div>'+form()+'<div class="card"><h3>Historial de desafíos</h3><div id="million-list" class="mute">Cargando…</div></div></div>';}
  async function adminLoad(){
   const c=ctx();if(!c?.S?.a)return;
-  const data=await rpc('kingo_acertijo_admin_estado',{p_admin:c.S.clave});challenges=data?.challenges||[];
+  const data=await rpcWithTimeout('kingo_acertijo_admin_estado',{p_admin:c.S.clave});challenges=data?.challenges||[];
   const host=$('million-list');if(!host)return;
   host.innerHTML=challenges.length?challenges.map(a=>'<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row"><b>'+esc(a.title)+'</b><span class="tag">'+esc(a.status)+'</span></div><p class="mute">'+esc(a.question)+'</p><div class="row"><span class="mute">'+Number(a.points)+' pts · '+(a.clues||[]).length+' pistas · '+(a.attempts||[]).length+' participantes</span><span>'+(a.winner_name?'🏆 '+esc(a.winner_name):'Sin ganador')+'</span><button type="button" class="sec" data-id="'+esc(a.id)+'" onclick="kingoMillionEdit(this.dataset.id)">Editar</button></div></div>').join(''):'Aún no hay acertijos creados.';
  }
