@@ -318,16 +318,7 @@
   document.addEventListener('keydown',e=>{if(!game)return;const key=String(e.key||'').toLowerCase();const mod=e.ctrlKey||e.metaKey;if((mod&&['c','x','s','p','u'].includes(key))||key==='printscreen'||(e.shiftKey&&key==='insert')){e.preventDefault();e.stopPropagation();const feedback=$('rp-feedback');if(feedback)feedback.textContent='Las opciones de copiar, guardar e imprimir están deshabilitadas durante el rompecabezas. Usa la imagen de referencia dentro del juego.';}},true);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgress();});
   window.addEventListener('pagehide',()=>{saveProgress();});
-  const adminBodyObserver=new MutationObserver(()=>{
-    const host=$('sj-admin-content');
-    if(host&&!$('rp-admin-panel')&&adminState&&!window.__rpAdminReloading){
-      window.__rpAdminReloading=true;
-      loadAdmin().catch(()=>{}).finally(()=>{window.__rpAdminReloading=false;});
-    }
-  });
-  adminBodyObserver.observe(document.body,{childList:true,subtree:true});
-  const oldAdminInit=window.salaJuegosAdminInit;
-  if(oldAdminInit)window.salaJuegosAdminInit=async function(){await oldAdminInit();try{await loadAdmin();}catch(e){const h=$('sj-admin-content');if(h)h.insertAdjacentHTML('beforeend','<div class="card err">No se pudo cargar Rompecabezas: '+esc(e.message)+'</div>');}};
+  window.rompecabezasAdminInit=loadAdmin;
   Object.assign(window,{
     rompecabezasLoadUser:loadUser,rompecabezasBack:back,rompecabezasRetryFinish:retryFinish,rompecabezasShowReference:showReference,rompecabezasUseHint:useHint,
     rompecabezasAdminSaveLevel:saveLevel,rompecabezasAdminEditLevel:editLevel,rompecabezasAdminResetLevel:resetLevel,
