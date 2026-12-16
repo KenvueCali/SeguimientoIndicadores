@@ -4,21 +4,28 @@
   const $=id=>document.getElementById(id);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   async function rpcWrapped(fn,body){
+    // El módulo principal puede tardar en iniciar: espera en vez de fallar con "rawRpc is not a function".
+    if(typeof rawRpc!=='function'){try{await (window.__kingoReady||Promise.resolve());}catch(e){}}
+    if(typeof rawRpc!=='function')throw new Error('KinGo aún no está listo. Recarga la página.');
     if(fn==='sala_juegos_iniciar_partida'){
       if(!selectedId)throw new Error('Selecciona primero un nivel desbloqueado.');
       return rawRpc('sala_juegos_iniciar_nivel',{...body,p_nivel_id:selectedId});
     }
     const result=await rawRpc(fn,body);
+    // Los mundos son un complemento: si fallan, NO deben tumbar la carga de toda la Sala de juegos
+    // (Stop, Pregunta del Millón, etc.), que dependen de esta misma llamada.
     if(fn==='sala_juegos_usuario'){
-      window.__sjKenvueWorlds=await rawRpc('sala_juegos_mundos_usuario',body)||[];
-      renderMap();
+      try{window.__sjKenvueWorlds=await rawRpc('sala_juegos_mundos_usuario',body)||[];}
+      catch(e){console.warn('No se pudieron cargar los mundos Kenvue:',e);window.__sjKenvueWorlds=window.__sjKenvueWorlds||[];}
+      try{renderMap();}catch(e){console.warn('No se pudo dibujar el mapa de mundos:',e);}
     }
     if(fn==='sala_juegos_admin_estado'){
-      adminWorlds=await rawRpc('sala_juegos_mundos_admin_estado',body)||[];
+      try{adminWorlds=await rawRpc('sala_juegos_mundos_admin_estado',body)||[];}
+      catch(e){console.warn('No se pudieron cargar los mundos (admin):',e);adminWorlds=adminWorlds||[];}
       window.__sjKenvueAdminWorlds=adminWorlds;
-      result.worlds=adminWorlds;
+      if(result&&typeof result==='object')result.worlds=adminWorlds;
     }
-    if(fn==='sala_juegos_finalizar_partida'&&selectedId){
+    if(fn==='sala_juegos_finalizar_partida'&&selectedId&&result&&typeof result==='object'){
       const l=(window.__sjKenvueWorlds||[]).flatMap(w=>w.levels||[]).find(x=>x.id===selectedId);
       result.level_completed=!result.replay&&!!(l&&Number(body.p_puntaje)>=Number(l.target));
     }
