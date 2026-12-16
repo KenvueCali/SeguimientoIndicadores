@@ -1470,7 +1470,7 @@ function setupRealtime(){
         `evt-prop-${payload.prop_id}`,
         20000
       );
-      drawAdmin();
+      if(window.salaJuegosAdminIsActive?.())pendingSyncRender=true;else drawAdmin();
     }
   });
 
@@ -1559,7 +1559,7 @@ function setupRealtime(){
     if(mId && res.cedula){
       guardarPendienteLocalMision(mId, res.cedula, res.nombre, payload?.nota || '', payload?.solicitada_en || new Date().toISOString());
       MISIONES = enrichMisiones(MISIONES);
-      drawAdmin();
+      if(window.salaJuegosAdminIsActive?.())pendingSyncRender=true;else drawAdmin();
     }
     notify(
       `🚀 Solicitud de ${res.nombre}`,
