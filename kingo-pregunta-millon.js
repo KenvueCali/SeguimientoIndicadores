@@ -43,7 +43,7 @@
   }catch(e){say('No se pudo guardar: '+(e.message||'Error'));}
   finally{if(btn){btn.disabled=false;btn.textContent='Guardar acertijo';}}
  }
- function edit(id){const a=challenges.find(x=>x.id===id);if(!a)return;const e=$('million-editor');if(e)e.outerHTML=form(a);$('million-status').value=['borrador','cancelado'].includes(a.status)?a.status:'programado';}
+ function edit(id){const a=challenges.find(x=>x.id===id);if(!a)return;const e=$('million-editor');if(e)e.outerHTML=form(a);$('million-status').value=['borrador','cancelado'].includes(a.status)?a.status:'programado';(a.clues||[]).forEach(p=>addClue(p.text,p.publish_at));}
  function clear(){const e=$('million-editor');if(e)e.outerHTML=form();}
  function userHtml(){return '<section id="million-user" class="card"><p class="mute">Cargando La pregunta del millón…</p></section>';}
  function render(s){
