@@ -47,7 +47,8 @@
       </div>
       <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos. Máximo: 100 puntos de recompensa al día.</p>
     </div>
-    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic sobre el área del juego o pulsa la tecla <b>S</b> para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>`;
+    <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic sobre el área del juego o pulsa la tecla <b>S</b> para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>
+    ${window.kingoMillionUserHtml?.() || ''}`;
   }
   function adminHtml(){
     return `<div id="sj-admin-content">
@@ -498,7 +499,7 @@
   }
   window.salaJuegosAdminSelect=selectAdminTab;
   window.salaJuegosAdminHtml=adminHtml;
-  window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
+  window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();try{await window.kingoMillionUserInit?.();}catch(e){const h=$('million-user');if(h)h.textContent='No se pudo cargar La pregunta del millón: '+(e.message||'Error');}}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
   window.salaJuegosAdminInit=async function(){const active=adminSelectedTab;adminSelectedTab=null;await selectAdminTab(active);};
   window.salaJuegosAdminIsActive=()=>!!adminSelectedTab;
   window.salaJuegosStart=start;
