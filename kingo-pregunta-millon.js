@@ -60,19 +60,26 @@
   s.finished?'<p class="mute">El tiempo terminó. El desafío se cerró sin ganador.</p>':
   s.scheduled?'':'<div><div class="row"><b>Tus oportunidades</b><b id="million-attempts-left">'+Number(s.attempts_left||0)+' de 3</b></div><div id="million-attempt-bars" class="row" style="gap:5px;margin:6px 0 10px">'+[0,1,2].map(i=>'<span style="height:7px;flex:1;border-radius:6px;background:'+(i<Number(s.attempts_left||0)?'var(--teal)':'var(--line)')+'"></span>').join('')+'</div><label for="million-user-answer">Tu respuesta</label><input id="million-user-answer" maxlength="200" placeholder="Escribe tu respuesta" '+(Number(s.attempts_left||0)===0?'disabled':'')+'><button type="button" id="million-submit" onclick="kingoMillionAnswer()" '+(Number(s.attempts_left||0)===0?'disabled':'')+'>'+(Number(s.attempts_left||0)===0?'Vuelve mañana':'Enviar respuesta')+'</button><p id="million-user-status" class="mute" aria-live="polite">Tienes 3 oportunidades por día. Se renuevan a medianoche (hora Colombia). Solo el primer acierto gana.</p></div>')+recentBanner(s.recent_winner,s.id)+'</section>';
  }
+ let userLoadPending=false;
  async function userLoad(){
   const c=ctx(),host=$('million-user');
-  if(!host)return;
+  if(!host||userLoadPending)return;
   if(!c?.S?.ced||!c?.S?.clave){host.textContent='No se pudo identificar tu sesión. Cierra sesión e ingresa nuevamente para cargar el acertijo.';return;}
+  userLoadPending=true;
   try{
    if(typeof rpc!=='function')throw new Error('El servicio de KINGO aún no está disponible. Recarga la página.');
-   const s=await rpc('kingo_acertijo_usuario_estado',{p_ced:c.S.ced,p_clave:c.S.clave});
+   let timeoutId;
+   const timeout=new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('El servidor tardó más de 15 segundos en responder. Intenta recargar la Sala de juegos.')),15000);});
+   let s;
+   try{s=await Promise.race([rpc('kingo_acertijo_usuario_estado',{p_ced:c.S.ced,p_clave:c.S.clave}),timeout]);}
+   finally{clearTimeout(timeoutId);}
    if(!s||typeof s!=='object')throw new Error('El servidor no devolvió la información del acertijo.');
    const current=$('million-user');if(current)current.outerHTML=render(s);activeId=s.id||null;
    const recent=s.recent_winner;if(recent?.name&&recent.id!==lastWinner){lastWinner=recent.id;window.kingoNotify?.('🏆 ¡Acertijo resuelto!',recent.name+' ganó La pregunta del millón.','success','', 'million-winner-'+recent.id,30000);}
    if(recent?.cedula&&String(recent.cedula)===String(c.S.ced))shareData={name:recent.name,points:recent.points,title:recent.title};
    if(s.winner_cedula&&String(s.winner_cedula)===String(c.S.ced))shareData={name:s.winner_name,points:s.points,title:s.title};
-  }catch(e){const host=$('million-user');if(host)host.textContent='No se pudo cargar el acertijo: '+e.message;}
+  }catch(e){const current=$('million-user');if(current)current.textContent='No se pudo cargar el acertijo: '+(e.message||'Error');}
+  finally{userLoadPending=false;}
  }
  async function answer(){
   const c=ctx(),input=$('million-user-answer'),btn=$('million-submit'),status=$('million-user-status');if(!c?.S?.ced||!activeId||!input?.value.trim())return;
