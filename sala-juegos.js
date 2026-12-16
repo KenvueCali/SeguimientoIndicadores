@@ -58,14 +58,16 @@
           <span class="tag">Panel de configuración</span>
         </div>
         <nav aria-label="Secciones de administración de juegos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-          <button type="button" data-sj-admin-tab="flappy" onclick="salaJuegosAdminSelect('flappy')">Flappy Bird y mundos</button>
-          <button type="button" class="sec" data-sj-admin-tab="typing" onclick="salaJuegosAdminSelect('typing')">Mecanografía</button>
-          <button type="button" class="sec" data-sj-admin-tab="puzzle" onclick="salaJuegosAdminSelect('puzzle')">Rompecabezas</button>
+          <button type="button" data-sj-admin-tab="flappy" aria-pressed="true" onclick="salaJuegosAdminSelect('flappy')"><span>🐦</span> Flappy Bird</button>
+          <button type="button" class="sec" data-sj-admin-tab="typing" aria-pressed="false" onclick="salaJuegosAdminSelect('typing')"><span>⌨️</span> Mecanografía</button>
+          <button type="button" class="sec" data-sj-admin-tab="puzzle" aria-pressed="false" onclick="salaJuegosAdminSelect('puzzle')"><span>🧩</span> Rompecabezas</button>
+          <button type="button" class="sec" data-sj-admin-tab="million" aria-pressed="false" onclick="salaJuegosAdminSelect('million')"><span>💡</span> La pregunta del millón</button>
         </nav>
       </div>
       <section id="sj-admin-flappy">${a?adminContent(): '<div class="card"><p class="mute">Cargando configuración de Flappy Bird…</p></div>'}</section>
       <section id="sj-admin-typing" style="display:none"></section>
       <section id="sj-admin-puzzle" style="display:none"></section>
+      <section id="sj-admin-million" style="display:none"></section>
     </div>`;
   }
   function adminContent(){
@@ -473,7 +475,7 @@
   window.salaJuegosAdminSelect=selectAdminTab;
   window.salaJuegosAdminHtml=adminHtml;
   window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
-  window.salaJuegosAdminInit=async function(){try{await adminLoad();}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
+  window.salaJuegosAdminInit=async function(){try{await adminLoad();selectAdminTab(adminSelectedTab);}catch(e){const el=$('sj-admin-content');if(el)el.innerHTML='<div class="card err">No se pudo cargar la configuración: '+esc(e.message)+'</div>';}}
   window.salaJuegosStart=start;
   window.salaJuegosSelectBird=selectBird;
   window.salaJuegosPauseToggle=pauseToggle;
