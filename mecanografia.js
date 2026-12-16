@@ -76,7 +76,24 @@
     input?.addEventListener('keyup',syncHighlight);
     input?.addEventListener('click',syncHighlight);
     input?.addEventListener('select',syncHighlight);
-    input?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();finish();}});
+    // Evita que la oración se copie o se pegue para simular una velocidad de escritura.
+    // La restricción se limita al área de este reto; no afecta el portapapeles fuera del juego.
+    const blockClipboard=event=>{
+      event.preventDefault();
+      feedback('En Mecanografía no está permitido copiar, cortar ni pegar texto. Escribe la oración manualmente.',true);
+    };
+    ['paste','copy','cut','drop'].forEach(type=>input?.addEventListener(type,blockClipboard));
+    input?.addEventListener('contextmenu',event=>{event.preventDefault();feedback('Usa el teclado para escribir la oración; copiar y pegar está deshabilitado en este reto.',true);});
+    input?.addEventListener('keydown',event=>{
+      const key=String(event.key||'').toLowerCase();
+      if((event.ctrlKey||event.metaKey)&&['c','v','x','insert'].includes(key)){blockClipboard(event);return;}
+      if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();finish();}
+    });
+    const phraseDisplay=$('mg-phrase-display');
+    ['copy','cut','contextmenu','dragstart'].forEach(type=>phraseDisplay?.addEventListener(type,event=>{
+      event.preventDefault();
+      feedback('No está permitido copiar el texto de referencia. Escribe la oración manualmente.',true);
+    }));
     try{input?.focus({preventScroll:true});}catch(_){input?.focus();}
     const started=Date.parse(data.started_at)||Date.now();
     if(clock)clearInterval(clock);
