@@ -487,8 +487,13 @@
       else if(tab==='puzzle')await window.rompecabezasAdminInit?.();
       else if(tab==='million'){
         const panel=$('sj-admin-million');
-        if(panel&&!panel.dataset.loaded){panel.innerHTML=window.kingoMillionAdminHtml?.()||'<div class="card">No se pudo abrir la configuración.</div>';panel.dataset.loaded='1';}
-        await window.kingoMillionAdminInit?.();
+        if(panel&&!panel.dataset.loaded){
+          if(typeof window.kingoMillionAdminHtml!=='function'||typeof window.kingoMillionAdminInit!=='function')throw new Error('El módulo de La pregunta del millón no terminó de cargarse. Recarga la página e inténtalo de nuevo.');
+          panel.innerHTML=window.kingoMillionAdminHtml();
+          panel.dataset.loaded='1';
+        }
+        if(typeof window.kingoMillionAdminInit!=='function')throw new Error('No está disponible la inicialización administrativa de La pregunta del millón.');
+        await window.kingoMillionAdminInit();
       }else if(tab==='stop'){
         const panel=$('sj-admin-stop');
         if(panel&&!panel.dataset.loaded){panel.innerHTML=window.kingoStopAdminHtml?.()||'<div class="card">No se pudo abrir la configuración.</div>';panel.dataset.loaded='1';}
