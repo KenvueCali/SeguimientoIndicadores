@@ -104,8 +104,7 @@
   window.salaJuegosKenvueSelect=selectLevel;
   const originalUserHtml=window.salaJuegosHtml;
   if(originalUserHtml)window.salaJuegosHtml=function(){return originalUserHtml().replace('<div class="stats">','<div class="card" id="sj-world-map"><b>🌎 Tu recorrido Kenvue</b><p class="mute">Cargando mundos…</p></div><div class="stats">');};
-  const originalAdminHtml=window.salaJuegosAdminHtml;
-  if(originalAdminHtml)window.salaJuegosAdminHtml=function(){return originalAdminHtml().replace('<section id="sj-admin-flappy">','<section id="sj-admin-flappy"><div id="sj-world-admin-placeholder"></div>');};
+  window.salaJuegosKenvueAdminHtml=adminHtml;
   function readImage(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,900/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/webp',.78));};img.onerror=reject;img.src=reader.result;};reader.onerror=reject;reader.readAsDataURL(file);});}
   async function preview(file,kind){if(!file)return;try{const data=await readImage(file);if(kind==='cover')coverData=data;else backgroundData=data;const img=$(kind==='cover'?'sjk-cover-preview':'sjk-bg-preview');if(img){img.src=data;img.style.display='block';}}catch(e){alert('No se pudo procesar la imagen.');}}
   function adminHtml(){
@@ -128,25 +127,5 @@
   async function saveLevel(){const id=$('sjk-level-id').value||null,world=$('sjk-level-world').value,name=$('sjk-level-name').value.trim(),order=Number($('sjk-level-order').value),target=Number($('sjk-level-target').value),difficulty=$('sjk-level-difficulty').value,speed=Number($('sjk-level-speed').value),gap=Number($('sjk-level-gap').value);if(!world||!name||!Number.isInteger(order)||!Number.isInteger(target)){alert('Completa los datos del nivel.');return;}try{await window.rpc('sala_juegos_admin_nivel_mundo_guardar',{p_admin:window.getSalaJuegosContext().S.clave,p_id:id,p_mundo_id:world,p_nombre:name,p_orden:order,p_objetivo:target,p_dificultad:difficulty,p_velocidad:speed,p_espacio:gap,p_activa:true});await refreshAdmin();}catch(e){alert(e.message);}}
   async function toggleLevel(worldId,id,active){const w=adminWorlds.find(x=>x.id===worldId),l=(w?.levels||[]).find(x=>x.id===id);if(!l)return;try{await window.rpc('sala_juegos_admin_nivel_mundo_guardar',{p_admin:window.getSalaJuegosContext().S.clave,p_id:id,p_mundo_id:worldId,p_nombre:l.name,p_orden:l.order,p_objetivo:l.target,p_dificultad:l.difficulty,p_velocidad:l.speed,p_espacio:l.gap,p_activa:active});await refreshAdmin();}catch(e){alert(e.message);}}
   window.salaJuegosKenvuePreview=preview;window.salaJuegosKenvuePipePreview=previewLevelPipe;window.salaJuegosKenvueSavePipes=saveLevelPipes;window.salaJuegosKenvueResetPipes=resetLevelPipes;window.salaJuegosKenvueSaveWorld=saveWorld;window.salaJuegosKenvueEditWorld=editWorld;window.salaJuegosKenvueToggleWorld=toggleWorld;window.salaJuegosKenvueSaveLevel=saveLevel;window.salaJuegosKenvueEditLevel=editLevel;window.salaJuegosKenvueToggleLevel=toggleLevel;
-  function mountWorldAdmin(){
-    const flappy=$('sj-admin-flappy');
-    if(!flappy)return;
-    const panel=$('sj-world-admin');
-    if(panel){if(!flappy.contains(panel))flappy.appendChild(panel);return;}
-    const placeholder=$('sj-world-admin-placeholder');
-    if(placeholder){placeholder.outerHTML=adminHtml();return;}
-    flappy.insertAdjacentHTML('beforeend',adminHtml());
-  }
-  function observeAdmin(){
-    const host=$('sj-admin-content');if(!host||host.dataset.kenvueObserver)return;
-    host.dataset.kenvueObserver='1';
-    const obs=new MutationObserver(()=>mountWorldAdmin());
-    obs.observe(host,{childList:true,subtree:true});
-    mountWorldAdmin();
-  }
-  const originalAdminInit=window.salaJuegosAdminInit;
-  if(originalAdminInit)window.salaJuegosAdminInit=async function(){await originalAdminInit();observeAdmin();};
-  const bodyObserver=new MutationObserver(()=>{if($('sj-admin-content'))observeAdmin();});
-  bodyObserver.observe(document.body,{childList:true,subtree:true});
-  window.addEventListener('load',()=>renderMap());
+
 })();
