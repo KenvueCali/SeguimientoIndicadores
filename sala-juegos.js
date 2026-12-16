@@ -473,7 +473,6 @@
   let adminSelectedTab=null;
   async function selectAdminTab(tab){
     if(tab!==null&&!['flappy','typing','puzzle','million','stop'].includes(tab))return;
-    if(tab&&adminSelectedTab===tab)tab=null;
     adminSelectedTab=tab;
     ['flappy','typing','puzzle','million','stop'].forEach(id=>{
       const panel=$('sj-admin-'+id);if(panel)panel.style.display=id===tab?'block':'none';
@@ -495,11 +494,13 @@
         await window.kingoStopAdminInit?.();
       }
     }catch(e){const panel=$('sj-admin-'+tab);if(panel)panel.innerHTML='<div class="card err">No se pudo abrir esta configuración: '+esc(e.message)+'</div>';}
+    if(tab){const panel=$('sj-admin-'+tab);if(panel&&!panel.querySelector('[data-sj-admin-back]'))panel.insertAdjacentHTML('afterbegin','<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button type="button" class="sec" data-sj-admin-back onclick="salaJuegosAdminSelect(null)">← Volver al menú de juegos</button></div>');}
   }
   window.salaJuegosAdminSelect=selectAdminTab;
   window.salaJuegosAdminHtml=adminHtml;
   window.salaJuegosInit=async function(){try{await loadUser();renderCanvas();chooseBird();}catch(e){setText('sj-message','No se pudo cargar la Sala de juegos: '+e.message);}};
-  window.salaJuegosAdminInit=async function(){adminSelectedTab=null;await selectAdminTab(null);}
+  window.salaJuegosAdminInit=async function(){const active=adminSelectedTab;adminSelectedTab=null;await selectAdminTab(active);};
+  window.salaJuegosAdminIsActive=()=>!!adminSelectedTab;
   window.salaJuegosStart=start;
   window.salaJuegosSelectBird=selectBird;
   window.salaJuegosPauseToggle=pauseToggle;
