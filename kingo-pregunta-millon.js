@@ -60,7 +60,8 @@
  async function userLoad(){
   const c=ctx();if(!c?.S?.ced)return;
   try{const s=await rpc('kingo_acertijo_usuario_estado',{p_ced:c.S.ced,p_clave:c.S.clave});const host=$('million-user');if(host)host.outerHTML=render(s);activeId=s.id||null;
-   if(s.winner_name&&s.winner_name!==lastWinner){lastWinner=s.winner_name;window.kingoNotify?.('🏆 ¡Acertijo resuelto!',s.winner_name+' ganó La pregunta del millón.','success','', 'million-winner-'+s.id,30000);}
+   const recent=s.recent_winner;if(recent?.name&&recent.id!==lastWinner){lastWinner=recent.id;window.kingoNotify?.('🏆 ¡Acertijo resuelto!',recent.name+' ganó La pregunta del millón.','success','', 'million-winner-'+recent.id,30000);}
+   if(recent?.cedula&&String(recent.cedula)===String(c.S.ced))shareData={name:recent.name,points:recent.points,title:recent.title};
    if(s.winner_cedula&&String(s.winner_cedula)===String(c.S.ced))shareData={name:s.winner_name,points:s.points,title:s.title};
   }catch(e){const host=$('million-user');if(host)host.textContent='No se pudo cargar el acertijo: '+e.message;}
  }
