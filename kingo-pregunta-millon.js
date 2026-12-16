@@ -25,7 +25,7 @@
   const c=ctx();if(!c?.S?.a)return;
   const data=await rpc('kingo_acertijo_admin_estado',{p_admin:c.S.clave});challenges=data?.challenges||[];
   const host=$('million-list');if(!host)return;
-  host.innerHTML=challenges.length?challenges.map(a=>'<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row"><b>'+esc(a.title)+'</b><span class="tag">'+esc(a.status)+'</span></div><p class="mute">'+esc(a.question)+'</p><div class="row"><span class="mute">'+Number(a.points)+' pts · '+(a.clues||[]).length+' pistas · '+(a.attempts||[]).length+' participantes</span><span>'+(a.winner_name?'🏆 '+esc(a.winner_name):'Sin ganador')+'</span><button type="button" class="sec" onclick="kingoMillionEdit(\\''+a.id+'\\')">Editar</button></div></div>').join(''):'Aún no hay acertijos creados.';
+  host.innerHTML=challenges.length?challenges.map(a=>'<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row"><b>'+esc(a.title)+'</b><span class="tag">'+esc(a.status)+'</span></div><p class="mute">'+esc(a.question)+'</p><div class="row"><span class="mute">'+Number(a.points)+' pts · '+(a.clues||[]).length+' pistas · '+(a.attempts||[]).length+' participantes</span><span>'+(a.winner_name?'🏆 '+esc(a.winner_name):'Sin ganador')+'</span><button type="button" class="sec" data-id="'+esc(a.id)+'" onclick="kingoMillionEdit(this.dataset.id)">Editar</button></div></div>').join(''):'Aún no hay acertijos creados.';
  }
  async function save(){
   const c=ctx(),status=$('million-save-status'),say=t=>{if(status)status.textContent=t;};
