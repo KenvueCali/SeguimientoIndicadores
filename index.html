@@ -474,10 +474,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 <body>
 <div id="toast-box" aria-live="polite"></div>
 <main id="app"></main>
-<script src="sala-juegos.js?v=20261216-stop-menu-visible-1"></script>
-<script src="kingo-pregunta-millon.js?v=20261216-million-user-menu-1"></script>
+<script src="sala-juegos.js?v=20261216-admin-stay-in-game-1"></script>
+<script src="kingo-pregunta-millon.js?v=20261216-admin-stay-in-game-1"></script>
 <script src="sala-juegos-kenvue.js?v=20261216-flappy-inline-worlds-3"></script>
-<script src="mecanografia.js?v=20261216-million-user-menu-1"></script>
+<script src="mecanografia.js?v=20261216-million-user-menu-2"></script>
 <script src="rompecabezas.js?v=20261216-admin-lazy-menu-4"></script>
 <script src="sala-juegos-admin.js?v=20261216-admin-lazy-menu-4"></script>
 <script src="ruleta-diaria.js?v=20261215-cost-100-cachefix-2"></script>
@@ -832,13 +832,13 @@ function isMissionCreationOpen(){
 }
 function canApplyBackgroundRender(){
   // La ruleta conserva su propio estado visual; nunca reemplazarla por un sondeo de fondo.
-  return !(S && !S.a && userTab === 'ruleta') && !window.salaJuegosIsActive?.() && !document.hidden && !isMissionCreationOpen() && !isUserEditing()
+  return !(S && !S.a && userTab === 'ruleta') && !window.salaJuegosIsActive?.() && !window.salaJuegosAdminIsActive?.() && !document.hidden && !isMissionCreationOpen() && !isUserEditing()
     && (Date.now()-lastUserInteractionAt)>1800;
 }
 function flushPendingSyncRender(){
   // Mientras el administrador completa una misión, nunca reemplazar el formulario.
   // Los datos remotos se actualizan en memoria y se dibujarán al salir de esta vista.
-  if(!pendingSyncRender || !S || document.hidden || (S && !S.a && userTab === 'ruleta') || window.salaJuegosIsActive?.() || isMissionCreationOpen()) return;
+  if(!pendingSyncRender || !S || document.hidden || (S && !S.a && userTab === 'ruleta') || window.salaJuegosIsActive?.() || window.salaJuegosAdminIsActive?.() || isMissionCreationOpen()) return;
   if(syncRenderTimer) clearTimeout(syncRenderTimer);
   syncRenderTimer=setTimeout(()=>{
     syncRenderTimer=null;
@@ -1448,7 +1448,7 @@ function setupRealtime(){
       guardarClaveCreadorLocal(payload.clave);
     }
     if(S && S.a){
-      drawAdmin();
+      if(window.salaJuegosAdminIsActive?.())pendingSyncRender=true;else drawAdmin();
     }else if(S && !S.a && payload.cedula && String(payload.cedula) === String(S.ced) && payload.es_creador === false){
       out();
     }
@@ -1724,7 +1724,7 @@ function startPolling(){
   // Respaldo periódico: el tiempo real (Realtime) entrega los cambios al instante.
   // El sondeo es menos frecuente y nunca reemplaza la vista mientras se escribe o se juega.
   pollTimer = setInterval(async ()=>{
-    if(!S || document.hidden || window.salaJuegosIsActive?.()) return;
+    if(!S || document.hidden || window.salaJuegosIsActive?.() || window.salaJuegosAdminIsActive?.()) return;
     try{ await syncState({ silent: true, allowNotif: true }); }catch(e){}
   }, 20000);
 }
