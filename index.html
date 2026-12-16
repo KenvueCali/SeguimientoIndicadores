@@ -1822,7 +1822,7 @@ function login(err=''){
   $('#cre').onclick=()=>{playTone('info');loginCreador()};
   $('#adm').onclick=()=>{playTone('info');S={a:1,clave:$('#k').value};load()};
 }
-function out(){if(pollTimer)clearInterval(pollTimer);if(clockTimer)clearInterval(clockTimer);stopMisionAlerts();cleanupRealtime();avatarCatalogCache=null;avatarSeleccionado=null;S=null;D=null;lastSignature=null;bellOpen=false;sessionStorage.removeItem('s');login()}
+function out(){window.kingoMillionCleanup?.();if(pollTimer)clearInterval(pollTimer);if(clockTimer)clearInterval(clockTimer);stopMisionAlerts();cleanupRealtime();avatarCatalogCache=null;avatarSeleccionado=null;S=null;D=null;lastSignature=null;bellOpen=false;sessionStorage.removeItem('s');login()}
 function draw(){
   try{
     app.className=S.a?'':'wide';
@@ -3024,6 +3024,7 @@ function drawUser(){
       ${updTxt()}
     </section>
   </div>`;
+  window.kingoMillionListen?.();
   if(userTab==='ruleta'){window.ruletaUserInit?.(S);}else if(userTab==='juegos'){window.kingoMillionUserInit?.();}else{window.salaJuegosPauseIfRunning?.();}
 }
 
