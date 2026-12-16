@@ -111,6 +111,7 @@
     <div class="card"><h3 style="margin-top:0">Récords de usuarios</h3>
       ${a.records.length?a.records.slice(0,20).map((r,i)=>`<div class="rk"><span class="n">${i+1}</span><span>${esc(r.nombre)}</span><span><b>${r.record}</b> · ${r.points} pts</span></div>`).join(''):'<p class="mute">Aún no hay partidas registradas.</p>'}
     </div>
+      ${window.salaJuegosKenvueAdminHtml?.() || ''}
     </section>
 `;
   }
