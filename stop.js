@@ -326,8 +326,8 @@ s.textContent += ".st-validation-floating{position:fixed;top:max(10px,env(safe-a
   const c=ctx(),host=$('stop-admin-settings');if(!host||!c?.S?.a)return;
   try{
     const [a,requests]=await Promise.all([
-      rpc('stop_admin_config',{p_admin:c.S.clave}),
-      rpc('stop_admin_solicitudes_estado',{p_admin:c.S.clave})
+      rpcWithTimeout('stop_admin_config',{p_admin:c.S.clave}),
+      rpcWithTimeout('stop_admin_solicitudes_estado',{p_admin:c.S.clave})
     ]);
     const rows=Array.isArray(requests)?requests:[];
     const pending=rows.filter(x=>x.estado==='pendiente');
