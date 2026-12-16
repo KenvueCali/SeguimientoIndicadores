@@ -462,9 +462,9 @@
   window.salaJuegosHtml=userHtml;
   let adminSelectedTab='flappy';
   function selectAdminTab(tab){
-    if(!['flappy','typing','puzzle'].includes(tab))return;
+    if(!['flappy','typing','puzzle','million'].includes(tab))return;
     adminSelectedTab=tab;
-    ['flappy','typing','puzzle'].forEach(id=>{
+    ['flappy','typing','puzzle','million'].forEach(id=>{
       const panel=$('sj-admin-'+id);if(panel)panel.style.display=id===tab?'':'none';
       const button=document.querySelector('[data-sj-admin-tab="'+id+'"]');
       if(button){button.classList.toggle('sec',id!==tab);button.setAttribute('aria-pressed',id===tab?'true':'false');}
