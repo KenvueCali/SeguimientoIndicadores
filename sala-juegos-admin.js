@@ -23,12 +23,6 @@
     style();
     if(host.dataset.sjUnifiedObserver)return;
     host.dataset.sjUnifiedObserver='1';
-    host.addEventListener('click',e=>{
-      const button=e.target.closest('[data-sj-admin-tab]');
-      if(!button)return;
-      const selected=button.getAttribute('data-sj-admin-tab');
-      if(selected)window.salaJuegosAdminSelect?.(selected);
-    });
   }
   const bodyObserver=new MutationObserver(()=>observe());
   bodyObserver.observe(document.body,{childList:true,subtree:true});
