@@ -55,9 +55,9 @@
   return '<div class="card"><h3>Crear una sala</h3><p class="mute">Mínimo 2 jugadores. El máximo se configura desde administración. Comparte el código para invitar.</p><b>Categorías</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px;margin:9px 0">'+checks+'</div><label><input id="pc-random" type="checkbox" checked style="width:auto"> Elegir categoría aleatoriamente en cada turno</label><button onclick="papaCalienteCreate()">🥔 Crear sala</button><hr><h3>Unirse a una sala</h3><div class="row"><input id="pc-code" maxlength="6" placeholder="Código de sala" style="max-width:180px;text-transform:uppercase"><button onclick="papaCalienteJoin()">Ingresar</button></div></div>';
  }
  function avatarMarkup(p){
-  const image=p.avatar_url||p.foto_url||p.foto||p.imagen_perfil||p.avatar||'';
+  const id=/^avatar_(0[1-9]|1[0-5])$/.test(String(p.avatar_id||''))?String(p.avatar_id):'avatar_01';
   const initials=String(p.nombre||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
-  return image?'<img class="pc-avatar-img" src="'+esc(image)+'" alt="Foto de '+esc(p.nombre)+'" loading="lazy">':'<span class="pc-avatar-fallback">'+esc(initials||'?')+'</span>';
+  return '<img class="pc-avatar-img" src="avatars/'+id+'.svg" alt="Avatar de '+esc(p.nombre)+'" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'"><span class="pc-avatar-fallback" style="display:none">'+esc(initials||'?')+'</span>';
  }
  function roomStyles(){return '<style id="pc-room-styles">'+
  '#pc-content .pc-arena{position:relative;overflow:hidden;border-radius:24px;padding:18px 12px 24px;background:radial-gradient(ellipse at center,#fff9e9 0%,#f4e5d0 54%,#ddc4a7 100%);border:1px solid #d4b99a;box-shadow:inset 0 0 0 8px rgba(255,255,255,.28),inset 0 -18px 35px rgba(102,62,35,.12);color:#513a2d}'+
@@ -123,7 +123,7 @@
   if(!$('papa-caliente-root'))return;
   stateSignature='';
   try{if(room)await refresh();else{await loadCats();$('pc-content').innerHTML=lobby();}
-   if(timer)clearInterval(timer);timer=setInterval(()=>{if(room){updateClock();refresh();}},250);
+   if(timer)clearInterval(timer);let uiTicks=0;timer=setInterval(()=>{if(room){updateClock();if(++uiTicks%4===0)refresh();}},250);
   }catch(e){const el=$('pc-content');if(el)el.innerHTML='<div class="card err">'+esc(e.message)+'</div>';}
  }
  async function create(){unlockSound();try{const selected=[...document.querySelectorAll('[name="pc-cat"]:checked')].map(x=>x.value);if(!selected.length)throw new Error('Selecciona al menos una categoría.');const r=await rpc('papa_caliente_crear_sala',{...user(),p_categorias:selected,p_aleatoria:!!$('pc-random')?.checked});room=r.id;localStorage.setItem('kingo-papa-caliente-room',room);await refresh();}catch(e){alert(e.message);}}
