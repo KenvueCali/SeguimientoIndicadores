@@ -254,7 +254,14 @@ begin
   select * into t from public.papa_caliente_turnos where id=s.turno_actual_id for update;
   if t.estado<>'respondido' then raise exception 'Primero debes enviar una palabra válida'; end if;
   if clock_timestamp()>=t.vence_en then raise exception 'El tiempo de tu turno terminó'; end if;
-  if p_destino is null or not exists(
+  if p_destino is null then
+    if exists(select 1 from public.papa_caliente_jugadores j
+      where j.sala_id=p_sala and j.estado='activo' and j.cedula<>p_ced
+        and not exists(select 1 from public.papa_caliente_turnos x
+          where x.sala_id=p_sala and x.ronda=s.ronda and x.jugador_cedula=j.cedula)) then
+      raise exception 'Selecciona un jugador que aún no haya participado en esta ronda';
+    end if;
+  elsif not exists(
     select 1 from public.papa_caliente_jugadores j
     where j.sala_id=p_sala and j.cedula=p_destino and j.estado='activo'
       and j.cedula<>p_ced
@@ -460,11 +467,11 @@ begin
   perform public._admin(p_admin);
   if p_max is null or p_max<2 then raise exception 'El máximo debe ser de al menos 2 jugadores'; end if;
   if coalesce(array_length(p_tiempos,1),0)<1 or array_length(p_tiempos,1)>20
-    or exists(select 1 from unnest(p_tiempos) x where x<3 or x>120) then
+    or exists(select 1 from unnest(p_tiempos) as t(segundos) where t.segundos<3 or t.segundos>120) then
     raise exception 'Configura entre 1 y 20 tiempos, de 3 a 120 segundos';
   end if;
   if coalesce(array_length(p_premios,1),0)<>3
-    or exists(select 1 from unnest(p_premios) x where x<0 or x>100000) then
+    or exists(select 1 from unnest(p_premios) as t(puntos) where t.puntos<0 or t.puntos>100000) then
     raise exception 'Configura exactamente tres premios entre 0 y 100.000 puntos';
   end if;
   if p_puntos_maximos is null or p_puntos_maximos<1 or p_puntos_maximos>1000 then
