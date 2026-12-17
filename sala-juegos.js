@@ -48,7 +48,9 @@
       <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos. Máximo: 100 puntos de recompensa al día.</p>
     </div>
     <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic sobre el área del juego o pulsa la tecla <b>S</b> para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>
-    ${window.kingoMillionUserHtml?.() || ''}<section id="stop-root"></section>`;
+    </section>
+    ${window.kingoMillionUserHtml?.() || ''}
+    <section id="stop-root" aria-label="Juego STOP"></section>`;
   }
   function adminHtml(){
     return `<div id="sj-admin-content">
@@ -507,10 +509,6 @@
   window.salaJuegosInit=async function(){
     // Cada juego se inicia de forma independiente: una consulta lenta nunca bloquea a los demás.
     renderCanvas();
-    if(!$('million-user')){
-      const gameHost=$('sj-game-flappybird');
-      if(gameHost&&typeof window.kingoMillionUserHtml==='function')gameHost.insertAdjacentHTML('beforeend',window.kingoMillionUserHtml());
-    }
     const jobs=[];
     const launch=(label,fn,onError)=>{
       const task=Promise.resolve().then(fn).catch(error=>{
