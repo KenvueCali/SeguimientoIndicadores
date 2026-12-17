@@ -83,14 +83,14 @@ as $$
 declare v_count integer;
 begin
   perform public._admin(p_admin);
-  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 5000 then
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 5000 then
     raise exception 'La importación debe ser un arreglo de máximo 5.000 palabras por lote';
   end if;
 
   insert into public.papa_caliente_lexico_es(palabra_normalizada,palabra,etiquetas,fuente,version_fuente,actualizado_en)
   select public.papa_caliente__normaliza(x->>'palabra'),
          btrim(x->>'palabra'),
-         coalesce(array(select lower(btrim(e)) from jsonb_array_elements_text(coalesce(x->'etiquetas','[]'::jsonb)) as tag(value)),array[]::text[]),
+         coalesce(array(select lower(btrim(tag.value)) from jsonb_array_elements_text(coalesce(x->'etiquetas','[]'::jsonb)) as tag(value)),array[]::text[]),
          'WIKCIONARIO_ES',
          p_version,
          now()
