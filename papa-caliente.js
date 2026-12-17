@@ -109,7 +109,7 @@
   const width=Math.max(0,Math.min(100,remaining/Math.max(1,Number(s.tiempo_actual)||1)*100));
   const seats=ps.map((p,i)=>{
    const angle=(-Math.PI/2)+(2*Math.PI*i/Math.max(1,ps.length)),x=50+Math.cos(angle)*42,y=50+Math.sin(angle)*39;
-   const current=p.cedula===s.jugador_actual&&p.estado==='activo',out=p.estado!=='activo',status=out?'Eliminado'+(p.posicion?' · #'+p.posicion:''):(current?'Tiene la papa':'En el círculo');
+   const current=p.cedula===s.jugador_actual&&p.estado==='activo',out=p.estado!=='activo',status=(out?'Eliminado'+(p.posicion?' · #'+p.posicion:''):(current?'Tiene la papa':(p.participo_ronda?'Ya participó':'Pendiente')))+' · '+Number(p.puntos||0).toFixed(2)+' pts';
    return '<div class="pc-seat '+(current?'is-current ':'')+(out?'is-out':'')+'" style="left:'+x+'%;top:'+y+'%"><div class="pc-avatar">'+avatarMarkup(p)+'</div><div class="pc-seat-name">'+esc(p.nombre)+'</div><div class="pc-seat-status">'+status+'</div>'+(current?'<span class="pc-potato" aria-label="Tiene la papa">🥔</span>':'')+'</div>';
   }).join('');
   let action='';
