@@ -149,15 +149,33 @@
   if(!input?.files?.[0]){if(feedback)feedback.textContent='Selecciona primero un archivo JSONL.';return;}
   if(!version){if(feedback)feedback.textContent='Indica la versión del diccionario para identificar la sincronización.';return;}
   try{
-   const raw=await input.files[0].text();
-   const rows=raw.split(/\r?\n/).filter(Boolean).map((line,i)=>{try{return JSON.parse(line)}catch(e){throw new Error('JSON inválido en la línea '+(i+1));}});
-   if(!rows.length)throw new Error('El archivo no contiene palabras.');
-   for(let i=0;i<rows.length;i+=5000){
-    const batch=rows.slice(i,i+5000).map(x=>({palabra:String(x.palabra||x.word||'').trim(),etiquetas:Array.isArray(x.etiquetas)?x.etiquetas:(Array.isArray(x.categories)?x.categories:[])}));
+   const file=input.files[0],reader=file.stream().getReader(),decoder=new TextDecoder();
+   let pending='',batch=[],total=0,lineNo=0;
+   const sendBatch=async()=>{
+    if(!batch.length)return;
     await rpc('papa_caliente_admin_importar_lexico',{...admin(),p_items:batch,p_version:version});
-    if(feedback)feedback.textContent='Importadas '+Math.min(i+5000,rows.length)+' de '+rows.length+' palabras…';
+    total+=batch.length;batch=[];
+    if(feedback)feedback.textContent='Importadas '+total.toLocaleString('es-CO')+' palabras…';
+   };
+   const consume=async(line)=>{
+    if(!line.trim())return;
+    lineNo++;
+    let x;try{x=JSON.parse(line)}catch(e){throw new Error('JSON inválido en la línea '+lineNo);}
+    const word=String(x.palabra||x.word||'').trim();
+    const tags=Array.isArray(x.etiquetas)?x.etiquetas:[];
+    if(word.length>=2&&word.length<=50)batch.push({palabra:word,etiquetas:tags.map(v=>String(v).toLowerCase().trim()).filter(Boolean)});
+    if(batch.length>=5000)await sendBatch();
+   };
+   while(true){
+    const part=await reader.read();if(part.done)break;
+    pending+=decoder.decode(part.value,{stream:true});
+    const lines=pending.split(/\r?\n/);pending=lines.pop()||'';
+    for(const line of lines)await consume(line);
    }
-   await adminInit();if(feedback)feedback.textContent='Sincronización completada: '+rows.length+' registros procesados.';
+   pending+=decoder.decode();if(pending.trim())await consume(pending);
+   await sendBatch();
+   if(!total)throw new Error('El archivo no contiene palabras válidas.');
+   await adminInit();if(feedback)feedback.textContent='Sincronización completada: '+total.toLocaleString('es-CO')+' palabras procesadas.';
   }catch(e){if(feedback)feedback.textContent='No se pudo importar: '+e.message;}
  }
  window.papaCalienteHtml=userHtml;window.papaCalienteAdminHtml=adminHtml;window.papaCalienteInit=init;window.papaCalienteAdminInit=adminInit;
