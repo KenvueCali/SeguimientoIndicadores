@@ -128,19 +128,57 @@
       const result=await rpc('mecanografia_finalizar_sesion',{p_ced:c.S.ced,p_clave:c.S.clave,p_sesion:activeSession.session_id,p_texto:input.value});
       if(clock)clearInterval(clock);clock=null;activeSession=null;
       const stage=$('mg-stage');
-      if(result.correct===false){
-        if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">📝</div><h3 style="margin:4px 0">Oración enviada</h3><div style="font-size:1.5rem;font-weight:800;color:#a33227">0 puntos</div><p>La oración quedó incompleta o contiene errores en las palabras. La sesión se guardó sin puntos.</p><p class="mute">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
-        feedback('La oración se registró, pero no sumó puntos porque no coincide completamente con el texto.',true);
-      }else{
-        const label=result.speed==='rapida'?'Rápida':result.speed==='media'?'Media':'Lenta';
-        const warning=Boolean(result.style_error);
-        const heading=warning?'Oración guardada con advertencia':'¡Oración correcta!';
-        const detail=warning?'Revisa las tildes o los signos de puntuación. Puedes continuar; se descontó 1 punto.':'La oración coincide con el texto de referencia.';
-        if(stage)stage.innerHTML=`<div style="text-align:center;padding:12px"><div style="font-size:2.3rem">${warning?'⚠️':'🏆'}</div><h3 style="margin:4px 0">${heading}</h3><div style="font-size:1.6rem;font-weight:800;color:${warning?'#a36b00':'#18734b'}">+${result.points_earned} puntos</div><p>${detail}</p><p>Velocidad ${label} · ${Number(result.ppm).toFixed(1)} palabras por minuto</p><p class="mute">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p><button type="button" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button></div>`;
-        feedback(warning?'La oración se guardó. Se aplicó un descuento de 1 punto por tildes o signos.':'Los puntos de esta sesión ya fueron sumados al ranking.',warning);
-      }
+      const label=result.speed==='rapida'?'Rápida':result.speed==='media'?'Media':'Lenta';
+      const base=Number(result.base_points)||0;
+      const wordErrors=Number(result.word_errors)||0;
+      const wordDeduction=Number(result.word_deduction)||0;
+      const punctuationDeduction=Number(result.punctuation_deduction)||0;
+      const deductions=Number(result.total_deductions)||0;
+      const earned=Number(result.points_earned)||0;
+      const warning=deductions>0;
+      const wordLabel=wordErrors===1?'palabra con error':'palabras con errores';
+      const wordDetail=wordErrors
+        ? '<div class="mg-result-line"><span>✍️ '+wordErrors+' '+wordLabel+' × 5 puntos</span><b class="mg-negative">−'+wordDeduction+'</b></div>'
+        : '<div class="mg-result-line"><span>✅ Sin errores de letras o palabras</span><b class="mg-positive">−0</b></div>';
+      const punctuationDetail=punctuationDeduction
+        ? '<div class="mg-result-line"><span>🔤 Error de puntuación en la oración</span><b class="mg-negative">−1</b></div>'
+        : '<div class="mg-result-line"><span>✅ Puntuación correcta</span><b class="mg-positive">−0</b></div>';
+      const spaceNote=result.space_error?'<p class="mg-result-note">Se detectó un problema de espacios y se contó como una palabra afectada.</p>':'';
+      const heading=warning?'¡Revisa tus errores!':'¡Excelente trabajo!';
+      if(stage)stage.innerHTML=`
+        <style>
+          .mg-result-card{padding:16px;border:1px solid #d8e6ef;border-radius:15px;background:linear-gradient(145deg,#f5faff,#fff);text-align:left}
+          .mg-result-top{text-align:center;padding:8px 4px 16px}
+          .mg-result-score{font-size:2.35rem;font-weight:900;line-height:1.15;color:#18734b}
+          .mg-result-line{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 12px;margin:7px 0;border-radius:10px;background:#f4f7fa}
+          .mg-negative{color:#b42332;font-size:1.05rem}.mg-positive{color:#18734b}
+          .mg-result-total{display:flex;justify-content:space-between;align-items:center;padding:14px 12px;margin-top:12px;border-radius:12px;background:#e7f7ed;font-weight:800}
+          .mg-result-total strong{font-size:1.5rem;color:#126b43}
+          .mg-result-note{font-size:.85rem;color:#8a5200;background:#fff6df;border-radius:9px;padding:9px 11px}
+        </style>
+        <div class="mg-result-card">
+          <div class="mg-result-top">
+            <div style="font-size:2.5rem">${warning?'🎯':'🏆'}</div>
+            <h3 style="margin:5px 0 8px">${heading}</h3>
+            <div class="mg-result-score">+${earned}</div>
+            <b style="color:#18734b">PUNTOS KINGO GANADOS</b>
+            <p class="mute" style="margin:7px 0 0">Velocidad ${label} · ${Number(result.ppm).toFixed(1)} palabras por minuto</p>
+          </div>
+          <div style="border-top:1px solid #dce8f1;padding-top:12px">
+            <div class="mg-result-line"><span>⚡ Puntos por velocidad</span><b class="mg-positive">+${base}</b></div>
+            ${wordDetail}
+            ${punctuationDetail}
+            ${spaceNote}
+            <div class="mg-result-line" style="background:#fff0f0"><b>Descuentos totales</b><b class="mg-negative">−${deductions}</b></div>
+            <div class="mg-result-total"><span>TOTAL NETO GANADO</span><strong>+${earned}</strong></div>
+          </div>
+          <p class="mute" style="font-size:.83rem;margin:12px 2px 4px">Los errores de puntuación descuentan solo 1 punto por toda la oración. Cada palabra afectada por letras, escritura o espacios descuenta 5 puntos.</p>
+          <p class="mute" style="font-size:.82rem">Sesión ${result.sessions_today} de 30 · Te quedan ${result.sessions_remaining}</p>
+          <button type="button" style="width:100%;margin-top:8px" onclick="mecanografiaStart()" ${result.sessions_remaining<=0?'disabled':''}>Siguiente oración</button>
+        </div>`;
+      feedback(warning?'Sesión guardada. Revisa el desglose para ver los puntos descontados.':'¡Perfecto! No tuviste penalizaciones y tus puntos ya fueron sumados.',warning);
       updateUserStats(result);
-    }catch(e){feedback(e.message,true);if(btn){btn.disabled=false;btn.textContent='Enviar oración';}}
+    }catch(e){feedback(e.message,true);if(btn){btn.disabled=false;btn.textContent='Guardar oración (Enter)';}}
   }
   function adminPanel(){
     const a=adminState||{},c=a.config||{},phrases=a.phrases||[];
