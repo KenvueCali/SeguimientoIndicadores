@@ -131,19 +131,25 @@
       const label=result.speed==='rapida'?'Rápida':result.speed==='media'?'Media':'Lenta';
       const base=Number(result.base_points)||0;
       const wordErrors=Number(result.word_errors)||0;
+      const letterErrors=Number(result.letter_errors)||0;
+      const spaceErrors=Number(result.space_errors)||0;
       const wordDeduction=Number(result.word_deduction)||0;
+      const letterDeduction=letterErrors*5;
+      const spaceDeduction=spaceErrors*5;
       const punctuationDeduction=Number(result.punctuation_deduction)||0;
       const deductions=Number(result.total_deductions)||0;
       const earned=Number(result.points_earned)||0;
       const warning=deductions>0;
-      const wordLabel=wordErrors===1?'palabra con error':'palabras con errores';
-      const wordDetail=wordErrors
-        ? '<div class="mg-result-line"><span>✍️ '+wordErrors+' '+wordLabel+' × 5 puntos</span><b class="mg-negative">−'+wordDeduction+'</b></div>'
-        : '<div class="mg-result-line"><span>✅ Sin errores de letras o palabras</span><b class="mg-positive">−0</b></div>';
+      const letterLabel=letterErrors===1?'palabra con error de letras':'palabras con errores de letras';
+      const wordDetail=letterErrors
+        ? '<div class="mg-result-line"><span>✍️ '+letterErrors+' '+letterLabel+' × 5 puntos</span><b class="mg-negative">−'+letterDeduction+'</b></div>'
+        : '<div class="mg-result-line"><span>✅ Sin errores de letras o escritura</span><b class="mg-positive">−0</b></div>';
+      const spaceDetail=spaceErrors
+        ? '<div class="mg-result-line"><span>↔️ '+spaceErrors+' espacios incorrectos × 5 puntos</span><b class="mg-negative">−'+spaceDeduction+'</b></div>'
+        : '<div class="mg-result-line"><span>✅ Espacios correctos</span><b class="mg-positive">−0</b></div>';
       const punctuationDetail=punctuationDeduction
         ? '<div class="mg-result-line"><span>🔤 Error de puntuación en la oración</span><b class="mg-negative">−1</b></div>'
         : '<div class="mg-result-line"><span>✅ Puntuación correcta</span><b class="mg-positive">−0</b></div>';
-      const spaceNote=result.space_error?'<p class="mg-result-note">Se detectó un problema de espacios y se contó como una palabra afectada.</p>':'';
       const heading=warning?'¡Revisa tus errores!':'¡Excelente trabajo!';
       if(stage)stage.innerHTML=`
         <style>
@@ -167,8 +173,8 @@
           <div style="border-top:1px solid #dce8f1;padding-top:12px">
             <div class="mg-result-line"><span>⚡ Puntos por velocidad</span><b class="mg-positive">+${base}</b></div>
             ${wordDetail}
+            ${spaceDetail}
             ${punctuationDetail}
-            ${spaceNote}
             <div class="mg-result-line" style="background:#fff0f0"><b>Descuentos totales</b><b class="mg-negative">−${deductions}</b></div>
             <div class="mg-result-total"><span>TOTAL NETO GANADO</span><strong>+${earned}</strong></div>
           </div>
