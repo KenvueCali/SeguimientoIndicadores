@@ -32,6 +32,10 @@ begin
     raise exception 'Indica una versión válida del diccionario';
   end if;
 
+  if exists(select 1 from public.papa_caliente_lexico_es_staging where version_fuente <> p_version) then
+    truncate table public.papa_caliente_lexico_es_staging;
+  end if;
+
   insert into public.papa_caliente_lexico_es_staging(
     palabra_normalizada,palabra,etiquetas,fuente,version_fuente,actualizado_en
   )
