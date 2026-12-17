@@ -10,7 +10,7 @@ begin
  if not found then raise exception 'La sala ya no existe'; end if;
  if s.estado<>'lobby' then raise exception 'No puedes abandonar una partida que ya comenzó'; end if;
  if s.anfitrion_cedula=p_ced then
-  update public.papa_caliente_salas set estado='finalizada',finalizada_en=now() where id=p_sala;
+  delete from public.papa_caliente_salas where id=p_sala;
   return jsonb_build_object('cerrada',true);
  end if;
  delete from public.papa_caliente_jugadores where sala_id=p_sala and cedula=p_ced;
