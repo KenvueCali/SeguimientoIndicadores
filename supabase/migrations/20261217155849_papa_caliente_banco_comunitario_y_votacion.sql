@@ -10,6 +10,18 @@ create table if not exists public.papa_caliente_palabras_aprendidas (
   estado text not null default 'activa' check (estado in ('activa','retirada')),
   primary key (categoria, palabra_normalizada)
 );
+-- Seed the reusable bank with words already accepted in historical matches.
+insert into public.papa_caliente_palabras_aprendidas(categoria,palabra_normalizada,palabra,fuente_validacion,primera_aceptacion_en,ultima_aceptacion_en,aceptada_por,estado)
+select distinct on (r.categoria,r.palabra_normalizada)
+  r.categoria,r.palabra_normalizada,r.palabra,r.fuente_validacion,r.creada_en,r.creada_en,r.cedula,'activa'
+from public.papa_caliente_respuestas r
+where r.categoria is not null and r.palabra_normalizada is not null and r.palabra_normalizada<>''
+order by r.categoria,r.palabra_normalizada,r.creada_en desc
+on conflict(categoria,palabra_normalizada) do update
+set palabra=excluded.palabra,fuente_validacion=excluded.fuente_validacion,
+    ultima_aceptacion_en=greatest(public.papa_caliente_palabras_aprendidas.ultima_aceptacion_en,excluded.ultima_aceptacion_en),
+    aceptada_por=excluded.aceptada_por;
+
 create index if not exists papa_caliente_palabras_aprendidas_estado_idx on public.papa_caliente_palabras_aprendidas(categoria, estado);
 alter table public.papa_caliente_palabras_aprendidas enable row level security;
 revoke all on public.papa_caliente_palabras_aprendidas from anon, authenticated;
