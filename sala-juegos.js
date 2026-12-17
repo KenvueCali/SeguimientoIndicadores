@@ -506,7 +506,6 @@
         if(typeof window.papaCalienteAdminInit!=='function')throw new Error('El módulo Papa Caliente no terminó de cargar.');
         await window.papaCalienteAdminInit();
       }
-      }
     }catch(e){const panel=$('sj-admin-'+tab);if(panel)panel.innerHTML='<div class="card err">No se pudo abrir esta configuración: '+esc(e.message)+'</div>';}
     if(tab){const panel=$('sj-admin-'+tab);if(panel&&!panel.querySelector('[data-sj-admin-back]'))panel.insertAdjacentHTML('afterbegin','<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button type="button" class="sec" data-sj-admin-back onclick="salaJuegosAdminSelect(null)">← Volver al menú de juegos</button></div>');}
   }
