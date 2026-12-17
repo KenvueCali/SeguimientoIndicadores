@@ -78,7 +78,7 @@
  '#pc-content .pc-center-potato{font-size:2.5rem;line-height:1.1}#pc-content .pc-center-clock{font-size:2rem;font-weight:950;font-variant-numeric:tabular-nums;color:#b43d25;line-height:1.15}#pc-content .pc-clock-label{font-size:.65rem;font-weight:800;letter-spacing:.1em;color:#755943}'+
  '#pc-content .pc-progress{width:76%;height:7px;background:#ead8c5;border-radius:99px;overflow:hidden;margin-top:7px}#pc-content .pc-progress>i{display:block;height:100%;background:#df633c;transition:width .2s linear}'+
  '#pc-content .pc-round-info{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}#pc-content .pc-round-info span{background:rgba(255,255,255,.76);border:1px solid rgba(121,85,55,.2);border-radius:999px;padding:6px 12px;font-weight:800;font-size:.82rem;color:#624733}'+
- '#pc-content .pc-turn-action{margin-top:14px;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--card-bg,rgba(255,255,255,.95))}+
+ '#pc-content .pc-turn-action{margin-top:14px;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--card-bg,rgba(255,255,255,.95))}'+
  '#pc-content .pc-turn-action{width:100%;max-width:100%;min-width:0;box-sizing:border-box}'+
  '#pc-content .pc-turn-action input#pc-answer{display:block;width:100%;max-width:100%;min-width:0;min-height:54px;box-sizing:border-box;padding:12px 14px;font-size:16px;line-height:1.35;border:2px solid #b9a99b;border-radius:12px;background:#fff;color:#30251f;outline:none;transition:border-color .15s,box-shadow .15s}'+
  '#pc-content .pc-turn-action input#pc-answer:focus,#pc-content .pc-turn-action input#pc-answer.pc-answer-ready{border:2px solid #d62828;box-shadow:0 0 0 4px rgba(214,40,40,.16)}'+
