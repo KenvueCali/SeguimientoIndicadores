@@ -223,3 +223,6 @@ begin
   );
 end;
 $$;
+
+revoke all on function public.papa_caliente__ajustar_reloj_respuesta() from public, anon, authenticated;
+revoke all on function public.papa_caliente__ajustar_reloj_eliminacion() from public, anon, authenticated;
