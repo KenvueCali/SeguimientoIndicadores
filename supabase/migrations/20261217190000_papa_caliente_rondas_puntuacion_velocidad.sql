@@ -30,7 +30,7 @@ create index if not exists papa_caliente_turnos_sala_ronda_estado_idx
 
 -- Cada llamada elige un jugador que aún no ha participado en esta ronda.
 -- Si todos los activos ya participaron, cierra la ronda y abre la siguiente.
-create or replace function public.papa_caliente__avanzar(p_sala uuid)
+create or replace function public.papa_caliente__avanzar(p_sala uuid,p_destino text default null)
 returns jsonb
 language plpgsql
 security definer
@@ -63,6 +63,7 @@ begin
   select j.cedula into v_next
   from public.papa_caliente_jugadores j
   where j.sala_id=p_sala and j.estado='activo'
+    and (p_destino is null or j.cedula=p_destino)
     and not exists (
       select 1 from public.papa_caliente_turnos t
       where t.sala_id=p_sala and t.ronda=s.ronda and t.jugador_cedula=j.cedula
@@ -80,6 +81,7 @@ begin
     select j.cedula into v_next
     from public.papa_caliente_jugadores j
     where j.sala_id=p_sala and j.estado='activo'
+      and (p_destino is null or j.cedula=p_destino)
     order by random()
     limit 1;
   end if;
@@ -259,7 +261,7 @@ begin
       and not exists(select 1 from public.papa_caliente_turnos x
         where x.sala_id=p_sala and x.ronda=s.ronda and x.jugador_cedula=j.cedula)
   ) then raise exception 'Selecciona un jugador activo que aún no haya participado en esta ronda'; end if;
-  return public.papa_caliente__avanzar(p_sala);
+  return public.papa_caliente__avanzar(p_sala,p_destino);
 end;
 $$;
 
