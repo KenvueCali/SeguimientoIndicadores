@@ -90,7 +90,7 @@ begin
   insert into public.papa_caliente_lexico_es(palabra_normalizada,palabra,etiquetas,fuente,version_fuente,actualizado_en)
   select public.papa_caliente__normaliza(x->>'palabra'),
          btrim(x->>'palabra'),
-         coalesce(array(select lower(btrim(e)) from jsonb_array_elements_text(coalesce(x->'etiquetas','[]'::jsonb)) e),array[]::text[]),
+         coalesce(array(select lower(btrim(e)) from jsonb_array_elements_text(coalesce(x->'etiquetas','[]'::jsonb)) as tag(value)),array[]::text[]),
          'WIKCIONARIO_ES',
          p_version,
          now()
@@ -242,6 +242,9 @@ begin
   );
 end;
 $$;
+
+insert into public.papa_caliente_lexico_sync(id,fuente,version_fuente,palabras_cargadas)
+values(true,'WIKCIONARIO_ES',null,0) on conflict(id) do nothing;
 
 comment on table public.papa_caliente_lexico_es is
 'Cache local de palabras y etiquetas importadas desde Wikcionario español. La partida consulta esta tabla; no depende de internet.';
