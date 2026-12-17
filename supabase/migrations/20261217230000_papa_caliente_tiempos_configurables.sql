@@ -1,4 +1,4 @@
--- Papa Caliente: la ronda es un minuto global; cada participación tiene su propio máximo de 20 segundos.
+-- Papa Caliente: cada sala conserva la duración global de ronda y el tiempo individual configurados por su creador.
 -- Las participaciones no se usan para determinar el cambio de ronda y un jugador puede participar varias veces.
 
 alter table public.papa_caliente_salas
@@ -13,7 +13,7 @@ drop index if exists public.papa_caliente_turnos_sala_ronda_jugador_uidx;
 create index if not exists papa_caliente_turnos_sala_ronda_jugador_idx
   on public.papa_caliente_turnos(sala_id,ronda,jugador_cedula);
 
--- Cada ronda dura 60 segundos; el reloj individual se guarda en turnos.vence_en.
+-- El reloj global no se modifica al responder ni al eliminar participantes; cada participación usa turnos.vence_en.
 create or replace function public.papa_caliente__ajustar_reloj_respuesta()
 returns trigger
 language plpgsql
@@ -21,14 +21,7 @@ security definer
 set search_path to 'public','extensions'
 as $$
 begin
-  if new.estado='respondido' and old.estado is distinct from new.estado then
-    update public.papa_caliente_salas
-    set turno_vence_en=turno_vence_en-interval '1 second',
-        reloj_evento_id=reloj_evento_id+1,
-        reloj_ajuste_segundos=-1,
-        reloj_evento_en=clock_timestamp()
-    where id=new.sala_id and estado='jugando';
-  end if;
+  -- Responder consume únicamente el reloj individual; no altera el reloj de la ronda.
   return new;
 end;
 $$;
@@ -40,14 +33,7 @@ security definer
 set search_path to 'public','extensions'
 as $$
 begin
-  if old.estado='activo' and new.estado='eliminado' then
-    update public.papa_caliente_salas
-    set turno_vence_en=turno_vence_en-interval '2 seconds',
-        reloj_evento_id=reloj_evento_id+1,
-        reloj_ajuste_segundos=-2,
-        reloj_evento_en=clock_timestamp()
-    where id=new.sala_id and estado='jugando';
-  end if;
+  -- Una eliminación tampoco modifica la duración global configurada para la ronda.
   return new;
 end;
 $$;
