@@ -47,7 +47,7 @@
     try{
       const data=await rpc('rompecabezas_iniciar',{p_ced:c.S.ced,p_clave:c.S.clave,p_nivel_id:id});
       const image=new Image();
-      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');const restored=Array.isArray(data.solution)?data.solution.map(v=>Number(v)<0?null:Number(v)):Array(Number(data.pieces)).fill(null);game={...data,image,side:n,slotToPiece:restored,trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i).filter(i=>!restored.includes(i))),selectedPiece:null,completed:false,saveStatus:'guardado',hints_limit:Number(data.hints_limit||0),hints_remaining:Number(data.hints_remaining||0),hintHighlight:null};renderGame();};
+      image.onload=()=>{const n=Math.sqrt(Number(data.pieces));if(!Number.isInteger(n))throw new Error('La cantidad de fichas no es compatible.');const restored=Array.isArray(data.solution)?data.solution.map(v=>Number(v)<0?null:Number(v)):Array(Number(data.pieces)).fill(null);game={...data,image,side:n,slotToPiece:restored,trayOrder:shuffle(Array.from({length:Number(data.pieces)},(_,i)=>i).filter(i=>!restored.includes(i))),selectedPiece:null,completed:false,saveStatus:'guardado',hints_limit:Number(data.hints_limit||0),hints_remaining:Number(data.hints_remaining||0),hintHighlight:null};renderGame();if(game.slotToPiece.every((v,i)=>v===i))finishGame();};
       image.onerror=()=>{root.innerHTML='<p class="err">No se pudo cargar la imagen del rompecabezas.</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver</button>';};
       image.src=data.image_data;
     }catch(e){root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" class="sec" onclick="rompecabezasLoadUser()">Volver a niveles</button>';}
@@ -180,17 +180,28 @@
     }catch(e){if(button)button.disabled=false;const feedback=$('rp-feedback');if(feedback)feedback.textContent=e.message;else alert(e.message);}
   }
   async function finishGame(){
-    if(!game||game.completed)return;await saveProgress();game.completed=true;
-    const root=$('rp-root');if(root)root.innerHTML='<div class="card" style="text-align:center"><div style="font-size:3rem">🏆</div><h2>¡Rompecabezas completado!</h2><p class="mute">Validando tu resultado y los puntos…</p></div>';
+    if(!game||game.completed||game.finishing)return;
+    const attempt=game;
+    attempt.finishing=true;
+    await saveProgress();
+    attempt.completed=true;
+    const root=$('rp-root');
+    if(root)root.innerHTML='<div class="card" style="text-align:center"><div style="font-size:3rem">🏆</div><h2>¡Rompecabezas completado!</h2><p class="mute">Validando tu resultado y los puntos…</p></div>';
     const c=ctx();
     try{
-      const result=await rpc('rompecabezas_finalizar',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:game.attempt_id,p_solucion:game.slotToPiece});
-      await loadUser();
-      const earned=Number(result.points_earned||0),today=Number(userState?.points_today||0),remaining=Number(userState?.daily_points_remaining??100);
-      const pending=Number(result.points_pending||0);const rewardMessage=result.already_completed?'Este nivel ya estaba completado; no se repitió la recompensa.':pending>0?'Se registró una solicitud para que el administrador revise '+pending+' puntos excedentes. Los puntos pendientes no se suman al ranking hasta su aprobación.':'Hoy llevas '+today+' de 100 puntos diarios. Te quedan '+remaining+' puntos disponibles.';
-      if(root)root.innerHTML='<div class="card" style="text-align:center;padding:24px"><div style="font-size:3rem">🎉</div><h2>¡Excelente trabajo!</h2><p>Completaste <b>'+esc(game.level_name)+'</b>.</p><div style="font-size:2rem;font-weight:800;color:var(--teal)">+'+earned+' puntos acreditados</div>'+(pending>0?'<div class="tag pendiente" style="margin:8px 0">+'+pending+' puntos pendientes de aprobación</div>':'')+'<p class="mute">'+rewardMessage+'</p><button type="button" onclick="rompecabezasLoadUser()">Volver a niveles</button></div>';
+      const result=await rpc('rompecabezas_finalizar',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:attempt.attempt_id,p_solucion:attempt.slotToPiece});
+      const earned=Number(result.points_earned||0);
+      const pending=Number(result.points_pending||0);
+      const already=!!result.already_completed;
       game=null;
-    }catch(e){game.completed=false;if(root)root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" onclick="rompecabezasRetryFinish()">Volver a validar</button><button type="button" class="sec" onclick="rompecabezasBack()">Volver a niveles</button>';}
+      try{await loadUser();}catch(refreshError){console.warn('Rompecabezas: resultado acreditado, pero no se pudo actualizar el resumen.',refreshError);}
+      const today=Number(userState?.points_today||0),remaining=Number(userState?.daily_points_remaining??100);
+      const rewardMessage=already?'Este nivel ya estaba completado; no se repitió la recompensa.':pending>0?'Se registró una solicitud para que el administrador revise '+pending+' puntos excedentes. Los puntos pendientes no se suman al ranking hasta su aprobación.':'Hoy llevas '+today+' de 100 puntos diarios. Te quedan '+remaining+' puntos disponibles.';
+      if(root)root.innerHTML='<div class="card" style="text-align:center;padding:24px"><div style="font-size:3rem">🎉</div><h2>¡Excelente trabajo!</h2><p>Completaste <b>'+esc(attempt.level_name)+'</b>.</p><div style="font-size:2rem;font-weight:800;color:var(--teal)">+'+earned+' puntos acreditados</div>'+(pending>0?'<div class="tag pendiente" style="margin:8px 0">+'+pending+' puntos pendientes de aprobación</div>':'')+'<p class="mute">'+rewardMessage+'</p><button type="button" onclick="rompecabezasLoadUser()">Volver a niveles</button></div>';
+    }catch(e){
+      if(game===attempt){attempt.completed=false;attempt.finishing=false;}
+      if(root)root.innerHTML='<p class="err">'+esc(e.message)+'</p><button type="button" onclick="rompecabezasRetryFinish()">Volver a validar</button><button type="button" class="sec" onclick="rompecabezasBack()">Volver a niveles</button>';
+    }
   }
   function scheduleSave(){if(!game||game.completed)return;game.saveStatus='pendiente';const el=$('rp-save-status');if(el)el.textContent='Cambios pendientes de guardar…';if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;saveProgress();},350);}
   function saveProgress(){if(!game||game.completed)return Promise.resolve();if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}const c=ctx();if(!c?.S?.ced)return Promise.resolve();const snapshot=game.slotToPiece.map(v=>v===null?-1:v);game.saveStatus='guardando';const el=$('rp-save-status');if(el)el.textContent='Guardando avance…';saveInFlight=saveInFlight.catch(()=>{}).then(()=>rpc('rompecabezas_guardar_progreso',{p_ced:c.S.ced,p_clave:c.S.clave,p_intento:game.attempt_id,p_solucion:snapshot})).then(()=>{if(game&&game.attempt_id){game.saveStatus='guardado';const status=$('rp-save-status');if(status)status.textContent='✓ Progreso guardado';}}).catch(e=>{if(game){game.saveStatus='error';const status=$('rp-save-status');if(status)status.textContent='No se pudo guardar. Mantén esta pantalla abierta e inténtalo de nuevo.';}console.error('Rompecabezas: error de autoguardado',e);});return saveInFlight;}

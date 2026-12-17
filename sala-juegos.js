@@ -48,9 +48,7 @@
       <p id="sj-message" class="mute" aria-live="polite" style="margin:8px 4px 2px">Cada vez que superes el puntaje de tu partida anterior ganas ${Number(r.points_per_record ?? 2)} puntos. Máximo: 100 puntos de recompensa al día.</p>
     </div>
     <div class="card"><b>Cómo se juega</b><ol class="mute" style="margin:8px 0 0;padding-left:20px"><li>Pulsa <b>Jugar</b> para iniciar.</li><li>Haz clic sobre el área del juego o pulsa la tecla <b>S</b> para dar impulso.</li><li>Pasa entre las tuberías sin tocarlas.</li><li>Tu primera partida establece el puntaje de referencia inicial. Cada vez que superes el puntaje de la partida inmediatamente anterior, ganas los puntos configurados por el administrador.</li></ol></div>
-    </section>
-    ${window.kingoMillionUserHtml?.() || ''}
-    <section id="stop-root" aria-label="Juego STOP"></section>`;
+    </section>`;
   }
   function adminHtml(){
     return `<div id="sj-admin-content">
@@ -517,14 +515,8 @@
       });
       jobs.push(task);
     };
-    launch('La pregunta del millón',async()=>{
-      if(typeof window.kingoMillionUserInit!=='function')throw new Error('El módulo del acertijo no está disponible. Recarga la página.');
-      await window.kingoMillionUserInit();
-    },error=>{const h=$('million-user');if(h)h.textContent='No se pudo cargar La pregunta del millón: '+(error.message||'Error');});
-    launch('STOP',async()=>{
-      if(typeof window.kingoStopLoad!=='function')throw new Error('El módulo de STOP no está disponible. Recarga la página.');
-      await window.kingoStopLoad();
-    },error=>{const h=$('stop-root');if(h)h.innerHTML='<div class="card"><b>No se pudo iniciar STOP</b><p class="mute">'+esc(error.message||error)+'</p><button type="button" class="sec" onclick="kingoStopLoad()">Reintentar</button></div>';});
+    // STOP y La pregunta del millón se inicializan únicamente desde su panel
+    // seleccionado en mecanografia.js; evita cargar nodos ocultos o duplicados.
     launch('Flappy Bird',async()=>{await loadUser();chooseBird();},error=>setText('sj-message','No se pudo cargar Flappy Bird: '+(error.message||'Error')));
     return Promise.allSettled(jobs);
   };
