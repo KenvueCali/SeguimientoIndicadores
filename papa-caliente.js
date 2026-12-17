@@ -58,7 +58,7 @@
  async function answer(){const fb=$('pc-feedback');try{const r=await rpc('papa_caliente_responder',{...user(),p_sala:room,p_palabra:$('pc-answer')?.value||''});if(fb)fb.textContent=r.mensaje||'Respuesta procesada.';if(r.valida||r.expirado)await refresh();}catch(e){if(fb)fb.textContent=e.message;}}
  async function pass(){try{const target=$('pc-next')?.value;if(!target)throw new Error('Selecciona al siguiente jugador.');await rpc('papa_caliente_pasarpapa',{...user(),p_sala:room,p_destino:target});await refresh();}catch(e){alert(e.message);}}
  async function createCategory(){try{const words=String($('pc-cat-words')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);await rpc('papa_caliente_categoria_crear',{...user(),p_sala:room,p_nombre:$('pc-cat-name')?.value.trim(),p_palabras:words});await loadCats();await refresh();alert('Categoría personalizada guardada.');}catch(e){alert(e.message);}}
- function leave(){room=null;state=null;try{localStorage.removeItem('kingo-papa-caliente-room')}catch(e){}init();}
+ async function leave(){try{if(room&&state?.sala?.estado==='lobby')await rpc('papa_caliente_salir_sala',{...user(),p_sala:room});}catch(e){alert(e.message);return;}room=null;state=null;stateSignature='';try{localStorage.removeItem('kingo-papa-caliente-room')}catch(e){}init();}
  async function adminInit(){const el=$('pc-admin-root');if(!el)return;try{adminState=await rpc('papa_caliente_admin_estado',admin());renderAdmin();}catch(e){el.innerHTML='<div class="card err">'+esc(e.message)+'</div>';}}
  function renderAdmin(){
   const el=$('pc-admin-root');if(!el||!adminState)return;
