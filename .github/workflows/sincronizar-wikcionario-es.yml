@@ -1,0 +1,46 @@
+name: Sincronizar diccionario español de Papa Caliente
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: papa-caliente-wikcionario-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Descargar Wikcionario español
+        run: |
+          curl --fail --location --retry 5 --retry-delay 10 \
+            https://kaikki.org/eswiktionary/raw-wiktextract-data.jsonl.gz \
+            --output /tmp/wikcionario-es.jsonl.gz
+          gzip --decompress --force /tmp/wikcionario-es.jsonl.gz
+
+      - name: Convertir y normalizar el diccionario
+        run: |
+          node --max-old-space-size=6144 scripts/preparar-wikcionario-es.mjs \
+            /tmp/wikcionario-es.jsonl /tmp/kingo-wikcionario-es.jsonl
+
+      - name: Importar la copia local a Supabase
+        env:
+          SUPABASE_URL: https://ucpifysuxxgyiyahfkgg.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          VERSION="kaikki-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}"
+          node scripts/importar-wikcionario-es.mjs /tmp/kingo-wikcionario-es.jsonl "$VERSION"
