@@ -6,7 +6,7 @@
  const rpc=(n,a)=>{if(typeof window.rpc!=='function')throw new Error('Conexión RPC de KINGO no disponible');return window.rpc(n,a);};
  const user=()=>{const c=ctx();if(!c?.S?.ced||!c?.S?.clave)throw new Error('Sesión KINGO no disponible');return {p_ced:c.S.ced,p_clave:c.S.clave};};
  const admin=()=>{const c=ctx();if(!c?.S?.clave)throw new Error('Clave administrativa no disponible');return {p_admin:c.S.clave};};
- let room=null,state=null,cats=[],timer=null,busy=false,adminState=null;
+ let room=null,state=null,cats=[],timer=null,busy=false,adminState=null,stateSignature='';
  try{room=localStorage.getItem('kingo-papa-caliente-room')||null}catch(e){}
  function userHtml(){return '<section id="papa-caliente-root" style="margin-top:18px"><div class="card" style="background:linear-gradient(130deg,#5b2d42,#a64b43);color:#fff;border:0;padding:20px"><div class="row"><div><small>SALA DE JUEGOS · NUEVO</small><h2 style="color:#fff;margin:4px 0">🥔 Papa Caliente</h2><p style="margin:0;color:#ffe8df">¡Pasa la papa antes de que se acabe el tiempo!</p></div><span style="font-size:2.8rem">🔥</span></div></div><div id="pc-content"><div class="card">Cargando Papa Caliente…</div></div></section>';}
  function adminHtml(){return '<div id="pc-admin-root"><div class="card">Cargando configuración…</div></div>';}
@@ -19,7 +19,8 @@
   const el=$('pc-content');if(!el||!state)return;
   const s=state.sala||{},ps=state.jugadores||[],me=user().p_ced,host=s.anfitrion===me,active=ps.filter(p=>p.estado==='activo');
   if(s.estado==='lobby'){
-   el.innerHTML='<div class="card"><div class="row"><div><small>SALA DE ESPERA</small><h3>Código: <b style="letter-spacing:.14em">'+esc(s.codigo)+'</b></h3></div><span class="tag">'+ps.length+'/'+s.max_jugadores+' jugadores</span></div><p class="mute">Comparte el código con los participantes.</p>'+ps.map(p=>'<span class="tag">'+esc(p.nombre)+(p.cedula===s.anfitrion?' · Anfitrión':'')+'</span> ').join('')+(host?'<p><button onclick="papaCalienteStart()" '+(ps.length<2?'disabled':'')+'>▶ Iniciar partida</button></p>':'<p class="mute">Esperando al anfitrión…</p>')+'<button class="sec" onclick="papaCalienteLeave()">Salir</button>'+(host?'<details><summary>Crear categoría personalizada</summary><label>Nombre</label><input id="pc-cat-name"><label>Palabras aceptadas (una por línea)</label><textarea id="pc-cat-words" rows="5"></textarea><button onclick="papaCalienteCreateCategory()">Guardar categoría</button></details>':'')+'</div>';
+   const mePlayer=ps.find(p=>p.cedula===me),allReady=ps.length>=2&&ps.every(p=>p.listo);
+   el.innerHTML='<div class="card"><div class="row"><div><small>SALA DE ESPERA</small><h3>Código: <b style="letter-spacing:.14em">'+esc(s.codigo)+'</b></h3></div><span class="tag">'+ps.length+'/'+s.max_jugadores+' jugadores</span></div><p class="mute">Comparte el código con los participantes.</p>'+ps.map(p=>'<span class="tag">'+esc(p.nombre)+(p.cedula===s.anfitrion?' · Anfitrión':'')+' · '+(p.listo?'✓ Listo':'Esperando')+'</span> ').join('')+(mePlayer&&!mePlayer.listo?'<p><button onclick="papaCalienteReady(true)">✓ Estoy listo</button></p>':'')+(host?'<p><button onclick="papaCalienteStart()" '+(!allReady?'disabled':'')+'>▶ Iniciar partida</button></p>':'<p class="mute">Esperando a que todos estén listos y el anfitrión inicie…</p>')+'<button class="sec" onclick="papaCalienteLeave()">Salir</button>'+(host?'<details><summary>Crear categoría personalizada</summary><label>Nombre</label><input id="pc-cat-name"><label>Palabras aceptadas (una por línea)</label><textarea id="pc-cat-words" rows="5"></textarea><button onclick="papaCalienteCreateCategory()">Guardar categoría</button></details>':'')+'</div>';
    return;
   }
   if(s.estado==='finalizada'){
@@ -35,8 +36,13 @@
  }
  async function refresh(){
   if(!room||busy)return;busy=true;
-  try{state=await rpc('papa_caliente_estado',{...user(),p_sala:room});render();}
-  catch(e){if(/acceso|sala/i.test(String(e.message||''))){room=null;try{localStorage.removeItem('kingo-papa-caliente-room')}catch(x){}await loadCats();$('pc-content').innerHTML=lobby();}else{const el=$('pc-content');if(el)el.innerHTML='<div class="card err">'+esc(e.message)+'</div>';}}
+  try{
+   const next=await rpc('papa_caliente_estado',{...user(),p_sala:room});
+   const signature=JSON.stringify(next);
+   if(signature!==stateSignature){state=next;stateSignature=signature;render();}
+   else if(state?.sala?.vence_en){const clock=$('pc-clock');if(clock)clock.textContent=Math.max(0,Math.ceil((new Date(state.sala.vence_en).getTime()-Date.now())/1000))+'s';}
+  }
+  catch(e){if(/acceso|sala/i.test(String(e.message||''))){room=null;state=null;stateSignature='';try{localStorage.removeItem('kingo-papa-caliente-room')}catch(x){}await loadCats();$('pc-content').innerHTML=lobby();}else{const el=$('pc-content');if(el)el.innerHTML='<div class="card err">'+esc(e.message)+'</div>';}}
   finally{busy=false;}
  }
  async function init(){
@@ -47,6 +53,7 @@
  }
  async function create(){try{const selected=[...document.querySelectorAll('[name="pc-cat"]:checked')].map(x=>x.value);if(!selected.length)throw new Error('Selecciona al menos una categoría.');const r=await rpc('papa_caliente_crear_sala',{...user(),p_categorias:selected,p_aleatoria:!!$('pc-random')?.checked});room=r.id;localStorage.setItem('kingo-papa-caliente-room',room);await refresh();}catch(e){alert(e.message);}}
  async function join(){try{const code=$('pc-code')?.value.trim().toUpperCase();if(!code||code.length!==6)throw new Error('Escribe el código de seis caracteres.');const r=await rpc('papa_caliente_unirse_sala',{...user(),p_codigo:code});room=r.id;localStorage.setItem('kingo-papa-caliente-room',room);await refresh();}catch(e){alert(e.message);}}
+ async function ready(value){try{await rpc('papa_caliente_listo',{...user(),p_sala:room,p_listo:!!value});stateSignature='';await refresh();}catch(e){alert(e.message);}}
  async function start(){try{await rpc('papa_caliente_iniciar',{...user(),p_sala:room});await refresh();}catch(e){alert(e.message);}}
  async function answer(){const fb=$('pc-feedback');try{const r=await rpc('papa_caliente_responder',{...user(),p_sala:room,p_palabra:$('pc-answer')?.value||''});if(fb)fb.textContent=r.mensaje||'Respuesta procesada.';if(r.valida||r.expirado)await refresh();}catch(e){if(fb)fb.textContent=e.message;}}
  async function pass(){try{const target=$('pc-next')?.value;if(!target)throw new Error('Selecciona al siguiente jugador.');await rpc('papa_caliente_pasarpapa',{...user(),p_sala:room,p_destino:target});await refresh();}catch(e){alert(e.message);}}
@@ -60,7 +67,7 @@
  async function adminSave(){try{const times=$('pc-admin-times').value.split(',').map(x=>Number(x.trim())),prizes=$('pc-admin-prizes').value.split(',').map(x=>Number(x.trim()));await rpc('papa_caliente_admin_guardar',{...admin(),p_max:Number($('pc-admin-max').value),p_tiempos:times,p_premios:prizes});await adminInit();alert('Configuración guardada.');}catch(e){alert(e.message);}}
  async function adminCategorySave(){try{const words=String($('pc-admin-cat-words').value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);await rpc('papa_caliente_admin_categoria_guardar',{...admin(),p_nombre:$('pc-admin-cat-name').value.trim(),p_palabras:words});await adminInit();alert('Categoría y diccionario guardados.');}catch(e){alert(e.message);}}
  window.papaCalienteHtml=userHtml;window.papaCalienteAdminHtml=adminHtml;window.papaCalienteInit=init;window.papaCalienteAdminInit=adminInit;
- window.papaCalienteCreate=create;window.papaCalienteJoin=join;window.papaCalienteStart=start;window.papaCalienteAnswer=answer;window.papaCalientePass=pass;window.papaCalienteLeave=leave;window.papaCalienteCreateCategory=createCategory;window.papaCalienteAdminSave=adminSave;window.papaCalienteAdminCategorySave=adminCategorySave;
+ window.papaCalienteCreate=create;window.papaCalienteJoin=join;window.papaCalienteReady=ready;window.papaCalienteStart=start;window.papaCalienteAnswer=answer;window.papaCalientePass=pass;window.papaCalienteLeave=leave;window.papaCalienteCreateCategory=createCategory;window.papaCalienteAdminSave=adminSave;window.papaCalienteAdminCategorySave=adminCategorySave;
  const observer=new MutationObserver(()=>{const el=$('papa-caliente-root');if(el&&!el.dataset.initialized){el.dataset.initialized='1';init();}});
  if(document.body)observer.observe(document.body,{childList:true,subtree:true});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room)refresh();});
