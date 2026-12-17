@@ -23,6 +23,13 @@ alter table public.papa_caliente_salas
 alter table public.papa_caliente_turnos
   drop constraint if exists papa_caliente_turnos_sala_id_ronda_key;
 
+-- Conserva el turno visible en salas que estuvieran activas al desplegar.
+update public.papa_caliente_salas s set turno_actual_id=(
+  select t.id from public.papa_caliente_turnos t
+  where t.sala_id=s.id and t.ronda=s.ronda
+  order by t.id desc limit 1
+) where s.estado='jugando' and s.turno_actual_id is null;
+
 create unique index if not exists papa_caliente_turnos_sala_ronda_jugador_uidx
   on public.papa_caliente_turnos(sala_id,ronda,jugador_cedula);
 create index if not exists papa_caliente_turnos_sala_ronda_estado_idx
@@ -170,7 +177,7 @@ begin
   if not found or s.estado<>'jugando' or s.jugador_actual<>p_ced then raise exception 'No es tu turno'; end if;
   select * into t from public.papa_caliente_turnos where id=s.turno_actual_id for update;
   if not found then raise exception 'No se encontró el turno actual'; end if;
-  if now()>=t.vence_en then
+  if clock_timestamp()>=t.vence_en then
     return jsonb_build_object('valida',false,'expirado',true,'mensaje','Se agotó el tiempo.');
   end if;
   if t.estado<>'activo' then raise exception 'Ya enviaste una palabra válida. Debes pasar la papa.'; end if;
@@ -510,3 +517,5 @@ begin
   );
 end;
 $$;
+
+revoke all on function public.papa_caliente__avanzar(uuid,text) from public, anon, authenticated;
