@@ -261,20 +261,17 @@ begin
   select * into t from public.papa_caliente_turnos where id=s.turno_actual_id for update;
   if t.estado<>'respondido' then raise exception 'Primero debes enviar una palabra válida'; end if;
   if clock_timestamp()>=t.vence_en then raise exception 'El tiempo de tu turno terminó'; end if;
-  if p_destino is null then
-    if exists(select 1 from public.papa_caliente_jugadores j
-      where j.sala_id=p_sala and j.estado='activo' and j.cedula<>p_ced
-        and not exists(select 1 from public.papa_caliente_turnos x
-          where x.sala_id=p_sala and x.ronda=s.ronda and x.jugador_cedula=j.cedula)) then
-      raise exception 'Selecciona un jugador que aún no haya participado en esta ronda';
-    end if;
-  elsif not exists(
+  if p_destino is not null and not exists(
     select 1 from public.papa_caliente_jugadores j
     where j.sala_id=p_sala and j.cedula=p_destino and j.estado='activo'
       and j.cedula<>p_ced
       and not exists(select 1 from public.papa_caliente_turnos x
         where x.sala_id=p_sala and x.ronda=s.ronda and x.jugador_cedula=j.cedula)
-  ) then raise exception 'Selecciona un jugador activo que aún no haya participado en esta ronda'; end if;
+  ) then
+    -- Compatibilidad con clientes anteriores que aún muestran a todos los activos.
+    -- En ese caso se elige otro participante pendiente; si no quedan, abre la ronda siguiente.
+    p_destino:=null;
+  end if;
   return public.papa_caliente__avanzar(p_sala,p_destino);
 end;
 $$;
