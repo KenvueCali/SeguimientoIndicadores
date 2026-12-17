@@ -47,6 +47,7 @@
  }
  async function init(){
   if(!$('papa-caliente-root'))return;
+  stateSignature='';
   try{if(room)await refresh();else{await loadCats();$('pc-content').innerHTML=lobby();}
    if(timer)clearInterval(timer);timer=setInterval(()=>{if(room)refresh();},1000);
   }catch(e){const el=$('pc-content');if(el)el.innerHTML='<div class="card err">'+esc(e.message)+'</div>';}
