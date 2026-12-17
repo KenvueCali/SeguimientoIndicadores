@@ -6,7 +6,7 @@
  const rpc=(n,a)=>{if(typeof window.rpc!=='function')throw new Error('Conexión RPC de KINGO no disponible');return window.rpc(n,a);};
  const user=()=>{const c=ctx();if(!c?.S?.ced||!c?.S?.clave)throw new Error('Sesión KINGO no disponible');return {p_ced:c.S.ced,p_clave:c.S.clave};};
  const admin=()=>{const c=ctx();if(!c?.S?.clave)throw new Error('Clave administrativa no disponible');return {p_admin:c.S.clave};};
- let room=null,state=null,cats=[],timer=null,busy=false,adminState=null,stateSignature='',audioCtx=null,lastBeepSecond=null,lastRound=null,lastGameState=null,lastEliminated=0,lastMyTurn=false,turnNoticeVisible=false;let lastClockEventId=null,pendingClockAdjustment=null;
+ let room=null,state=null,cats=[],timer=null,busy=false,adminState=null,stateSignature='',audioCtx=null,lastBeepSecond=null,lastRound=null,lastGameState=null,lastEliminated=0,lastMyTurn=false,turnNoticeVisible=false;let lastClockEventId=null,pendingClockAdjustment=null,serverClockOffsetMs=0;
  try{room=localStorage.getItem('kingo-papa-caliente-room')||null}catch(e){}
  function sound(type){
   try{
@@ -53,6 +53,7 @@
   lastMyTurn=mine;
   lastGameState=s.estado||null;lastEliminated=eliminated;
  }
+ function serverNowMs(){return Date.now()+serverClockOffsetMs;}
  function showClockAdjustment(){
   if(pendingClockAdjustment===null)return;
   const node=$('pc-clock-adjustment');if(!node)return;
@@ -101,7 +102,7 @@
  '</style>';}
  function updateClock(){
   const s=state?.sala;if(!s?.vence_en)return;
-  const remaining=Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-Date.now())/1000));
+  const remaining=Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-serverNowMs())/1000));
   const clock=$('pc-clock');if(clock)clock.textContent=remaining+'s';
   if(remaining>0&&lastBeepSecond!==remaining){sound('tick');lastBeepSecond=remaining;}
   const bar=$('pc-clock-bar');if(bar){const total=Math.max(1,Number(s.tiempo_actual)||1);bar.style.width=Math.max(0,Math.min(100,remaining/total*100))+'%';}
@@ -133,7 +134,10 @@
  async function refresh(){
   if(!room||busy)return;busy=true;
   try{
+   const requestStartedAt=Date.now();
    const next=await rpc('papa_caliente_estado',{...user(),p_sala:room});
+   const responseReceivedAt=Date.now();
+   if(next?.sala?.reloj_servidor_en)serverClockOffsetMs=new Date(next.sala.reloj_servidor_en).getTime()-((requestStartedAt+responseReceivedAt)/2);
    const signature=JSON.stringify(next);
    if(signature!==stateSignature){syncSounds(next);state=next;stateSignature=signature;render();showClockAdjustment();}
 
