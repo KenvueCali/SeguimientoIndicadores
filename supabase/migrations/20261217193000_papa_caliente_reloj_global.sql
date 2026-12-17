@@ -197,7 +197,7 @@ begin
     'sala',jsonb_build_object('id',s.id,'codigo',s.codigo,'estado',s.estado,'anfitrion',s.anfitrion_cedula,
       'max_jugadores',s.max_jugadores,'ronda',s.ronda,'rondas_maximas',s.rondas_maximas,
       'jugador_actual',s.jugador_actual,'letra',s.letra,'vence_en',s.turno_vence_en,
-      'tiempo_actual',s.tiempo_actual,'reloj_evento_id',s.reloj_evento_id,'reloj_ajuste_segundos',s.reloj_ajuste_segundos,'reloj_evento_en',s.reloj_evento_en,'categoria',coalesce((select nombre from public.papa_caliente_categorias where clave=t.categoria),t.categoria),
+      'tiempo_actual',s.tiempo_actual,'reloj_evento_id',s.reloj_evento_id,'reloj_ajuste_segundos',s.reloj_ajuste_segundos,'reloj_evento_en',s.reloj_evento_en,'reloj_servidor_en',clock_timestamp(),'categoria',coalesce((select nombre from public.papa_caliente_categorias where clave=t.categoria),t.categoria),
       'turno_estado',t.estado,'turno_id',t.id),
     'jugadores',(select coalesce(jsonb_agg(jsonb_build_object('cedula',j.cedula,'nombre',j.nombre,'estado',j.estado,
       'posicion',j.posicion,'listo',j.listo,'avatar_id',coalesce(u.avatar_id,'avatar_01'),
