@@ -1,0 +1,114 @@
+/* KINGO · Papa Caliente. Módulo independiente. */
+(function(){
+ 'use strict';
+ const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const ctx=()=>window.getSalaJuegosContext?.()||null;
+ const rpc=(n,a)=>{if(typeof window.rpc!=='function')throw new Error('Conexión RPC de KINGO no disponible');return window.rpc(n,a);};
+ const user=()=>{const c=ctx();if(!c?.S?.ced||!c?.S?.clave)throw new Error('Sesión KINGO no disponible');return {p_ced:c.S.ced,p_clave:c.S.clave};};
+ const admin=()=>{const c=ctx();if(!c?.S?.clave)throw new Error('Clave administrativa no disponible');return {p_admin:c.S.clave};};
+ let room=null,state=null,cats=[],timer=null,busy=false,adminState=null,stateSignature='',audioCtx=null,lastBeepSecond=null,lastRound=null,lastGameState=null,lastEliminated=0;
+ try{room=localStorage.getItem('kingo-papa-caliente-room')||null}catch(e){}
+ function sound(type){
+  try{
+   const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
+   if(!audioCtx)audioCtx=new Ctx();
+   if(audioCtx.state==='suspended')audioCtx.resume();
+   const now=audioCtx.currentTime;
+   const tone=(freq,start,duration,wave='sine',volume=.12,endFreq=null)=>{
+    const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
+    osc.type=wave;osc.frequency.setValueAtTime(freq,now+start);
+    if(endFreq)osc.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),now+start+duration);
+    gain.gain.setValueAtTime(.0001,now+start);gain.gain.exponentialRampToValueAtTime(volume,now+start+.012);
+    gain.gain.exponentialRampToValueAtTime(.0001,now+start+duration);
+    osc.connect(gain);gain.connect(audioCtx.destination);osc.start(now+start);osc.stop(now+start+duration+.025);
+   };
+   if(type==='tick')tone(880,0,.09,'sine',.055);
+   else if(type==='reject'){tone(240,0,.16,'square',.09,115);tone(170,.13,.18,'square',.07,90);}
+   else if(type==='boom'){
+    const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();
+    osc.type='sawtooth';osc.frequency.setValueAtTime(125,now);osc.frequency.exponentialRampToValueAtTime(32,now+.55);
+    filter.type='lowpass';filter.frequency.setValueAtTime(420,now);filter.frequency.exponentialRampToValueAtTime(75,now+.55);
+    gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.24,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+.62);
+    osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start(now);osc.stop(now+.65);
+    tone(95,.02,.24,'triangle',.12,42);
+   }else if(type==='win'){tone(523,0,.18,'triangle',.11);tone(659,.16,.18,'triangle',.11);tone(784,.32,.2,'triangle',.12);tone(1047,.52,.48,'triangle',.14);}
+  }catch(e){}
+ }
+ function unlockSound(){try{const Ctx=window.AudioContext||window.webkitAudioContext;if(Ctx){if(!audioCtx)audioCtx=new Ctx();if(audioCtx.state==='suspended')audioCtx.resume();}}catch(e){}}
+ function syncSounds(next){
+  const s=next?.sala||{},ps=next?.jugadores||[],eliminated=ps.filter(p=>p.estado!=='activo').length;
+  if(lastGameState==='jugando'&&eliminated>lastEliminated)sound('boom');
+  if(lastGameState==='jugando'&&s.estado==='finalizada')sound('win');
+  if(s.estado==='jugando'){
+   if(lastRound!==null&&lastRound!==s.ronda)lastBeepSecond=null;
+   lastRound=s.ronda;
+   const remaining=s.vence_en?Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-Date.now())/1000)):0;
+   if(remaining<=5&&remaining>0&&lastBeepSecond!==remaining){sound('tick');lastBeepSecond=remaining;}
+  }else{lastRound=null;lastBeepSecond=null;}
+  lastGameState=s.estado||null;lastEliminated=eliminated;
+ }
+ function userHtml(){return '<section id="papa-caliente-root" style="margin-top:18px"><div class="card" style="background:linear-gradient(130deg,#5b2d42,#a64b43);color:#fff;border:0;padding:20px"><div class="row"><div><small>SALA DE JUEGOS · NUEVO</small><h2 style="color:#fff;margin:4px 0">🥔 Papa Caliente</h2><p style="margin:0;color:#ffe8df">¡Pasa la papa antes de que se acabe el tiempo!</p></div><span style="font-size:2.8rem">🔥</span></div></div><div id="pc-content"><div class="card">Cargando Papa Caliente…</div></div></section>';}
+ function adminHtml(){return '<div id="pc-admin-root"><div class="card">Cargando configuración…</div></div>';}
+ async function loadCats(){cats=await rpc('papa_caliente_categorias',user());if(!Array.isArray(cats))cats=[];}
+ function lobby(){
+  let checks=cats.map(c=>'<label style="display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:9px"><input type="checkbox" name="pc-cat" value="'+esc(c.clave)+'" '+(c.tipo==='oficial'?'checked':'')+' style="width:auto">'+esc(c.nombre)+'</label>').join('');
+  return '<div class="card"><h3>Crear una sala</h3><p class="mute">Mínimo 2 jugadores. El máximo se configura desde administración. Comparte el código para invitar.</p><b>Categorías</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px;margin:9px 0">'+checks+'</div><label><input id="pc-random" type="checkbox" checked style="width:auto"> Elegir categoría aleatoriamente en cada turno</label><button onclick="papaCalienteCreate()">🥔 Crear sala</button><hr><h3>Unirse a una sala</h3><div class="row"><input id="pc-code" maxlength="6" placeholder="Código de sala" style="max-width:180px;text-transform:uppercase"><button onclick="papaCalienteJoin()">Ingresar</button></div></div>';
+ }
+ function render(){
+  const el=$('pc-content');if(!el||!state)return;
+  const s=state.sala||{},ps=state.jugadores||[],me=user().p_ced,host=s.anfitrion===me,active=ps.filter(p=>p.estado==='activo');
+  if(s.estado==='lobby'){
+   const mePlayer=ps.find(p=>p.cedula===me),allReady=ps.length>=2&&ps.every(p=>p.listo);
+   el.innerHTML='<div class="card"><div class="row"><div><small>SALA DE ESPERA</small><h3>Código: <b style="letter-spacing:.14em">'+esc(s.codigo)+'</b></h3></div><span class="tag">'+ps.length+'/'+s.max_jugadores+' jugadores</span></div><p class="mute">Comparte el código con los participantes.</p>'+ps.map(p=>'<span class="tag">'+esc(p.nombre)+(p.cedula===s.anfitrion?' · Anfitrión':'')+' · '+(p.listo?'✓ Listo':'Esperando')+'</span> ').join('')+(mePlayer&&!mePlayer.listo?'<p><button onclick="papaCalienteReady(true)">✓ Estoy listo</button></p>':'')+(host?'<p><button onclick="papaCalienteStart()" '+(!allReady?'disabled':'')+'>▶ Iniciar partida</button></p>':'<p class="mute">Esperando a que todos estén listos y el anfitrión inicie…</p>')+'<button class="sec" onclick="papaCalienteLeave()">Salir</button>'+(host?'<details><summary>Crear categoría personalizada</summary><label>Nombre</label><input id="pc-cat-name"><label>Palabras aceptadas (una por línea)</label><textarea id="pc-cat-words" rows="5"></textarea><button onclick="papaCalienteCreateCategory()">Guardar categoría</button></details>':'')+'</div>';
+   return;
+  }
+  if(s.estado==='finalizada'){
+   el.innerHTML='<div class="card"><h3>🏆 Partida finalizada</h3><p class="mute">Podio oficial · puntos acreditados una sola vez.</p>'+(state.resultados||[]).map(r=>'<div class="row" style="padding:9px;border-bottom:1px solid var(--line)"><b>'+(['🥇','🥈','🥉'][r.posicion-1]||r.posicion+'.')+' '+esc(r.nombre)+'</b><b>'+Number(r.puntos||0)+' pts</b></div>').join('')+'<button onclick="papaCalienteLeave()">Volver</button></div>';
+   return;
+  }
+  const remaining=s.vence_en?Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-Date.now())/1000)):0,holder=ps.find(p=>p.cedula===s.jugador_actual),mine=s.jugador_actual===me,accepted=state.respuesta_aceptada;
+  let action='';
+  if(mine&&!accepted)action='<div class="card"><h3>🔥 ¡Tienes la papa!</h3><div class="row"><div><small>LETRA</small><div style="font-size:3rem;font-weight:900">'+esc(s.letra)+'</div></div><div><small>CATEGORÍA</small><h3>'+esc(s.categoria)+'</h3></div><div><small>TIEMPO</small><b id="pc-clock" style="font-size:2rem">'+remaining+'s</b></div></div><label>Escribe tu palabra</label><input id="pc-answer" maxlength="50" autocomplete="off" onpaste="return false" ondrop="return false"><small id="pc-feedback" class="mute">Debe comenzar con '+esc(s.letra)+' y pertenecer a la categoría.</small><button onclick="papaCalienteAnswer()">Validar palabra</button></div>';
+  else if(mine&&accepted)action='<div class="card"><h3>✅ Palabra aceptada</h3><label>Siguiente participante activo</label><select id="pc-next">'+active.filter(p=>p.cedula!==me).map(p=>'<option value="'+esc(p.cedula)+'">'+esc(p.nombre)+'</option>').join('')+'</select><button onclick="papaCalientePass()">🔥 Pasar la papa</button></div>';
+  else action='<div class="card"><h3>⏳ '+esc(holder?.nombre||'Siguiente jugador')+' tiene la papa</h3><p>Letra: <b>'+esc(s.letra)+'</b> · Categoría: <b>'+esc(s.categoria)+'</b></p><b id="pc-clock" style="font-size:2.3rem">'+remaining+'s</b></div>';
+  el.innerHTML='<div class="card"><div class="row"><div><small>PARTIDA EN CURSO · SALA '+esc(s.codigo)+'</small><h3>Ronda '+Number(s.ronda||1)+'</h3></div><span class="tag">'+active.length+' activos</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">'+ps.map(p=>'<div style="padding:10px;border:1px solid var(--line);border-radius:10px;opacity:'+(p.estado==='activo'?1:.55)+'"><b>'+esc(p.nombre)+'</b><div class="mute">'+(p.estado==='activo'?(p.cedula===s.jugador_actual?'🔥 Tiene la papa':'Activo'):'Eliminado'+(p.posicion?' · #'+p.posicion:''))+'</div></div>').join('')+'</div></div>'+action;
+ }
+ async function refresh(){
+  if(!room||busy)return;busy=true;
+  try{
+   const next=await rpc('papa_caliente_estado',{...user(),p_sala:room});
+   const signature=JSON.stringify(next);
+   if(signature!==stateSignature){syncSounds(next);state=next;stateSignature=signature;render();}
+   else if(state?.sala?.estado==='jugando'&&state?.sala?.vence_en){const sec=Math.max(0,Math.ceil((new Date(state.sala.vence_en).getTime()-Date.now())/1000));if(sec<=5&&sec>0&&lastBeepSecond!==sec){sound('tick');lastBeepSecond=sec;}}
+   else if(state?.sala?.vence_en){const clock=$('pc-clock');if(clock)clock.textContent=Math.max(0,Math.ceil((new Date(state.sala.vence_en).getTime()-Date.now())/1000))+'s';}
+  }
+  catch(e){if(/acceso|sala/i.test(String(e.message||''))){room=null;state=null;stateSignature='';try{localStorage.removeItem('kingo-papa-caliente-room')}catch(x){}await loadCats();$('pc-content').innerHTML=lobby();}else{const el=$('pc-content');if(el)el.innerHTML='<div class="card err">'+esc(e.message)+'</div>';}}
+  finally{busy=false;}
+ }
+ async function init(){
+  if(!$('papa-caliente-root'))return;
+  stateSignature='';
+  try{if(room)await refresh();else{await loadCats();$('pc-content').innerHTML=lobby();}
+   if(timer)clearInterval(timer);timer=setInterval(()=>{if(room)refresh();},1000);
+  }catch(e){const el=$('pc-content');if(el)el.innerHTML='<div class="card err">'+esc(e.message)+'</div>';}
+ }
+ async function create(){unlockSound();try{const selected=[...document.querySelectorAll('[name="pc-cat"]:checked')].map(x=>x.value);if(!selected.length)throw new Error('Selecciona al menos una categoría.');const r=await rpc('papa_caliente_crear_sala',{...user(),p_categorias:selected,p_aleatoria:!!$('pc-random')?.checked});room=r.id;localStorage.setItem('kingo-papa-caliente-room',room);await refresh();}catch(e){alert(e.message);}}
+ async function join(){unlockSound();try{const code=$('pc-code')?.value.trim().toUpperCase();if(!code||code.length!==6)throw new Error('Escribe el código de seis caracteres.');const r=await rpc('papa_caliente_unirse_sala',{...user(),p_codigo:code});room=r.id;localStorage.setItem('kingo-papa-caliente-room',room);await refresh();}catch(e){alert(e.message);}}
+ async function ready(value){unlockSound();try{await rpc('papa_caliente_listo',{...user(),p_sala:room,p_listo:!!value});stateSignature='';await refresh();}catch(e){alert(e.message);}}
+ async function start(){unlockSound();try{await rpc('papa_caliente_iniciar',{...user(),p_sala:room});await refresh();}catch(e){alert(e.message);}}
+ async function answer(){unlockSound();const fb=$('pc-feedback');try{const r=await rpc('papa_caliente_responder',{...user(),p_sala:room,p_palabra:$('pc-answer')?.value||''});if(fb)fb.textContent=r.mensaje||'Respuesta procesada.';if(!r.valida&&!r.expirado)sound('reject');if(r.valida||r.expirado)await refresh();}catch(e){sound('reject');if(fb)fb.textContent=e.message;}}
+ async function pass(){unlockSound();try{const target=$('pc-next')?.value;if(!target)throw new Error('Selecciona al siguiente jugador.');await rpc('papa_caliente_pasarpapa',{...user(),p_sala:room,p_destino:target});await refresh();}catch(e){alert(e.message);}}
+ async function createCategory(){try{const words=String($('pc-cat-words')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);await rpc('papa_caliente_categoria_crear',{...user(),p_sala:room,p_nombre:$('pc-cat-name')?.value.trim(),p_palabras:words});await loadCats();await refresh();alert('Categoría personalizada guardada.');}catch(e){alert(e.message);}}
+ async function leave(){unlockSound();try{if(room&&state?.sala?.estado==='lobby')await rpc('papa_caliente_salir_sala',{...user(),p_sala:room});}catch(e){alert(e.message);return;}room=null;state=null;stateSignature='';try{localStorage.removeItem('kingo-papa-caliente-room')}catch(e){}init();}
+ async function adminInit(){const el=$('pc-admin-root');if(!el)return;try{adminState=await rpc('papa_caliente_admin_estado',admin());renderAdmin();}catch(e){el.innerHTML='<div class="card err">'+esc(e.message)+'</div>';}}
+ function renderAdmin(){
+  const el=$('pc-admin-root');if(!el||!adminState)return;
+  el.innerHTML='<div class="card"><h3>Configuración de Papa Caliente</h3><p class="mute">El máximo se aplica a salas nuevas. Las salas existentes conservan su configuración.</p><label>Máximo de jugadores por sala (2–100)</label><input id="pc-admin-max" type="number" min="2" value="'+Number(adminState.max_jugadores||10)+'"><label>Tiempo por ronda en segundos, separados por coma</label><input id="pc-admin-times" value="'+(adminState.tiempos||[15,12,10,8,6,5]).join(',')+'"><label>Premios KINGO para 1.º, 2.º y 3.º, separados por coma</label><input id="pc-admin-prizes" value="'+(adminState.premios||[100,50,25]).join(',')+'"><button onclick="papaCalienteAdminSave()">Guardar configuración</button></div><div class="card"><h3>Diccionario de categorías</h3><p class="mute">La validación es determinista: letra + categoría + palabra registrada.</p><label>Nombre de categoría</label><input id="pc-admin-cat-name"><label>Palabras aceptadas (una por línea)</label><textarea id="pc-admin-cat-words" rows="7"></textarea><button onclick="papaCalienteAdminCategorySave()">Guardar categoría y diccionario</button><div style="margin-top:12px">'+(adminState.categorias||[]).map(c=>'<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><b>'+esc(c.nombre)+'</b><span class="mute">'+(c.tipo==='oficial'?'Oficial':'Personalizada')+' · '+Number(c.palabras||0)+' palabras</span></div>').join('')+'</div></div>';
+ }
+ async function adminSave(){try{const times=$('pc-admin-times').value.split(',').map(x=>Number(x.trim())),prizes=$('pc-admin-prizes').value.split(',').map(x=>Number(x.trim()));await rpc('papa_caliente_admin_guardar',{...admin(),p_max:Number($('pc-admin-max').value),p_tiempos:times,p_premios:prizes});await adminInit();alert('Configuración guardada.');}catch(e){alert(e.message);}}
+ async function adminCategorySave(){try{const words=String($('pc-admin-cat-words').value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);await rpc('papa_caliente_admin_categoria_guardar',{...admin(),p_nombre:$('pc-admin-cat-name').value.trim(),p_palabras:words});await adminInit();alert('Categoría y diccionario guardados.');}catch(e){alert(e.message);}}
+ window.papaCalienteHtml=userHtml;window.papaCalienteAdminHtml=adminHtml;window.papaCalienteInit=init;window.papaCalienteAdminInit=adminInit;
+ window.papaCalienteCreate=create;window.papaCalienteJoin=join;window.papaCalienteReady=ready;window.papaCalienteStart=start;window.papaCalienteAnswer=answer;window.papaCalientePass=pass;window.papaCalienteLeave=leave;window.papaCalienteCreateCategory=createCategory;window.papaCalienteAdminSave=adminSave;window.papaCalienteAdminCategorySave=adminCategorySave;
+ window.papaCalienteCleanup=()=>{if(timer)clearInterval(timer);timer=null;lastBeepSecond=null;};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room&&$('papa-caliente-root'))refresh();});
+})();
