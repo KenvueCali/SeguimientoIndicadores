@@ -153,7 +153,7 @@
    let pending='',batch=[],total=0,lineNo=0;
    const sendBatch=async()=>{
     if(!batch.length)return;
-    await rpc('papa_caliente_admin_importar_lexico',{...admin(),p_items:batch,p_version:version});
+    await rpc('papa_caliente_admin_importar_lexico',{...admin(),p_items:batch,p_version:version,p_final:false});
     total+=batch.length;batch=[];
     if(feedback)feedback.textContent='Importadas '+total.toLocaleString('es-CO')+' palabras…';
    };
@@ -175,6 +175,7 @@
    pending+=decoder.decode();if(pending.trim())await consume(pending);
    await sendBatch();
    if(!total)throw new Error('El archivo no contiene palabras válidas.');
+   await rpc('papa_caliente_admin_importar_lexico',{...admin(),p_items:[],p_version:version,p_final:true});
    await adminInit();if(feedback)feedback.textContent='Sincronización completada: '+total.toLocaleString('es-CO')+' palabras procesadas.';
   }catch(e){if(feedback)feedback.textContent='No se pudo importar: '+e.message;}
  }
