@@ -4,9 +4,10 @@ Papa Caliente consulta exclusivamente su copia local de Wikcionario durante las 
 
 ## 1. Preparar el conjunto español
 
-1. Descarga el conjunto JSONL de Wikcionario español generado por Wiktextract.
-2. Conserva junto al archivo los avisos de atribución y licencia que acompañan al conjunto (Wiktionary se distribuye bajo CC BY-SA y GFDL).
-3. Ejecuta desde la raíz del repositorio:
+1. Descarga el conjunto JSONL desde [Kaikki · datos originales de Wikcionario español](https://kaikki.org/eswiktionary/rawdata.html). La página ofrece JSONL (aprox. 1,2 GB) y una versión comprimida GZ (aprox. 99 MB); el conjunto se actualiza regularmente.
+2. Si descargaste GZ, descomprímelo antes de ejecutar el conversor.
+3. Conserva junto al archivo los avisos de atribución y licencia que acompañan al conjunto (Wiktionary se distribuye bajo CC BY-SA y GFDL).
+4. Ejecuta desde la raíz del repositorio:
 
 ```bash
 node scripts/preparar-wikcionario-es.mjs entrada-wikcionario-es.jsonl papa-caliente-wikcionario-es.jsonl
