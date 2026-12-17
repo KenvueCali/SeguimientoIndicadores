@@ -68,7 +68,6 @@
  async function adminCategorySave(){try{const words=String($('pc-admin-cat-words').value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);await rpc('papa_caliente_admin_categoria_guardar',{...admin(),p_nombre:$('pc-admin-cat-name').value.trim(),p_palabras:words});await adminInit();alert('Categoría y diccionario guardados.');}catch(e){alert(e.message);}}
  window.papaCalienteHtml=userHtml;window.papaCalienteAdminHtml=adminHtml;window.papaCalienteInit=init;window.papaCalienteAdminInit=adminInit;
  window.papaCalienteCreate=create;window.papaCalienteJoin=join;window.papaCalienteReady=ready;window.papaCalienteStart=start;window.papaCalienteAnswer=answer;window.papaCalientePass=pass;window.papaCalienteLeave=leave;window.papaCalienteCreateCategory=createCategory;window.papaCalienteAdminSave=adminSave;window.papaCalienteAdminCategorySave=adminCategorySave;
- const observer=new MutationObserver(()=>{const el=$('papa-caliente-root');if(el&&!el.dataset.initialized){el.dataset.initialized='1';init();}});
- if(document.body)observer.observe(document.body,{childList:true,subtree:true});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room)refresh();});
+ window.papaCalienteCleanup=()=>{if(timer)clearInterval(timer);timer=null;};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room&&$('papa-caliente-root'))refresh();});
 })();
