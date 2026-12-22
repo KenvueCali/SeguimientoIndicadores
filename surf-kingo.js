@@ -63,9 +63,10 @@
       setText('surf-points',fmt(userState.points_today));setText('surf-runs',fmt(userState.sessions_today));
       setText('surf-time-tag',(Number(userState.duracion_segundos)||120)+' segundos');
       const left=Math.max(0,Number(userState.sessions_remaining)||0);
-      const active=!!userState.activo&&left>0;
-      const start=$('surf-start');if(start){start.disabled=!active;start.textContent=active?'▶ Comenzar a surfear':(!userState.activo?'Juego temporalmente desactivado':'Sin partidas disponibles hoy');}
-      setText('surf-overlay-note',!userState.activo?'El administrador ha desactivado temporalmente el juego.':(left===0?'Alcanzaste el límite diario de partidas.':'Tienes '+left+' partidas disponibles hoy.'));
+      const hasActiveSession=!!userState.active_session;
+      const active=!!userState.activo&&(left>0||hasActiveSession);
+      const start=$('surf-start');if(start){start.disabled=!active;start.textContent=hasActiveSession?'↻ Continuar partida':(active?'▶ Comenzar a surfear':(!userState.activo?'Juego temporalmente desactivado':'Sin partidas disponibles hoy'));}
+      setText('surf-overlay-note',!userState.activo?'El administrador ha desactivado temporalmente el juego.':(hasActiveSession?'Tienes una partida en curso. Puedes continuarla.':(left===0?'Alcanzaste el límite diario de partidas.':'Tienes '+left+' partidas disponibles hoy.')));
       renderRanking(userState.daily_ranking||[]);
       return data;
     });
@@ -116,11 +117,14 @@
     const c=ctx();if(!c?.S?.ced)return;
     const button=$('surf-start');if(button){button.disabled=true;button.textContent='Preparando…';}
     try{
+      await loadUser();
       const session=await rpc('surf_kingo_iniciar_partida',{p_ced:c.S.ced,p_clave:c.S.clave});
-      const duration=Math.max(30,Number(userState?.duracion_segundos)||120);
-      game={id:session,running:true,elapsed:0,duration:duration,score:0,distance:0,tricks:0,events:[],lastTrick:-2000,
-        lean:0,mouseLean:0,airY:0,vy:0,jumping:false,jumpAt:0,jumpDuration:0,obstacles:[],spawn:1.3,balance:100,world:0};
-      finishing=false;lastFrame=0;setText('surf-status','¡La ola es tuya!');setText('surf-hint','Mantén el equilibrio y busca aterrizajes limpios.');
+      await loadUser();
+      const duration=Math.max(30,Number(userState?.active_duration_seconds)||Number(userState?.duracion_segundos)||120);
+      const elapsed=Math.max(0,Number(userState?.active_elapsed_seconds)||0);
+      game={id:session,running:true,elapsed:elapsed,duration:duration,score:Math.floor((elapsed/duration)*1200),distance:Math.floor(elapsed*8),tricks:0,events:[],lastTrick:-2000,
+        lean:0,mouseLean:0,airY:0,vy:0,jumping:false,jumpAt:0,jumpDuration:0,obstacles:[],spawn:1.3,balance:100,world:elapsed};
+      finishing=false;lastFrame=0;setText('surf-status',elapsed>0?'Retomando tu partida…':'¡La ola es tuya!');setText('surf-hint','Mantén el equilibrio y busca aterrizajes limpios.');
       const overlay=$('surf-overlay');if(overlay)overlay.style.display='none';
       bindControls();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
     }catch(e){
