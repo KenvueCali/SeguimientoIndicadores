@@ -331,12 +331,23 @@ begin
   if v_sessions not between 1 and 100 then raise exception 'El límite diario debe estar entre 1 y 100 partidas'; end if;
   if v_points not between 0 and 1000 then raise exception 'El límite de puntos debe estar entre 0 y 1000'; end if;
   if v_rewards is null or jsonb_typeof(v_rewards)<>'array' or jsonb_array_length(v_rewards)>10 then raise exception 'La tabla de recompensas debe ser una lista de máximo 10 rangos'; end if;
-  if exists(select 1 from jsonb_array_elements(v_rewards) as item(value)
-    where coalesce(item.value->>'min','') !~ '^[0-9]+
+  if exists(
+    select 1
+    from jsonb_array_elements(v_rewards) as item(value)
+    where coalesce(item.value->>'min','') !~ '^[0-9]+$'
+       or coalesce(item.value->>'points','') !~ '^[0-9]+$'
+       or (item.value->>'min')::integer < 1
+       or (item.value->>'min')::integer > 100000
+       or (item.value->>'points')::integer < 0
+       or (item.value->>'points')::integer > 1000
+  ) then
     raise exception 'Hay rangos de puntuación o puntos fuera de los límites permitidos';
   end if;
   if v_podium is null or jsonb_typeof(v_podium)<>'array' or jsonb_array_length(v_podium)<>3
-    or exists(select 1 from jsonb_array_elements_text(v_podium) as item(value) where item.value !~ '^[0-9]{1,5}) then
+    or exists(
+      select 1 from jsonb_array_elements_text(v_podium) as item(value)
+      where item.value !~ '^[0-9]{1,5}$' or item.value::integer > 10000
+    ) then
     raise exception 'Configura exactamente tres premios de podio entre 0 y 10000 puntos';
   end if;
   update public.surf_kingo_config set
