@@ -30,7 +30,7 @@
         '<div class="row" style="margin-top:10px"><div style="flex:1"><div class="mute">Equilibrio</div><div style="height:10px;background:#d9e6ed;border-radius:9px;overflow:hidden"><div id="surf-balance" style="height:100%;width:100%;background:#0e8f83;transition:width .1s"></div></div></div><div style="text-align:right;min-width:130px"><div class="mute">Puntuación actual</div><b id="surf-live-score" style="font-size:1.35rem">0</b></div></div>'+
       '</div>'+
       '<div class="card" style="margin:0 14px 14px"><div class="row"><b>🏆 Ranking diario de surf</b><span class="tag">Mejor partida por persona</span></div><div id="surf-ranking" class="mute" style="margin-top:8px">Aún no hay resultados hoy.</div></div>'+
-      '<p class="mute" style="padding:0 16px 14px;margin:0;font-size:.82rem">Las recompensas se calculan y validan en KINGO al guardar la partida. La puntuación de surf y los Puntos KINGO son conceptos diferentes.</p>'+
+      '<p class="mute" style="padding:0 16px 14px;margin:0;font-size:.82rem">La puntuación depende del tiempo real que te mantengas en la ola. Las maniobras son visuales y no pueden alterar el resultado enviado al servidor. La puntuación de surf y los Puntos KINGO son conceptos diferentes.</p>'+
     '</section>';
   }
   function adminHtml(){
@@ -160,13 +160,13 @@
         game.jumping=false;game.jumpDuration=game.elapsed-game.jumpAt;
         if(game.jumpDuration>=.42&&game.elapsed-game.lastTrick>=1.2){
           game.events.push({type:'trick',t:Math.max(0,Math.floor(game.elapsed*1000))});
-          game.lastTrick=game.elapsed;game.tricks++;setText('surf-status','¡Maniobra limpia! +100 surf');
+          game.lastTrick=game.elapsed;game.tricks++;setText('surf-status','¡Maniobra limpia!');
         }else setText('surf-status','Buen aterrizaje. Sigue intentándolo.');
       }
     }
     game.balance=Math.max(0,Math.min(100,game.balance));
     game.distance=Math.floor(game.elapsed*8);
-    game.score=Math.floor(game.elapsed*5)+game.tricks*100+Math.max(0,game.tricks-1)*25;
+    game.score=Math.floor((game.elapsed/game.duration)*1200);
     setText('surf-live-score',fmt(game.score));
     const bar=$('surf-balance');if(bar){bar.style.width=game.balance+'%';bar.style.background=game.balance<30?'#d94b50':'#0e8f83';}
     drawScene(game.world,game);
@@ -227,8 +227,8 @@
       setText('surf-points',fmt(result.points_today));setText('surf-runs',fmt(result.sessions));
       setText('surf-live-score',fmt(result.score));
       setText('surf-status',result.new_record?'🏆 ¡Nuevo récord personal!':'¡Buena sesión de surf!');
-      setText('surf-hint','Distancia: '+fmt(result.distance)+' m · Maniobras: '+fmt(result.tricks)+' · Puntos KINGO ganados: '+fmt(result.points_earned));
-      setHtml('surf-overlay','<div style="max-width:420px;background:rgba(255,255,255,.97);color:#12334a;padding:22px;border-radius:16px;text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.2)"><div style="font-size:2.8rem">🏆</div><h3>'+(result.new_record?'¡Nuevo récord!':'¡Partida finalizada!')+'</h3><div style="font-size:2rem;font-weight:900;color:#075985">'+fmt(result.score)+' pts surf</div><p>Distancia: '+fmt(result.distance)+' m · Trucos: '+fmt(result.tricks)+'</p><p style="font-weight:800;color:#0e8f83">+'+fmt(result.points_earned)+' Puntos KINGO</p><button type="button" id="surf-start">↻ Jugar de nuevo</button></div>');
+      setText('surf-hint','Distancia: '+fmt(result.distance)+' m · Puntuación validada por tiempo · Puntos KINGO ganados: '+fmt(result.points_earned));
+      setHtml('surf-overlay','<div style="max-width:420px;background:rgba(255,255,255,.97);color:#12334a;padding:22px;border-radius:16px;text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.2)"><div style="font-size:2.8rem">🏆</div><h3>'+(result.new_record?'¡Nuevo récord!':'¡Partida finalizada!')+'</h3><div style="font-size:2rem;font-weight:900;color:#075985">'+fmt(result.score)+' pts surf</div><p>Distancia: '+fmt(result.distance)+' m · Resultado validado por el servidor+'</p><p style="font-weight:800;color:#0e8f83">+'+fmt(result.points_earned)+' Puntos KINGO</p><button type="button" id="surf-start">↻ Jugar de nuevo</button></div>');
       const overlay=$('surf-overlay');if(overlay)overlay.style.display='flex';
       await loadUser();
     }catch(e){
