@@ -87,8 +87,10 @@
     canvas.oncontextmenu=e=>e.preventDefault();
   }
   function jump(){
-    if(!game||!game.running||game.airY>2)return;
-    game.vy=-540;game.jumping=true;game.jumpAt=game.elapsed;game.jumpDuration=0;
+    if(!game||!game.running||game.jumping)return;
+    // Altura positiva = subir en pantalla. La gravedad reduce la velocidad
+    // hasta el punto máximo y después provoca el descenso natural.
+    game.vy=540;game.jumping=true;game.jumpAt=game.elapsed;game.jumpDuration=0;
     setText('surf-status','¡Aprovecha la ola!');
   }
   function onKeyDown(e){
@@ -158,10 +160,12 @@
     game.obstacles.forEach(o=>{
       if(!o.hit&&Math.abs(o.x-playerX)<38&&game.airY<38&&Math.abs(game.lean-o.lane)<.68){o.hit=true;game.balance-=28;setText('surf-status','¡Cuidado con la boya!');}
     });
-    if(game.airY>0||game.vy<0){
-      game.vy+=1250*dt;game.airY=Math.max(0,game.airY+game.vy*dt);
-      if(game.airY===0&&game.jumping){
-        game.jumping=false;game.jumpDuration=game.elapsed-game.jumpAt;
+    if(game.jumping){
+      game.vy-=1250*dt;
+      game.airY+=game.vy*dt;
+      if(game.airY<=0){
+        game.airY=0;game.vy=0;game.jumping=false;
+        game.jumpDuration=game.elapsed-game.jumpAt;
         if(game.jumpDuration>=.42&&game.elapsed-game.lastTrick>=1.2){
           game.events.push({type:'trick',t:Math.max(0,Math.floor(game.elapsed*1000))});
           game.lastTrick=game.elapsed;game.tricks++;setText('surf-status','¡Maniobra limpia!');
