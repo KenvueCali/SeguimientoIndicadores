@@ -99,6 +99,9 @@ declare
   v_month text := to_char(now() at time zone 'America/Bogota','YYYY-MM');
   v_sessions integer;
   v_points integer;
+  v_active_session uuid;
+  v_active_elapsed integer:=0;
+  v_active_duration integer;
   v_ranking jsonb;
 begin
   perform public._user(p_ced,p_clave);
@@ -109,6 +112,11 @@ begin
   select * into v_rec from public.surf_kingo_records where cedula=p_ced;
   select count(*) into v_sessions from public.surf_kingo_sesiones
     where cedula=p_ced and fecha_local=v_today;
+  select id,greatest(0,floor(extract(epoch from(clock_timestamp()-iniciada_en)))::integer),duracion_segundos
+    into v_active_session,v_active_elapsed,v_active_duration
+    from public.surf_kingo_sesiones
+    where cedula=p_ced and estado='activa'
+    order by iniciada_en desc limit 1;
   select coalesce(sum(puntos),0)::integer into v_points
     from public.surf_kingo_recompensas
     where cedula=p_ced and creada_en at time zone 'America/Bogota' >= v_today::timestamp
@@ -134,6 +142,9 @@ begin
     'sessions',coalesce(v_rec.partidas,0),
     'sessions_today',v_sessions,
     'sessions_remaining',greatest(0,coalesce(v_cfg.limite_partidas_diarias,20)-v_sessions),
+    'active_session',v_active_session,
+    'active_elapsed_seconds',coalesce(v_active_elapsed,0),
+    'active_duration_seconds',v_active_duration,
     'points_today',v_points,
     'points_month',(select coalesce(sum(puntos),0) from public.surf_kingo_recompensas where cedula=p_ced and mes=v_month),
     'daily_ranking',v_ranking
@@ -162,10 +173,11 @@ begin
   if not coalesce(v_cfg.activo,false) then raise exception 'Surf KINGO está temporalmente desactivado'; end if;
   update public.surf_kingo_sesiones set estado='abandonada',finalizada_en=clock_timestamp()
     where cedula=p_ced and estado='activa'
-      and iniciada_en < clock_timestamp()-interval '10 minutes';
-  if exists(select 1 from public.surf_kingo_sesiones where cedula=p_ced and estado='activa') then
-    raise exception 'Ya tienes una partida de Surf KINGO en curso';
-  end if;
+      and clock_timestamp()-iniciada_en > (duracion_segundos+20)*interval '1 second';
+  select id into v_id from public.surf_kingo_sesiones
+    where cedula=p_ced and estado='activa'
+    order by iniciada_en desc limit 1;
+  if v_id is not null then return v_id; end if;
   select count(*) into v_count from public.surf_kingo_sesiones
     where cedula=p_ced and fecha_local=v_today;
   if v_count>=v_cfg.limite_partidas_diarias then
