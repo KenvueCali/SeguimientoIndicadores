@@ -293,7 +293,7 @@
       panel('surf',window.surfKingoHtml?.()||'<section class="card">Surf KINGO no está disponible.</section>');
   };
   const oldUserInit=window.salaJuegosInit;
-  if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();if(selectedGame==='stop')await window.kingoStopLoad?.();if(selectedGame==='papa')await window.papaCalienteInit?.();};
+  if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();if(selectedGame==='stop')await window.kingoStopLoad?.();if(selectedGame==='papa')await window.papaCalienteInit?.();if(selectedGame==='surf')await window.surfKingoInit?.();};
   window.mecanografiaAdminInit=loadAdmin;
   Object.assign(window,{mecanografiaStart:start,mecanografiaFinish:finish,mecanografiaAdminSaveConfig:saveConfig,mecanografiaAdminSavePhrase:savePhrase,mecanografiaAdminEditPhrase:editPhrase,mecanografiaAdminTogglePhrase:togglePhrase,mecanografiaAdminResetPhrase:resetPhrase,mecanografiaShowGame:showGame});
 })();
