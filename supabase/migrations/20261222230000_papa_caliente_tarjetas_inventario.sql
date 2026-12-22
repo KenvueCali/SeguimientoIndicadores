@@ -195,7 +195,7 @@ begin
           )
         )
     ) x
-    where x.acumulado>=v_roll
+    where x.acumulado>v_roll
     order by x.acumulado
     limit 1;
 
