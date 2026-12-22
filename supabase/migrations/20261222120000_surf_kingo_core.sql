@@ -223,8 +223,30 @@ begin
   perform pg_advisory_xact_lock(hashtext('surf-kingo:'||p_ced));
   select * into v_cfg from public.surf_kingo_config where id=true;
   select * into v_game from public.surf_kingo_sesiones
-    where id=p_sesion and cedula=p_ced and estado='activa' for update;
-  if v_game.id is null then raise exception 'La partida no existe o ya fue finalizada'; end if;
+    where id=p_sesion and cedula=p_ced for update;
+  if v_game.id is null then raise exception 'La partida no existe'; end if;
+  -- Si el navegador reintenta tras perder la respuesta HTTP, devolver el resultado ya guardado.
+  if v_game.estado='finalizada' then
+    select * into v_record from public.surf_kingo_records where cedula=p_ced;
+    select coalesce(sum(puntos),0)::integer into v_reward_total
+      from public.surf_kingo_recompensas where sesion_id=p_sesion;
+    select coalesce(sum(puntos),0)::integer into v_daily
+      from public.surf_kingo_recompensas
+      where cedula=p_ced and (creada_en at time zone 'America/Bogota')::date=(now() at time zone 'America/Bogota')::date;
+    select coalesce(jsonb_agg(jsonb_build_object('threshold',umbral,'points',puntos) order by umbral),'[]'::jsonb)
+      into v_awarded from public.surf_kingo_recompensas
+      where sesion_id=p_sesion and tipo='record';
+    return jsonb_build_object(
+      'score',v_game.puntaje,'distance',v_game.distancia,'tricks',v_game.trucos,
+      'record',coalesce(v_record.mejor_puntaje,v_game.puntaje),
+      'new_record',v_game.puntaje=coalesce(v_record.mejor_puntaje,-1),
+      'points_earned',v_reward_total,'rewards_awarded',v_awarded,
+      'points_today',v_daily,
+      'points_daily_remaining',greatest(0,coalesce(v_cfg.limite_puntos_diarios,100)-v_daily),
+      'sessions',coalesce(v_record.partidas,0),'reason',v_game.motivo_fin
+    );
+  end if;
+  if v_game.estado<>'activa' then raise exception 'La partida fue abandonada y no puede guardarse'; end if;
   v_elapsed:=extract(epoch from(clock_timestamp()-v_game.iniciada_en));
   if v_elapsed<3 then raise exception 'La partida terminó demasiado rápido'; end if;
   if v_elapsed>v_game.duracion_segundos+20 then
