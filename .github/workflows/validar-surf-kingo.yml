@@ -39,6 +39,9 @@ jobs:
             ['RPC de inicio', surf.includes("surf_kingo_iniciar_partida")],
             ['RPC de cierre', surf.includes("surf_kingo_finalizar_partida")],
             ['Limpieza de controles', surf.includes('surfKingoCleanup')],
+            ['Puntuación validada por servidor', surf.includes('active_duration_seconds') && surf.includes('Puntuación validada por tiempo')],
+            ['Reanudación de partida', surf.includes('Continuar partida') && surf.includes('active_elapsed_seconds')],
+            ['Puntuación no depende de maniobras del cliente', surf.includes('game.score=Math.floor((game.elapsed/game.duration)*1200);')],
           ];
           for (const [name, ok] of checks) {
             console.log((ok ? 'PASS ' : 'FAIL ') + name);
@@ -103,7 +106,8 @@ jobs:
           insert into public.usuarios(cedula,nombre,rol) values
             ('surf-test-a','Surf A','usuario'),
             ('surf-test-b','Surf B','usuario'),
-            ('surf-start-test','Surf Start','usuario');
+            ('surf-start-test','Surf Start','usuario'),
+            ('surf-stale-test','Surf Stale','usuario');
 
           update public.surf_kingo_config
           set duracion_segundos=30,limite_partidas_diarias=10,
@@ -123,6 +127,26 @@ jobs:
             v_id:=public.surf_kingo_iniciar_partida('surf-start-test','clave');
             if not exists(select 1 from public.surf_kingo_sesiones where id=v_id and duracion_segundos=30 and estado='activa') then
               raise exception 'No se guardó la duración de la sesión al iniciar';
+            end if;
+
+            -- Si la persona vuelve a cargar la página, debe recuperar la sesión activa existente.
+            v_result:=public.surf_kingo_usuario('surf-start-test','clave');
+            if v_result->>'active_session'<>v_id::text then raise exception 'El panel no devolvió la sesión activa'; end if;
+            if public.surf_kingo_iniciar_partida('surf-start-test','clave')<>v_id then
+              raise exception 'Se creó una segunda sesión en vez de reanudar la existente';
+            end if;
+            if (select count(*) from public.surf_kingo_sesiones where cedula='surf-start-test' and estado='activa')<>1 then
+              raise exception 'Hay más de una sesión activa para el mismo usuario';
+            end if;
+
+            -- Las sesiones abandonadas fuera de su ventana se cierran antes de abrir otra.
+            insert into public.surf_kingo_sesiones(cedula,iniciada_en,duracion_segundos,fecha_local)
+            values('surf-stale-test',clock_timestamp()-interval '60 seconds',30,(now() at time zone 'America/Bogota')::date)
+            returning id into v_id;
+            v_id:=public.surf_kingo_iniciar_partida('surf-stale-test','clave');
+            if (select count(*) from public.surf_kingo_sesiones where cedula='surf-stale-test' and estado='abandonada')<>1
+              or not exists(select 1 from public.surf_kingo_sesiones where id=v_id and estado='activa') then
+              raise exception 'No se recuperó correctamente una sesión vencida';
             end if;
 
             -- Una sola partida que cruza cuatro umbrales debe otorgar los cuatro.
