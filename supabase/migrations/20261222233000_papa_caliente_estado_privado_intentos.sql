@@ -43,6 +43,8 @@ begin
       v_attempts:=least(2,greatest(0,coalesce(t.intentos_incorrectos,0)));
       v_can_pass:=t.estado='activo'
         and v_attempts>=2
+        and s.turno_vence_en is not null
+        and t.vence_en is not null
         and clock_timestamp()<s.turno_vence_en
         and clock_timestamp()<t.vence_en
         and exists(
