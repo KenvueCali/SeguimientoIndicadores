@@ -159,6 +159,12 @@ jobs:
             );
             if (v_result->>'score')::integer<>1200 then raise exception 'Puntuación del servidor incorrecta: %',v_result; end if;
             if (v_result->>'tricks')::integer<>0 then raise exception 'El cliente no debe poder inyectar maniobras puntuables'; end if;
+            -- Reintentar el RPC no debe duplicar recompensas ni incrementar partidas otra vez.
+            v_result:=public.surf_kingo_finalizar_partida('surf-test-a','clave',v_id,'[]'::jsonb,'tiempo');
+            if (v_result->>'points_earned')::integer<>50 then raise exception 'El reintento no devolvió el resultado ya guardado'; end if;
+            if (select partidas from public.surf_kingo_records where cedula='surf-test-a')<>1 then
+              raise exception 'El reintento duplicó el contador de partidas';
+            end if;
             select count(*),coalesce(sum(puntos),0)::integer into v_count,v_points
             from public.surf_kingo_recompensas where cedula='surf-test-a' and tipo='record';
             if v_count<>4 or v_points<>50 then raise exception 'No se otorgaron todos los umbrales: count %, points %',v_count,v_points; end if;
