@@ -1,5 +1,5 @@
 -- Papa Caliente: catálogo, inventario privado y reparto inicial/por ronda.
--- Esta migración se incorpora al repositorio; no se aplica a producción desde esta tarea.
+-- Migración aplicada en producción el 2026-12-22. Las tarjetas permanecen desactivadas por defecto.
 
 begin;
 
