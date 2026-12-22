@@ -1,6 +1,6 @@
 # Papa Caliente — Fase 1: auditoría técnica y diseño del inventario de tarjetas
 
-**Estado:** catálogo, inventario, reparto y presentación privada implementados en esta rama; migración y código aún no desplegados ni aplicados a Supabase.  
+**Estado:** fase 1 desplegada: catálogo, inventario privado, reparto inicial/por ronda e interfaz de mano. Los efectos de uso de tarjetas y la circulación secuencial pertenecen a la fase 2.  
 **Rama:** `feature/papa-caliente-tarjetas-fase1`  
 **Base auditada:** `main` en `cd6ff5210b7ba4f0aa31d0858864bbfeab4ca84e`.
 
@@ -8,8 +8,8 @@
 
 - Se creó una rama independiente desde `main`.
 - Se inspeccionaron el módulo `papa-caliente.js`, las RPC principales, el esquema actual, constraints y RLS.
-- Las consultas a Supabase fueron exclusivamente de lectura. No se crearon tablas, no se aplicaron migraciones y no se alteró producción.
-- No se modificó `main` ni se publicó ningún cambio a producción.
+- La migración de fase 1 fue aplicada al proyecto Supabase de producción y verificada: 18 tarjetas, pesos 100, tres tablas, dos RPC y trigger presentes.
+- `index.html` incorpora la nueva versión cache-busted de `papa-caliente.js`; el cambio se integra a `main` mediante este PR.
 - Las salas nuevas mantienen las tarjetas desactivadas por defecto. El anfitrión puede activarlas en la sala de espera.\n- Los efectos de las 18 tarjetas todavía no se pueden usar; esta entrega cubre catálogo, inventario, reparto y visualización privada.
 
 ## Hallazgos confirmados
@@ -147,7 +147,7 @@ Los cambios a `papa_caliente_salas` deben ser aditivos y compatibles. Antes de e
 
 ## Implementación realizada en esta rama
 
-### Migración preparada (no aplicada)
+### Migración aplicada y verificada en producción
 
 La migración añade:
 - `tarjetas_habilitadas` y `tarjetas_config` a salas, con tarjetas desactivadas por defecto.
@@ -168,11 +168,10 @@ La idempotencia se protege con bloqueo transaccional por sala/jugador y un índi
 - Se muestra el máximo de 3 disponibles, con descripción y grupo.
 - No existe todavía acción para jugar una tarjeta; los botones/efectos se incorporarán después de probar el reparto.
 
-### Pendientes antes de activar en producción
+### Alcance pendiente de fase 2
 
-1. Aplicar la migración únicamente en un entorno de pruebas autorizado.
-2. Ejecutar pruebas reales de concurrencia, aislamiento entre jugadores, tope de mano, reparto inicial y reparto por ronda.
-3. Verificar las RPC y los triggers en Supabase y ejecutar los asesores de seguridad.
-4. Completar la configuración por tarjeta (habilitar/deshabilitar individualmente y pesos por sala).
-5. Integrar efectos de tarjetas y secuencia de turnos en una fase posterior.
-6. Abrir PR para revisión y esperar aprobación antes de merge o producción.
+1. Implementar los efectos funcionales de las 18 tarjetas con validación exclusiva en servidor.
+2. Incorporar la secuencia de circulación aprobada y la regla de esperar cuando solo quede un jugador activo por tarjetas.
+3. Integrar eliminación temporal hasta la ronda final, pasar turno con selección del anfitrión/jugador según reglas aprobadas y los efectos defensivos/ofensivos.
+4. Añadir pruebas automatizadas de integración, concurrencia, aislamiento y regresión del motor de rondas.
+5. No activar botones de uso hasta que cada efecto esté implementado y probado.
