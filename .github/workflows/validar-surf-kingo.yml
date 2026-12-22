@@ -4,16 +4,6 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - feature/surf-kingo
-    paths:
-      - 'surf-kingo.js'
-      - 'mecanografia.js'
-      - 'sala-juegos.js'
-      - 'index.html'
-      - 'supabase/migrations/20261222120000_surf_kingo_core.sql'
-      - '.github/workflows/validar-surf-kingo.yml'
   workflow_dispatch:
 
 permissions:
