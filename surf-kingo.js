@@ -234,7 +234,7 @@
       setText('surf-hint','Distancia: '+fmt(result.distance)+' m · Puntuación validada por tiempo · Puntos KINGO ganados: '+fmt(result.points_earned));
       setHtml('surf-overlay','<div style="max-width:420px;background:rgba(255,255,255,.97);color:#12334a;padding:22px;border-radius:16px;text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.2)"><div style="font-size:2.8rem">🏆</div><h3>'+(result.new_record?'¡Nuevo récord!':'¡Partida finalizada!')+'</h3><div style="font-size:2rem;font-weight:900;color:#075985">'+fmt(result.score)+' pts surf</div><p>Distancia: '+fmt(result.distance)+' m · Resultado validado por el servidor</p><p style="font-weight:800;color:#0e8f83">+'+fmt(result.points_earned)+' Puntos KINGO</p><button type="button" id="surf-start">↻ Jugar de nuevo</button></div>');
       const overlay=$('surf-overlay');if(overlay)overlay.style.display='flex';
-      await loadUser();
+      try{await loadUser();}catch(refreshError){setText('surf-hint','Resultado guardado. No se pudo actualizar el panel; vuelve a cargarlo.');}
     }catch(e){
       setText('surf-status','No se pudo guardar la partida');
       setText('surf-hint',e.message||'Intenta recuperar el resultado o vuelve a iniciar una partida.');
@@ -254,7 +254,7 @@
       const result=await rpc('surf_kingo_finalizar_partida',{p_ced:c.S.ced,p_clave:c.S.clave,p_sesion:snapshot.id,p_eventos:snapshot.events,p_motivo:reason});
       setText('surf-status','Resultado guardado');setText('surf-last',fmt(result.score));setText('surf-best',fmt(result.record));
       setText('surf-points',fmt(result.points_today));setText('surf-hint','Puntos KINGO ganados: '+fmt(result.points_earned));
-      await loadUser();const overlay=$('surf-overlay');if(overlay)overlay.style.display='none';
+      try{await loadUser();}catch(refreshError){setText('surf-hint','Resultado guardado. Recarga el panel para actualizar tus datos.');}const overlay=$('surf-overlay');if(overlay)overlay.style.display='none';
     }catch(e){setText('surf-hint',e.message||'No se pudo guardar.');if(retry){retry.disabled=false;retry.textContent='Reintentar guardado';}}
   }
   async function adminInit(){
