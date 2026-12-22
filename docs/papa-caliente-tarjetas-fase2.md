@@ -5,6 +5,8 @@
 - Las cartas usadas se distinguen visualmente y se muestran atenuadas.
 - La animación respeta `prefers-reduced-motion`.
 - Después del segundo intento incorrecto, aparece un panel destacado y animado con el botón **PASAR TURNO**.
+- El estado privado de intentos se consulta mediante `papa_caliente_mi_turno_estado`; no se expone en el estado público de la sala.
+- El botón aparece tras dos intentos incorrectos y solo se habilita si el servidor confirma que existe otro jugador activo y que ambos relojes siguen vigentes.
 - La selección del destinatario sigue siendo aleatoria y la valida el servidor mediante `papa_caliente_pasarpapa`; el cliente no elige ni manipula el destino.
 
 ## Alcance funcional que sigue pendiente
@@ -22,6 +24,8 @@ Esta entrega no habilita todavía el uso de efectos de las 18 tarjetas. La mano 
 ## Validación
 - Verificar sintaxis JavaScript, CSS y renderizado de interfaz.
 - Probar visualmente reparto inicial, carta por ronda, cartas usadas y preferencia de movimiento reducido.
-- Probar dos respuestas incorrectas y confirmar que el botón aparece tras el segundo rechazo, no antes.
+- Aplicar en entorno de validación la migración `20261222233000_papa_caliente_estado_privado_intentos.sql`.
+- Probar dos respuestas incorrectas y confirmar que el botón aparece tras el segundo rechazo, no antes; verificar que un participante distinto no recibe el contador privado.
+- Verificar que el botón no aparece como accionable si no existe otro jugador activo o si venció cualquiera de los relojes.
 - Probar la RPC con expiración de participación y de ronda, para asegurar que el botón no extienda el reloj ni permita pasar después del cierre.
 - No aplicar cambios de esquema a producción desde esta rama.
