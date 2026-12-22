@@ -202,7 +202,7 @@ declare
   v_month text := to_char(now() at time zone 'America/Bogota','YYYY-MM');
 begin
   perform public._user(p_ced,p_clave);
-  if p_motivo not in ('caida','tiempo') then raise exception 'Motivo de finalización no válido'; end if;
+  if p_motivo is null or p_motivo not in ('caida','tiempo') then raise exception 'Motivo de finalización no válido'; end if;
   if p_eventos is null or jsonb_typeof(p_eventos)<>'array' or jsonb_array_length(p_eventos)>200 then
     raise exception 'Registro de maniobras no válido';
   end if;
@@ -217,6 +217,9 @@ begin
     raise exception 'La sesión superó el tiempo máximo permitido';
   end if;
   v_effective:=least(v_elapsed,coalesce(v_cfg.duracion_segundos,120));
+  if p_motivo='tiempo' and v_elapsed < coalesce(v_cfg.duracion_segundos,120)-1 then
+    raise exception 'La partida aún no alcanza su duración máxima';
+  end if;
   for v_event in select value from jsonb_array_elements(p_eventos) loop
     if coalesce(v_event->>'type','')<>'trick' then raise exception 'Evento de maniobra no reconocido'; end if;
     if coalesce(v_event->>'t','') !~ '^[0-9]{1,8}$' then raise exception 'Tiempo de maniobra no válido'; end if;
@@ -318,7 +321,7 @@ declare
   v_points integer;
 begin
   perform public._admin(p_admin);
-  if jsonb_typeof(p_config)<>'object' then raise exception 'Configuración no válida'; end if;
+  if p_config is null or jsonb_typeof(p_config)<>'object' then raise exception 'Configuración no válida'; end if;
   v_duration:=(p_config->>'duracion_segundos')::integer;
   v_sessions:=(p_config->>'limite_partidas_diarias')::integer;
   v_points:=(p_config->>'limite_puntos_diarios')::integer;
@@ -327,11 +330,574 @@ begin
   if v_duration not between 30 and 180 then raise exception 'La duración debe estar entre 30 y 180 segundos'; end if;
   if v_sessions not between 1 and 100 then raise exception 'El límite diario debe estar entre 1 y 100 partidas'; end if;
   if v_points not between 0 and 1000 then raise exception 'El límite de puntos debe estar entre 0 y 1000'; end if;
-  if jsonb_typeof(v_rewards)<>'array' or jsonb_array_length(v_rewards)>10 then raise exception 'La tabla de recompensas debe ser una lista de máximo 10 rangos'; end if;
-  if exists(select 1 from jsonb_array_elements(v_rewards) r
-    where coalesce(r->>'min','') !~ '^[0-9]+$' or coalesce(r->>'points','') !~ '^[0-9]+$'
-      or (r->>'min')::integer<1 or (r->>'min')::integer>100000
-      or (r->>'points')::integer<0 or (r->>'points')::integer>1000) then
+  if v_rewards is null or jsonb_typeof(v_rewards)<>'array' or jsonb_array_length(v_rewards)>10 then raise exception 'La tabla de recompensas debe ser una lista de máximo 10 rangos'; end if;
+  if exists(select 1 from jsonb_array_elements(v_rewards) as item(value)
+    where coalesce(item.value->>'min','') !~ '^[0-9]+
+    raise exception 'Hay rangos de puntuación o puntos fuera de los límites permitidos';
+  end if;
+  if v_podium is null or jsonb_typeof(v_podium)<>'array' or jsonb_array_length(v_podium)<>3
+    or exists(select 1 from jsonb_array_elements_text(v_podium) as item(value) where item.value !~ '^[0-9]{1,5}) then
+    raise exception 'Configura exactamente tres premios de podio entre 0 y 10000 puntos';
+  end if;
+  update public.surf_kingo_config set
+    activo=coalesce((p_config->>'activo')::boolean,true),
+    duracion_segundos=v_duration,
+    limite_partidas_diarias=v_sessions,
+    limite_puntos_diarios=v_points,
+    recompensas=v_rewards,
+    premios_podio=v_podium,
+    actualizado_en=now()
+  where id=true;
+  return public.surf_kingo_admin_estado(p_admin);
+end;
+$function$;
+
+create or replace function public.surf_kingo_admin_cerrar_dia(p_admin text,p_fecha date)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public','extensions'
+as $function$
+declare
+  v_cfg public.surf_kingo_config%rowtype;
+  v_row record;
+  v_position integer:=0;
+  v_base_points integer;
+  v_daily integer;
+  v_award integer;
+  v_month text:=to_char(p_fecha,'YYYY-MM');
+  v_today date:=(now() at time zone 'America/Bogota')::date;
+  v_awarded jsonb:='[]'::jsonb;
+begin
+  perform public._admin(p_admin);
+  if p_fecha is null or p_fecha>=v_today then raise exception 'Solo puedes cerrar podios de días anteriores'; end if;
+  perform pg_advisory_xact_lock(hashtext('surf-kingo-podium:'||p_fecha::text));
+  if exists(select 1 from public.surf_kingo_podios_cerrados where fecha=p_fecha) then
+    raise exception 'El podio de esa fecha ya fue cerrado';
+  end if;
+  select * into v_cfg from public.surf_kingo_config where id=true;
+  insert into public.surf_kingo_podios_cerrados(fecha) values(p_fecha);
+  for v_row in
+    select u.cedula,u.nombre,max(s.puntaje) as puntaje
+    from public.surf_kingo_sesiones s join public.usuarios u on u.cedula=s.cedula
+    where s.fecha_local=p_fecha and s.estado='finalizada'
+    group by u.cedula,u.nombre
+    order by max(s.puntaje) desc,u.nombre
+    limit 3
+  loop
+    v_position:=v_position+1;
+    v_base_points:=coalesce((v_cfg.premios_podio->>(v_position-1))::integer,0);
+    select coalesce(sum(puntos),0)::integer into v_daily from public.surf_kingo_recompensas
+      where cedula=v_row.cedula and (creada_en at time zone 'America/Bogota')::date=v_today;
+    v_award:=least(v_base_points,greatest(0,v_cfg.limite_puntos_diarios-v_daily));
+    insert into public.surf_kingo_recompensas(cedula,tipo,posicion,fecha_podio,mes,puntos)
+      values(v_row.cedula,'podio',v_position,p_fecha,v_month,v_award);
+    v_awarded:=v_awarded||jsonb_build_array(jsonb_build_object(
+      'position',v_position,'cedula',v_row.cedula,'name',v_row.nombre,'score',v_row.puntaje,'points',v_award
+    ));
+  end loop;
+  return jsonb_build_object('date',p_fecha,'awarded',v_awarded);
+end;
+$function$;
+
+-- El ranking y Mi panel ya consumen esta función: sumar aquí integra Surf sin duplicar el ranking.
+create or replace function public._puntos_juegos_mes(p_ced text,p_mes text)
+returns bigint
+language sql
+stable
+set search_path to 'public'
+as $function$
+  select
+    coalesce((
+      select sum(sr.puntos)::bigint
+      from public.sala_juegos_recompensas sr
+      where sr.cedula=p_ced and sr.mes=p_mes
+        and not exists (
+          select 1 from public.rompecabezas_completados rc
+          where rc.partida_id=sr.partida_id
+        )
+    ),0)
+    +
+    coalesce((
+      select sum(rc.puntos+rc.legacy_extra_puntos)::bigint
+      from public.rompecabezas_completados rc
+      where rc.cedula=p_ced
+        and to_char(rc.completado_en at time zone 'America/Bogota','YYYY-MM')=p_mes
+    ),0)
+    +
+    coalesce((
+      select sum(sk.puntos)::bigint
+      from public.surf_kingo_recompensas sk
+      where sk.cedula=p_ced and sk.mes=p_mes
+    ),0);
+$function$;
+
+revoke all on function public.surf_kingo_usuario(text,text) from public;
+revoke all on function public.surf_kingo_iniciar_partida(text,text) from public;
+revoke all on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) from public;
+revoke all on function public.surf_kingo_admin_estado(text) from public;
+revoke all on function public.surf_kingo_admin_guardar_config(text,jsonb) from public;
+revoke all on function public.surf_kingo_admin_cerrar_dia(text,date) from public;
+
+grant execute on function public.surf_kingo_usuario(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_iniciar_partida(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_estado(text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_guardar_config(text,jsonb) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_cerrar_dia(text,date) to anon,authenticated;
+ or coalesce(item.value->>'points','') !~ '^[0-9]+
+    raise exception 'Hay rangos de puntuación o puntos fuera de los límites permitidos';
+  end if;
+  if jsonb_typeof(v_podium)<>'array' or jsonb_array_length(v_podium)<>3
+    or exists(select 1 from jsonb_array_elements_text(v_podium) x where x !~ '^[0-9]{1,5}$' or x::integer>10000) then
+    raise exception 'Configura exactamente tres premios de podio entre 0 y 10000 puntos';
+  end if;
+  update public.surf_kingo_config set
+    activo=coalesce((p_config->>'activo')::boolean,true),
+    duracion_segundos=v_duration,
+    limite_partidas_diarias=v_sessions,
+    limite_puntos_diarios=v_points,
+    recompensas=v_rewards,
+    premios_podio=v_podium,
+    actualizado_en=now()
+  where id=true;
+  return public.surf_kingo_admin_estado(p_admin);
+end;
+$function$;
+
+create or replace function public.surf_kingo_admin_cerrar_dia(p_admin text,p_fecha date)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public','extensions'
+as $function$
+declare
+  v_cfg public.surf_kingo_config%rowtype;
+  v_row record;
+  v_position integer:=0;
+  v_base_points integer;
+  v_daily integer;
+  v_award integer;
+  v_month text:=to_char(p_fecha,'YYYY-MM');
+  v_today date:=(now() at time zone 'America/Bogota')::date;
+  v_awarded jsonb:='[]'::jsonb;
+begin
+  perform public._admin(p_admin);
+  if p_fecha is null or p_fecha>=v_today then raise exception 'Solo puedes cerrar podios de días anteriores'; end if;
+  perform pg_advisory_xact_lock(hashtext('surf-kingo-podium:'||p_fecha::text));
+  if exists(select 1 from public.surf_kingo_podios_cerrados where fecha=p_fecha) then
+    raise exception 'El podio de esa fecha ya fue cerrado';
+  end if;
+  select * into v_cfg from public.surf_kingo_config where id=true;
+  insert into public.surf_kingo_podios_cerrados(fecha) values(p_fecha);
+  for v_row in
+    select u.cedula,u.nombre,max(s.puntaje) as puntaje
+    from public.surf_kingo_sesiones s join public.usuarios u on u.cedula=s.cedula
+    where s.fecha_local=p_fecha and s.estado='finalizada'
+    group by u.cedula,u.nombre
+    order by max(s.puntaje) desc,u.nombre
+    limit 3
+  loop
+    v_position:=v_position+1;
+    v_base_points:=coalesce((v_cfg.premios_podio->>(v_position-1))::integer,0);
+    select coalesce(sum(puntos),0)::integer into v_daily from public.surf_kingo_recompensas
+      where cedula=v_row.cedula and (creada_en at time zone 'America/Bogota')::date=v_today;
+    v_award:=least(v_base_points,greatest(0,v_cfg.limite_puntos_diarios-v_daily));
+    insert into public.surf_kingo_recompensas(cedula,tipo,posicion,fecha_podio,mes,puntos)
+      values(v_row.cedula,'podio',v_position,p_fecha,v_month,v_award);
+    v_awarded:=v_awarded||jsonb_build_array(jsonb_build_object(
+      'position',v_position,'cedula',v_row.cedula,'name',v_row.nombre,'score',v_row.puntaje,'points',v_award
+    ));
+  end loop;
+  return jsonb_build_object('date',p_fecha,'awarded',v_awarded);
+end;
+$function$;
+
+-- El ranking y Mi panel ya consumen esta función: sumar aquí integra Surf sin duplicar el ranking.
+create or replace function public._puntos_juegos_mes(p_ced text,p_mes text)
+returns bigint
+language sql
+stable
+set search_path to 'public'
+as $function$
+  select
+    coalesce((
+      select sum(sr.puntos)::bigint
+      from public.sala_juegos_recompensas sr
+      where sr.cedula=p_ced and sr.mes=p_mes
+        and not exists (
+          select 1 from public.rompecabezas_completados rc
+          where rc.partida_id=sr.partida_id
+        )
+    ),0)
+    +
+    coalesce((
+      select sum(rc.puntos+rc.legacy_extra_puntos)::bigint
+      from public.rompecabezas_completados rc
+      where rc.cedula=p_ced
+        and to_char(rc.completado_en at time zone 'America/Bogota','YYYY-MM')=p_mes
+    ),0)
+    +
+    coalesce((
+      select sum(sk.puntos)::bigint
+      from public.surf_kingo_recompensas sk
+      where sk.cedula=p_ced and sk.mes=p_mes
+    ),0);
+$function$;
+
+revoke all on function public.surf_kingo_usuario(text,text) from public;
+revoke all on function public.surf_kingo_iniciar_partida(text,text) from public;
+revoke all on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) from public;
+revoke all on function public.surf_kingo_admin_estado(text) from public;
+revoke all on function public.surf_kingo_admin_guardar_config(text,jsonb) from public;
+revoke all on function public.surf_kingo_admin_cerrar_dia(text,date) from public;
+
+grant execute on function public.surf_kingo_usuario(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_iniciar_partida(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_estado(text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_guardar_config(text,jsonb) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_cerrar_dia(text,date) to anon,authenticated;
+
+      or (item.value->>'min')::integer<1 or (item.value->>'min')::integer>100000
+      or (item.value->>'points')::integer<0 or (item.value->>'points')::integer>1000) then
+    raise exception 'Hay rangos de puntuación o puntos fuera de los límites permitidos';
+  end if;
+  if jsonb_typeof(v_podium)<>'array' or jsonb_array_length(v_podium)<>3
+    or exists(select 1 from jsonb_array_elements_text(v_podium) x where x !~ '^[0-9]{1,5}$' or x::integer>10000) then
+    raise exception 'Configura exactamente tres premios de podio entre 0 y 10000 puntos';
+  end if;
+  update public.surf_kingo_config set
+    activo=coalesce((p_config->>'activo')::boolean,true),
+    duracion_segundos=v_duration,
+    limite_partidas_diarias=v_sessions,
+    limite_puntos_diarios=v_points,
+    recompensas=v_rewards,
+    premios_podio=v_podium,
+    actualizado_en=now()
+  where id=true;
+  return public.surf_kingo_admin_estado(p_admin);
+end;
+$function$;
+
+create or replace function public.surf_kingo_admin_cerrar_dia(p_admin text,p_fecha date)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public','extensions'
+as $function$
+declare
+  v_cfg public.surf_kingo_config%rowtype;
+  v_row record;
+  v_position integer:=0;
+  v_base_points integer;
+  v_daily integer;
+  v_award integer;
+  v_month text:=to_char(p_fecha,'YYYY-MM');
+  v_today date:=(now() at time zone 'America/Bogota')::date;
+  v_awarded jsonb:='[]'::jsonb;
+begin
+  perform public._admin(p_admin);
+  if p_fecha is null or p_fecha>=v_today then raise exception 'Solo puedes cerrar podios de días anteriores'; end if;
+  perform pg_advisory_xact_lock(hashtext('surf-kingo-podium:'||p_fecha::text));
+  if exists(select 1 from public.surf_kingo_podios_cerrados where fecha=p_fecha) then
+    raise exception 'El podio de esa fecha ya fue cerrado';
+  end if;
+  select * into v_cfg from public.surf_kingo_config where id=true;
+  insert into public.surf_kingo_podios_cerrados(fecha) values(p_fecha);
+  for v_row in
+    select u.cedula,u.nombre,max(s.puntaje) as puntaje
+    from public.surf_kingo_sesiones s join public.usuarios u on u.cedula=s.cedula
+    where s.fecha_local=p_fecha and s.estado='finalizada'
+    group by u.cedula,u.nombre
+    order by max(s.puntaje) desc,u.nombre
+    limit 3
+  loop
+    v_position:=v_position+1;
+    v_base_points:=coalesce((v_cfg.premios_podio->>(v_position-1))::integer,0);
+    select coalesce(sum(puntos),0)::integer into v_daily from public.surf_kingo_recompensas
+      where cedula=v_row.cedula and (creada_en at time zone 'America/Bogota')::date=v_today;
+    v_award:=least(v_base_points,greatest(0,v_cfg.limite_puntos_diarios-v_daily));
+    insert into public.surf_kingo_recompensas(cedula,tipo,posicion,fecha_podio,mes,puntos)
+      values(v_row.cedula,'podio',v_position,p_fecha,v_month,v_award);
+    v_awarded:=v_awarded||jsonb_build_array(jsonb_build_object(
+      'position',v_position,'cedula',v_row.cedula,'name',v_row.nombre,'score',v_row.puntaje,'points',v_award
+    ));
+  end loop;
+  return jsonb_build_object('date',p_fecha,'awarded',v_awarded);
+end;
+$function$;
+
+-- El ranking y Mi panel ya consumen esta función: sumar aquí integra Surf sin duplicar el ranking.
+create or replace function public._puntos_juegos_mes(p_ced text,p_mes text)
+returns bigint
+language sql
+stable
+set search_path to 'public'
+as $function$
+  select
+    coalesce((
+      select sum(sr.puntos)::bigint
+      from public.sala_juegos_recompensas sr
+      where sr.cedula=p_ced and sr.mes=p_mes
+        and not exists (
+          select 1 from public.rompecabezas_completados rc
+          where rc.partida_id=sr.partida_id
+        )
+    ),0)
+    +
+    coalesce((
+      select sum(rc.puntos+rc.legacy_extra_puntos)::bigint
+      from public.rompecabezas_completados rc
+      where rc.cedula=p_ced
+        and to_char(rc.completado_en at time zone 'America/Bogota','YYYY-MM')=p_mes
+    ),0)
+    +
+    coalesce((
+      select sum(sk.puntos)::bigint
+      from public.surf_kingo_recompensas sk
+      where sk.cedula=p_ced and sk.mes=p_mes
+    ),0);
+$function$;
+
+revoke all on function public.surf_kingo_usuario(text,text) from public;
+revoke all on function public.surf_kingo_iniciar_partida(text,text) from public;
+revoke all on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) from public;
+revoke all on function public.surf_kingo_admin_estado(text) from public;
+revoke all on function public.surf_kingo_admin_guardar_config(text,jsonb) from public;
+revoke all on function public.surf_kingo_admin_cerrar_dia(text,date) from public;
+
+grant execute on function public.surf_kingo_usuario(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_iniciar_partida(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_estado(text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_guardar_config(text,jsonb) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_cerrar_dia(text,date) to anon,authenticated;
+ or item.value::integer>10000) then
+    raise exception 'Configura exactamente tres premios de podio entre 0 y 10000 puntos';
+  end if;
+  update public.surf_kingo_config set
+    activo=coalesce((p_config->>'activo')::boolean,true),
+    duracion_segundos=v_duration,
+    limite_partidas_diarias=v_sessions,
+    limite_puntos_diarios=v_points,
+    recompensas=v_rewards,
+    premios_podio=v_podium,
+    actualizado_en=now()
+  where id=true;
+  return public.surf_kingo_admin_estado(p_admin);
+end;
+$function$;
+
+create or replace function public.surf_kingo_admin_cerrar_dia(p_admin text,p_fecha date)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public','extensions'
+as $function$
+declare
+  v_cfg public.surf_kingo_config%rowtype;
+  v_row record;
+  v_position integer:=0;
+  v_base_points integer;
+  v_daily integer;
+  v_award integer;
+  v_month text:=to_char(p_fecha,'YYYY-MM');
+  v_today date:=(now() at time zone 'America/Bogota')::date;
+  v_awarded jsonb:='[]'::jsonb;
+begin
+  perform public._admin(p_admin);
+  if p_fecha is null or p_fecha>=v_today then raise exception 'Solo puedes cerrar podios de días anteriores'; end if;
+  perform pg_advisory_xact_lock(hashtext('surf-kingo-podium:'||p_fecha::text));
+  if exists(select 1 from public.surf_kingo_podios_cerrados where fecha=p_fecha) then
+    raise exception 'El podio de esa fecha ya fue cerrado';
+  end if;
+  select * into v_cfg from public.surf_kingo_config where id=true;
+  insert into public.surf_kingo_podios_cerrados(fecha) values(p_fecha);
+  for v_row in
+    select u.cedula,u.nombre,max(s.puntaje) as puntaje
+    from public.surf_kingo_sesiones s join public.usuarios u on u.cedula=s.cedula
+    where s.fecha_local=p_fecha and s.estado='finalizada'
+    group by u.cedula,u.nombre
+    order by max(s.puntaje) desc,u.nombre
+    limit 3
+  loop
+    v_position:=v_position+1;
+    v_base_points:=coalesce((v_cfg.premios_podio->>(v_position-1))::integer,0);
+    select coalesce(sum(puntos),0)::integer into v_daily from public.surf_kingo_recompensas
+      where cedula=v_row.cedula and (creada_en at time zone 'America/Bogota')::date=v_today;
+    v_award:=least(v_base_points,greatest(0,v_cfg.limite_puntos_diarios-v_daily));
+    insert into public.surf_kingo_recompensas(cedula,tipo,posicion,fecha_podio,mes,puntos)
+      values(v_row.cedula,'podio',v_position,p_fecha,v_month,v_award);
+    v_awarded:=v_awarded||jsonb_build_array(jsonb_build_object(
+      'position',v_position,'cedula',v_row.cedula,'name',v_row.nombre,'score',v_row.puntaje,'points',v_award
+    ));
+  end loop;
+  return jsonb_build_object('date',p_fecha,'awarded',v_awarded);
+end;
+$function$;
+
+-- El ranking y Mi panel ya consumen esta función: sumar aquí integra Surf sin duplicar el ranking.
+create or replace function public._puntos_juegos_mes(p_ced text,p_mes text)
+returns bigint
+language sql
+stable
+set search_path to 'public'
+as $function$
+  select
+    coalesce((
+      select sum(sr.puntos)::bigint
+      from public.sala_juegos_recompensas sr
+      where sr.cedula=p_ced and sr.mes=p_mes
+        and not exists (
+          select 1 from public.rompecabezas_completados rc
+          where rc.partida_id=sr.partida_id
+        )
+    ),0)
+    +
+    coalesce((
+      select sum(rc.puntos+rc.legacy_extra_puntos)::bigint
+      from public.rompecabezas_completados rc
+      where rc.cedula=p_ced
+        and to_char(rc.completado_en at time zone 'America/Bogota','YYYY-MM')=p_mes
+    ),0)
+    +
+    coalesce((
+      select sum(sk.puntos)::bigint
+      from public.surf_kingo_recompensas sk
+      where sk.cedula=p_ced and sk.mes=p_mes
+    ),0);
+$function$;
+
+revoke all on function public.surf_kingo_usuario(text,text) from public;
+revoke all on function public.surf_kingo_iniciar_partida(text,text) from public;
+revoke all on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) from public;
+revoke all on function public.surf_kingo_admin_estado(text) from public;
+revoke all on function public.surf_kingo_admin_guardar_config(text,jsonb) from public;
+revoke all on function public.surf_kingo_admin_cerrar_dia(text,date) from public;
+
+grant execute on function public.surf_kingo_usuario(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_iniciar_partida(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_estado(text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_guardar_config(text,jsonb) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_cerrar_dia(text,date) to anon,authenticated;
+ or coalesce(item.value->>'points','') !~ '^[0-9]+
+    raise exception 'Hay rangos de puntuación o puntos fuera de los límites permitidos';
+  end if;
+  if jsonb_typeof(v_podium)<>'array' or jsonb_array_length(v_podium)<>3
+    or exists(select 1 from jsonb_array_elements_text(v_podium) x where x !~ '^[0-9]{1,5}$' or x::integer>10000) then
+    raise exception 'Configura exactamente tres premios de podio entre 0 y 10000 puntos';
+  end if;
+  update public.surf_kingo_config set
+    activo=coalesce((p_config->>'activo')::boolean,true),
+    duracion_segundos=v_duration,
+    limite_partidas_diarias=v_sessions,
+    limite_puntos_diarios=v_points,
+    recompensas=v_rewards,
+    premios_podio=v_podium,
+    actualizado_en=now()
+  where id=true;
+  return public.surf_kingo_admin_estado(p_admin);
+end;
+$function$;
+
+create or replace function public.surf_kingo_admin_cerrar_dia(p_admin text,p_fecha date)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public','extensions'
+as $function$
+declare
+  v_cfg public.surf_kingo_config%rowtype;
+  v_row record;
+  v_position integer:=0;
+  v_base_points integer;
+  v_daily integer;
+  v_award integer;
+  v_month text:=to_char(p_fecha,'YYYY-MM');
+  v_today date:=(now() at time zone 'America/Bogota')::date;
+  v_awarded jsonb:='[]'::jsonb;
+begin
+  perform public._admin(p_admin);
+  if p_fecha is null or p_fecha>=v_today then raise exception 'Solo puedes cerrar podios de días anteriores'; end if;
+  perform pg_advisory_xact_lock(hashtext('surf-kingo-podium:'||p_fecha::text));
+  if exists(select 1 from public.surf_kingo_podios_cerrados where fecha=p_fecha) then
+    raise exception 'El podio de esa fecha ya fue cerrado';
+  end if;
+  select * into v_cfg from public.surf_kingo_config where id=true;
+  insert into public.surf_kingo_podios_cerrados(fecha) values(p_fecha);
+  for v_row in
+    select u.cedula,u.nombre,max(s.puntaje) as puntaje
+    from public.surf_kingo_sesiones s join public.usuarios u on u.cedula=s.cedula
+    where s.fecha_local=p_fecha and s.estado='finalizada'
+    group by u.cedula,u.nombre
+    order by max(s.puntaje) desc,u.nombre
+    limit 3
+  loop
+    v_position:=v_position+1;
+    v_base_points:=coalesce((v_cfg.premios_podio->>(v_position-1))::integer,0);
+    select coalesce(sum(puntos),0)::integer into v_daily from public.surf_kingo_recompensas
+      where cedula=v_row.cedula and (creada_en at time zone 'America/Bogota')::date=v_today;
+    v_award:=least(v_base_points,greatest(0,v_cfg.limite_puntos_diarios-v_daily));
+    insert into public.surf_kingo_recompensas(cedula,tipo,posicion,fecha_podio,mes,puntos)
+      values(v_row.cedula,'podio',v_position,p_fecha,v_month,v_award);
+    v_awarded:=v_awarded||jsonb_build_array(jsonb_build_object(
+      'position',v_position,'cedula',v_row.cedula,'name',v_row.nombre,'score',v_row.puntaje,'points',v_award
+    ));
+  end loop;
+  return jsonb_build_object('date',p_fecha,'awarded',v_awarded);
+end;
+$function$;
+
+-- El ranking y Mi panel ya consumen esta función: sumar aquí integra Surf sin duplicar el ranking.
+create or replace function public._puntos_juegos_mes(p_ced text,p_mes text)
+returns bigint
+language sql
+stable
+set search_path to 'public'
+as $function$
+  select
+    coalesce((
+      select sum(sr.puntos)::bigint
+      from public.sala_juegos_recompensas sr
+      where sr.cedula=p_ced and sr.mes=p_mes
+        and not exists (
+          select 1 from public.rompecabezas_completados rc
+          where rc.partida_id=sr.partida_id
+        )
+    ),0)
+    +
+    coalesce((
+      select sum(rc.puntos+rc.legacy_extra_puntos)::bigint
+      from public.rompecabezas_completados rc
+      where rc.cedula=p_ced
+        and to_char(rc.completado_en at time zone 'America/Bogota','YYYY-MM')=p_mes
+    ),0)
+    +
+    coalesce((
+      select sum(sk.puntos)::bigint
+      from public.surf_kingo_recompensas sk
+      where sk.cedula=p_ced and sk.mes=p_mes
+    ),0);
+$function$;
+
+revoke all on function public.surf_kingo_usuario(text,text) from public;
+revoke all on function public.surf_kingo_iniciar_partida(text,text) from public;
+revoke all on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) from public;
+revoke all on function public.surf_kingo_admin_estado(text) from public;
+revoke all on function public.surf_kingo_admin_guardar_config(text,jsonb) from public;
+revoke all on function public.surf_kingo_admin_cerrar_dia(text,date) from public;
+
+grant execute on function public.surf_kingo_usuario(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_iniciar_partida(text,text) to anon,authenticated;
+grant execute on function public.surf_kingo_finalizar_partida(text,text,uuid,jsonb,text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_estado(text) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_guardar_config(text,jsonb) to anon,authenticated;
+grant execute on function public.surf_kingo_admin_cerrar_dia(text,date) to anon,authenticated;
+
+      or (item.value->>'min')::integer<1 or (item.value->>'min')::integer>100000
+      or (item.value->>'points')::integer<0 or (item.value->>'points')::integer>1000) then
     raise exception 'Hay rangos de puntuación o puntos fuera de los límites permitidos';
   end if;
   if jsonb_typeof(v_podium)<>'array' or jsonb_array_length(v_podium)<>3
