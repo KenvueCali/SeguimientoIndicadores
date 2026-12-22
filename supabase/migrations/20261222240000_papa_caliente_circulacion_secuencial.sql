@@ -116,8 +116,7 @@ begin
   select count(*) into v_eligible
   from public.papa_caliente_jugadores
   where sala_id=p_sala and estado='activo'
-    and (exclusion_hasta_ronda is null or exclusion_hasta_ronda<v_round)
-    and cedula<>case when v_new_round then '' else s.jugador_actual end;
+    and (exclusion_hasta_ronda is null or exclusion_hasta_ronda<v_round);
 
   if not v_new_round and v_eligible=0 then
     return jsonb_build_object('esperando',true,'motivo','sin_siguiente_jugador_elegible',
