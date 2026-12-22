@@ -18,6 +18,7 @@ create table if not exists public.surf_kingo_sesiones (
   id uuid primary key default gen_random_uuid(),
   cedula text not null references public.usuarios(cedula) on delete cascade,
   iniciada_en timestamptz not null default clock_timestamp(),
+  duracion_segundos integer not null default 120 check (duracion_segundos between 30 and 180),
   finalizada_en timestamptz,
   fecha_local date not null default (now() at time zone 'America/Bogota')::date,
   estado text not null default 'activa' check (estado in ('activa','finalizada','abandonada')),
@@ -114,7 +115,7 @@ begin
       and creada_en at time zone 'America/Bogota' < (v_today+1)::timestamp;
   select coalesce(jsonb_agg(x order by x.puntaje desc,x.nombre),'[]'::jsonb) into v_ranking
   from (
-    select u.cedula,u.nombre,max(s.puntaje) as puntaje
+    select u.nombre,max(s.puntaje) as puntaje
     from public.surf_kingo_sesiones s
     join public.usuarios u on u.cedula=s.cedula
     where s.fecha_local=v_today and s.estado='finalizada'
@@ -170,7 +171,8 @@ begin
   if v_count>=v_cfg.limite_partidas_diarias then
     raise exception 'Alcanzaste el límite diario de partidas de Surf KINGO';
   end if;
-  insert into public.surf_kingo_sesiones(cedula,fecha_local) values(p_ced,v_today) returning id into v_id;
+  insert into public.surf_kingo_sesiones(cedula,fecha_local,duracion_segundos)
+    values(p_ced,v_today,v_cfg.duracion_segundos) returning id into v_id;
   return v_id;
 end;
 $function$;
@@ -187,17 +189,17 @@ declare
   v_cfg public.surf_kingo_config%rowtype;
   v_game public.surf_kingo_sesiones%rowtype;
   v_record public.surf_kingo_records%rowtype;
-  v_event jsonb;
   v_elapsed numeric;
   v_effective numeric;
-  v_t integer;
-  v_prev_t integer := -2000;
   v_tricks integer := 0;
   v_distance integer;
   v_score integer;
-  v_threshold integer;
-  v_reward integer := 0;
+  v_reward_row record;
+  v_award integer := 0;
+  v_reward_total integer := 0;
+  v_remaining integer := 0;
   v_daily integer := 0;
+  v_awarded jsonb := '[]'::jsonb;
   v_new_record boolean := false;
   v_month text := to_char(now() at time zone 'America/Bogota','YYYY-MM');
 begin
@@ -213,43 +215,49 @@ begin
   if v_game.id is null then raise exception 'La partida no existe o ya fue finalizada'; end if;
   v_elapsed:=extract(epoch from(clock_timestamp()-v_game.iniciada_en));
   if v_elapsed<3 then raise exception 'La partida terminó demasiado rápido'; end if;
-  if v_elapsed>coalesce(v_cfg.duracion_segundos,120)+20 then
+  if v_elapsed>v_game.duracion_segundos+20 then
     raise exception 'La sesión superó el tiempo máximo permitido';
   end if;
-  v_effective:=least(v_elapsed,coalesce(v_cfg.duracion_segundos,120));
-  if p_motivo='tiempo' and v_elapsed < coalesce(v_cfg.duracion_segundos,120)-1 then
+  v_effective:=least(v_elapsed,v_game.duracion_segundos);
+  if p_motivo='tiempo' and v_elapsed < v_game.duracion_segundos-1 then
     raise exception 'La partida aún no alcanza su duración máxima';
   end if;
-  for v_event in select value from jsonb_array_elements(p_eventos) loop
-    if coalesce(v_event->>'type','')<>'trick' then raise exception 'Evento de maniobra no reconocido'; end if;
-    if coalesce(v_event->>'t','') !~ '^[0-9]{1,8}$' then raise exception 'Tiempo de maniobra no válido'; end if;
-    v_t:=(v_event->>'t')::integer;
-    if v_t<v_prev_t+1200 or v_t>(v_elapsed*1000)::integer then
-      raise exception 'La secuencia de maniobras no es válida';
-    end if;
-    v_prev_t:=v_t;
-    v_tricks:=v_tricks+1;
-  end loop;
-  if v_tricks>floor(v_effective/1.2)+1 then raise exception 'Cantidad de maniobras no válida'; end if;
+  -- Los eventos enviados por el navegador no son una fuente confiable de puntuación.
+  -- El servidor calcula el resultado únicamente con el tiempo real transcurrido.
+  v_tricks:=0;
   v_distance:=floor(v_effective*8)::integer;
-  v_score:=floor(v_effective*5)::integer + v_tricks*100 + greatest(v_tricks-1,0)*25;
+  v_score:=floor((v_effective/greatest(v_game.duracion_segundos,1))*1200)::integer;
   select * into v_record from public.surf_kingo_records where cedula=p_ced for update;
   v_new_record:=v_score>coalesce(v_record.mejor_puntaje,0);
   select coalesce(sum(puntos),0)::integer into v_daily from public.surf_kingo_recompensas
     where cedula=p_ced and (creada_en at time zone 'America/Bogota')::date=(now() at time zone 'America/Bogota')::date;
+  v_remaining:=greatest(0,coalesce(v_cfg.limite_puntos_diarios,100)-v_daily);
   if v_new_record then
-    select (r->>'min')::integer,(r->>'points')::integer into v_threshold,v_reward
-    from jsonb_array_elements(coalesce(v_cfg.recompensas,'[]'::jsonb)) r
-    where (r->>'min')::integer<=v_score
-      and not exists(select 1 from public.surf_kingo_recompensas x
-        where x.cedula=p_ced and x.tipo='record' and x.umbral=(r->>'min')::integer)
-    order by (r->>'min')::integer desc limit 1;
-    v_reward:=least(coalesce(v_reward,0),greatest(0,coalesce(v_cfg.limite_puntos_diarios,100)-v_daily));
-  else
-    v_reward:=0;
+    -- Entrega todos los umbrales nuevos alcanzados, en orden ascendente,
+    -- respetando el tope diario total de Puntos KINGO.
+    for v_reward_row in
+      select (r->>'min')::integer as threshold,(r->>'points')::integer as points
+      from jsonb_array_elements(coalesce(v_cfg.recompensas,'[]'::jsonb)) r
+      where (r->>'min')::integer<=v_score
+        and not exists(select 1 from public.surf_kingo_recompensas x
+          where x.cedula=p_ced and x.tipo='record' and x.umbral=(r->>'min')::integer)
+      order by (r->>'min')::integer asc
+    loop
+      v_award:=least(v_reward_row.points,v_remaining);
+      if v_award>0 then
+        insert into public.surf_kingo_recompensas(cedula,sesion_id,tipo,umbral,mes,puntos)
+        values(p_ced,p_sesion,'record',v_reward_row.threshold,v_month,v_award)
+        on conflict do nothing;
+        if found then
+          v_reward_total:=v_reward_total+v_award;
+          v_remaining:=v_remaining-v_award;
+          v_awarded:=v_awarded||jsonb_build_array(jsonb_build_object('threshold',v_reward_row.threshold,'points',v_award));
+        end if;
+      end if;
+    end loop;
   end if;
-  insert into public.surf_kingo_sesiones(id,cedula,iniciada_en,finalizada_en,fecha_local,estado,puntaje,distancia,trucos,eventos,motivo_fin)
-  values(v_game.id,v_game.cedula,v_game.iniciada_en,clock_timestamp(),v_game.fecha_local,'finalizada',v_score,v_distance,v_tricks,p_eventos,p_motivo)
+  insert into public.surf_kingo_sesiones(id,cedula,iniciada_en,duracion_segundos,finalizada_en,fecha_local,estado,puntaje,distancia,trucos,eventos,motivo_fin)
+  values(v_game.id,v_game.cedula,v_game.iniciada_en,v_game.duracion_segundos,clock_timestamp(),v_game.fecha_local,'finalizada',v_score,v_distance,v_tricks,'[]'::jsonb,p_motivo)
   on conflict(id) do update set finalizada_en=excluded.finalizada_en,estado='finalizada',
     puntaje=excluded.puntaje,distancia=excluded.distancia,trucos=excluded.trucos,
     eventos=excluded.eventos,motivo_fin=excluded.motivo_fin;
@@ -262,18 +270,13 @@ begin
     partidas=public.surf_kingo_records.partidas+1,
     actualizado_en=now(),
     mejorado_en=case when v_new_record then now() else public.surf_kingo_records.mejorado_en end;
-  if v_reward>0 and v_threshold is not null then
-    insert into public.surf_kingo_recompensas(cedula,sesion_id,tipo,umbral,mes,puntos)
-    values(p_ced,p_sesion,'record',v_threshold,v_month,v_reward)
-    on conflict do nothing;
-  end if;
   select * into v_record from public.surf_kingo_records where cedula=p_ced;
   return jsonb_build_object(
     'score',v_score,'distance',v_distance,'tricks',v_tricks,
     'record',v_record.mejor_puntaje,'new_record',v_new_record,
-    'points_earned',coalesce(v_reward,0),'reward_threshold',v_threshold,
-    'points_today',v_daily+coalesce(v_reward,0),
-    'points_daily_remaining',greatest(0,coalesce(v_cfg.limite_puntos_diarios,100)-v_daily-coalesce(v_reward,0)),
+    'points_earned',v_reward_total,'rewards_awarded',v_awarded,
+    'points_today',v_daily+v_reward_total,
+    'points_daily_remaining',greatest(0,coalesce(v_cfg.limite_puntos_diarios,100)-v_daily-v_reward_total),
     'sessions',v_record.partidas,'reason',p_motivo
   );
 end;
