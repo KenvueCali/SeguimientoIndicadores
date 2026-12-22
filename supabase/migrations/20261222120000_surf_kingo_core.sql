@@ -236,12 +236,12 @@ begin
     -- Entrega todos los umbrales nuevos alcanzados, en orden ascendente,
     -- respetando el tope diario total de Puntos KINGO.
     for v_reward_row in
-      select (r->>'min')::integer as threshold,(r->>'points')::integer as points
-      from jsonb_array_elements(coalesce(v_cfg.recompensas,'[]'::jsonb)) r
-      where (r->>'min')::integer<=v_score
+      select (item.value->>'min')::integer as threshold,(item.value->>'points')::integer as points
+      from jsonb_array_elements(coalesce(v_cfg.recompensas,'[]'::jsonb)) as item(value)
+      where (item.value->>'min')::integer<=v_score
         and not exists(select 1 from public.surf_kingo_recompensas x
-          where x.cedula=p_ced and x.tipo='record' and x.umbral=(r->>'min')::integer)
-      order by (r->>'min')::integer asc
+          where x.cedula=p_ced and x.tipo='record' and x.umbral=(item.value->>'min')::integer)
+      order by (item.value->>'min')::integer asc
     loop
       v_award:=least(v_reward_row.points,v_remaining);
       if v_award>0 then
@@ -345,6 +345,13 @@ begin
        or (item.value->>'points')::integer > 1000
   ) then
     raise exception 'Hay rangos de puntuación o puntos fuera de los límites permitidos';
+  end if;
+  if exists(
+    select 1 from jsonb_array_elements(v_rewards) as item(value)
+    group by (item.value->>'min')::integer
+    having count(*)>1
+  ) then
+    raise exception 'No puedes repetir un mismo umbral de récord';
   end if;
   if v_podium is null or jsonb_typeof(v_podium)<>'array' or jsonb_array_length(v_podium)<>3
     or exists(
