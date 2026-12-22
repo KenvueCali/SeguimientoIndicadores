@@ -1,6 +1,6 @@
 # Papa Caliente — Fase 1: auditoría técnica y diseño del inventario de tarjetas
 
-**Estado:** auditoría de solo lectura completada; implementación aún no desplegada.  
+**Estado:** catálogo, inventario, reparto y presentación privada implementados en esta rama; migración y código aún no desplegados ni aplicados a Supabase.  
 **Rama:** `feature/papa-caliente-tarjetas-fase1`  
 **Base auditada:** `main` en `cd6ff5210b7ba4f0aa31d0858864bbfeab4ca84e`.
 
@@ -10,7 +10,7 @@
 - Se inspeccionaron el módulo `papa-caliente.js`, las RPC principales, el esquema actual, constraints y RLS.
 - Las consultas a Supabase fueron exclusivamente de lectura. No se crearon tablas, no se aplicaron migraciones y no se alteró producción.
 - No se modificó `main` ni se publicó ningún cambio a producción.
-- El motor de tarjetas debe permanecer desactivado para salas nuevas hasta que inventario, reparto y pruebas estén completos.
+- Las salas nuevas mantienen las tarjetas desactivadas por defecto. El anfitrión puede activarlas en la sala de espera.\n- Los efectos de las 18 tarjetas todavía no se pueden usar; esta entrega cubre catálogo, inventario, reparto y visualización privada.
 
 ## Hallazgos confirmados
 
@@ -141,3 +141,36 @@ Los cambios a `papa_caliente_salas` deben ser aditivos y compatibles. Antes de e
 - No se activa ningún efecto de tarjeta en esta entrega.
 - Las partidas sin tarjetas mantienen el comportamiento anterior.
 - No se alteran puntos, reloj, secuencia de turnos ni reglas de eliminación en esta primera entrega.
+
+
+## Implementación realizada en esta rama
+
+### Migración preparada (no aplicada)
+
+La migración añade:
+- `tarjetas_habilitadas` y `tarjetas_config` a salas, con tarjetas desactivadas por defecto.
+- Catálogo de 18 tarjetas con pesos iniciales aprobados.
+- Inventario con FK al jugador de la sala, estado y origen.
+- Bitácora de repartos.
+- RLS activado y acceso directo revocado a `anon`, `authenticated` y `public`.
+- RPC autenticadas con `public._user(p_ced,p_clave)` para configurar la sala y consultar el inventario propio.
+- Trigger de base de datos que reparte hasta 3 cartas iniciales al comenzar y 1 al comenzar cada ronda posterior, solo a jugadores activos y con espacio.
+- Selección ponderada sin repetir la misma tarjeta dentro de un reparto individual. Las cartas usadas no ocupan espacio de mano; las disponibles sí.
+
+La idempotencia se protege con bloqueo transaccional por sala/jugador y un índice único de eventos por tipo y ronda. El trigger forma parte de la misma transacción que el cambio de estado/ronda: si el inicio o avance revierte, el reparto también revierte.
+
+### Interfaz incorporada
+
+- El anfitrión puede activar/desactivar el sistema desde la sala de espera.
+- Las tarjetas se muestran únicamente al propietario mediante una RPC autenticada.
+- Se muestra el máximo de 3 disponibles, con descripción y grupo.
+- No existe todavía acción para jugar una tarjeta; los botones/efectos se incorporarán después de probar el reparto.
+
+### Pendientes antes de activar en producción
+
+1. Aplicar la migración únicamente en un entorno de pruebas autorizado.
+2. Ejecutar pruebas reales de concurrencia, aislamiento entre jugadores, tope de mano, reparto inicial y reparto por ronda.
+3. Verificar las RPC y los triggers en Supabase y ejecutar los asesores de seguridad.
+4. Completar la configuración por tarjeta (habilitar/deshabilitar individualmente y pesos por sala).
+5. Integrar efectos de tarjetas y secuencia de turnos en una fase posterior.
+6. Abrir PR para revisión y esperar aprobación antes de merge o producción.
