@@ -6,7 +6,7 @@
  const rpc=(n,a)=>{if(typeof window.rpc!=='function')throw new Error('Conexión RPC de KINGO no disponible');return window.rpc(n,a);};
  const user=()=>{const c=ctx();if(!c?.S?.ced||!c?.S?.clave)throw new Error('Sesión KINGO no disponible');return {p_ced:c.S.ced,p_clave:c.S.clave};};
  const admin=()=>{const c=ctx();if(!c?.S?.clave)throw new Error('Clave administrativa no disponible');return {p_admin:c.S.clave};};
- let room=null,state=null,cats=[],timer=null,busy=false,adminState=null,adminEditingCategory=null,stateSignature='',audioCtx=null,lastBeepSecond=null,lastRound=null,lastGameState=null,lastEliminated=0,lastMyTurn=false,turnNoticeVisible=false,lastPublicCardEventId=0,latestPublicCardEvent=null;let lastClockEventId=null,pendingClockAdjustment=null,serverClockOffsetMs=0;
+ let room=null,state=null,cats=[],timer=null,busy=false,adminState=null,adminEditingCategory=null,stateSignature='',audioCtx=null,lastBeepSecond=null,lastRound=null,lastGameState=null,lastEliminated=0,lastMyTurn=false,turnNoticeVisible=false,lastPublicCardEventId=0,latestPublicCardEvent=null,publicEventsRoom=null;let lastClockEventId=null,pendingClockAdjustment=null,serverClockOffsetMs=0;
  try{room=localStorage.getItem('kingo-papa-caliente-room')||null}catch(e){}
  function sound(type){
   try{
@@ -149,6 +149,7 @@
    next.intentos_incorrectos=Number(myTurnState?.intentos_incorrectos||0);
    next.puede_pasarpapa_aleatorio=!!myTurnState?.puede_pasarpapa_aleatorio;
    next.tarjetas=await rpc('papa_caliente_tarjetas_estado',{...credentials,p_sala:room});
+   if(publicEventsRoom!==room){publicEventsRoom=room;lastPublicCardEventId=0;latestPublicCardEvent=null;}
    const publicEvents=await rpc('papa_caliente_tarjetas_eventos_estado',{...credentials,p_sala:room,p_desde_id:lastPublicCardEventId});
    const incomingEvents=Array.isArray(publicEvents?.eventos)?publicEvents.eventos:[];
    for(const event of incomingEvents){
