@@ -122,8 +122,7 @@ begin
 
   select tarjetas_config into v_config
   from public.papa_caliente_salas
-  where id=p_sala and tarjetas_habilitadas and estado='jugando'
-  for update;
+  where id=p_sala and tarjetas_habilitadas and estado='jugando';
 
   if not found then return; end if;
 
@@ -174,7 +173,7 @@ begin
 
     if v_weight_total<=0 then exit; end if;
 
-    v_roll := random()*v_weight_total;
+    v_roll := (random()*v_weight_total::double precision)::numeric;
 
     select x.clave into v_key
     from (
