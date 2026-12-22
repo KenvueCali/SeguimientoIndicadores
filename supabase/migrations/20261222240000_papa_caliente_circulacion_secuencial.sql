@@ -137,28 +137,29 @@ begin
       and exclusion_hasta_ronda<v_round;
   end if;
 
-  select cedula into v_next
-  from public.papa_caliente_jugadores
-  where sala_id=p_sala and estado='activo'
-    and (exclusion_hasta_ronda is null or exclusion_hasta_ronda<v_round)
-    and (v_new_round or cedula<>s.jugador_actual)
-  order by
-    case when v_direction=1 then
-      case when orden_circulacion>coalesce(v_current_order,0) then 0 else 1 end
-    else
-      case when orden_circulacion<coalesce(v_current_order,2147483647) then 0 else 1 end
-    end,
-    case when v_direction=1 then orden_circulacion end asc,
-    case when v_direction=-1 then orden_circulacion end desc
-  limit 1;
+  if p_destino is not null then
+    select cedula into v_next
+    from public.papa_caliente_jugadores
+    where sala_id=p_sala and cedula=p_destino and estado='activo'
+      and (exclusion_hasta_ronda is null or exclusion_hasta_ronda<v_round)
+      and (v_new_round or cedula<>s.jugador_actual);
+    if v_next is null then
+      raise exception 'Selecciona otro jugador que siga activo y pueda participar en esta ronda.';
+    end if;
+  else
+    -- El pase automático por dos intentos fallidos conserva la selección aleatoria del servidor.
+    select cedula into v_next
+    from public.papa_caliente_jugadores
+    where sala_id=p_sala and estado='activo'
+      and (exclusion_hasta_ronda is null or exclusion_hasta_ronda<v_round)
+      and (v_new_round or cedula<>s.jugador_actual)
+    order by random()
+    limit 1;
+  end if;
 
   if v_next is null then
     return jsonb_build_object('esperando',true,'motivo','sin_siguiente_jugador_elegible',
       'ronda',v_round,'segundos_ronda',greatest(0,ceil(extract(epoch from (v_round_end-v_now)))::integer));
-  end if;
-
-  if p_destino is not null and p_destino<>v_next then
-    raise exception 'La circulación es secuencial. El siguiente participante es quien sigue en el orden de la sala.';
   end if;
 
   v_letter:=substr('ABCDEFGHIJKLMNÑOPQRSTUVWXYZ',1+floor(random()*27)::integer,1);
