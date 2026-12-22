@@ -26,7 +26,7 @@
             '</div>'+
           '</div>'+
         '</div>'+
-        '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="tag">← → / A D · Equilibrio</span><span class="tag">↑ / W / Espacio · Saltar</span><span class="tag">Mouse · Inclinar</span><span class="tag">Clic · Saltar</span></div>'+
+        '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="tag">← → / A D · Equilibrio</span><span class="tag">↓ / S · Estabilizar</span><span class="tag">↑ / W / Espacio · Saltar</span><span class="tag">Mouse · Inclinar</span><span class="tag">Clic · Saltar</span></div>'+
         '<div class="row" style="margin-top:10px"><div style="flex:1"><div class="mute">Equilibrio</div><div style="height:10px;background:#d9e6ed;border-radius:9px;overflow:hidden"><div id="surf-balance" style="height:100%;width:100%;background:#0e8f83;transition:width .1s"></div></div></div><div style="text-align:right;min-width:130px"><div class="mute">Puntuación actual</div><b id="surf-live-score" style="font-size:1.35rem">0</b></div></div>'+
       '</div>'+
       '<div class="card" style="margin:0 14px 14px"><div class="row"><b>🏆 Ranking diario de surf</b><span class="tag">Mejor partida por persona</span></div><div id="surf-ranking" class="mute" style="margin-top:8px">Aún no hay resultados hoy.</div></div>'+
@@ -110,7 +110,6 @@
     document.removeEventListener('keydown',handlers.down);
     document.removeEventListener('keyup',handlers.up);
     handlers=null;keys={};
-    if(canvas){canvas.onmousemove=null;canvas.onmousedown=null;canvas.oncontextmenu=null;}
   }
   async function start(){
     if(game&&game.running)return;
@@ -137,9 +136,11 @@
     const left= Math.max(0,duration-game.elapsed);
     setText('surf-time-tag',Math.ceil(left)+' s');
     const steer=(keys.arrowleft||keys.a?-1:0)+(keys.arrowright||keys.d?1:0);
-    const target=steer?steer:game.mouseLean*.85;
-    game.lean+=(target-game.lean)*Math.min(1,dt*4.5);
-    if(Math.abs(game.lean)>.88)game.balance-=dt*13;
+    const stabilizing=!!(keys.arrowdown||keys.s);
+    const target=stabilizing?0:(steer?steer:game.mouseLean*.85);
+    game.lean+=(target-game.lean)*Math.min(1,dt*(stabilizing?7:4.5));
+    if(stabilizing)game.balance=Math.min(100,game.balance+dt*17);
+    else if(Math.abs(game.lean)>.88)game.balance-=dt*13;
     else game.balance=Math.min(100,game.balance+dt*5);
     const speed=300+Math.min(170,game.elapsed*1.25);
     game.spawn-=dt;
