@@ -47,8 +47,7 @@ begin
     'rondas_maximas',p_rondas,'duracion_ronda_segundos',p_duracion_ronda_segundos,
     'tiempo_respuesta_segundos',p_tiempo_respuesta_segundos,'permitir_palabras_repetidas',coalesce(p_permitir_palabras_repetidas,true));
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.papa_caliente_responder(p_ced text, p_clave text, p_sala uuid, p_palabra text)
  RETURNS jsonb
@@ -290,8 +289,7 @@ begin
       ' segundos. Pasa la papa antes de que termine tu participación de '||t.segundos||' segundos.'
   );
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.papa_caliente_estado(p_ced text, p_clave text, p_sala uuid)
  RETURNS jsonb
@@ -458,5 +456,4 @@ begin
     ) else null end
   );
 end;
-$function$
-
+$function$;
