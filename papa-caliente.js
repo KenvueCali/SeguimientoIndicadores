@@ -142,8 +142,12 @@
   if(!room||busy)return;busy=true;
   try{
    const requestStartedAt=Date.now();
-   const next=await rpc('papa_caliente_estado',{...user(),p_sala:room});
-   next.tarjetas=await rpc('papa_caliente_tarjetas_estado',{...user(),p_sala:room});
+   const credentials=user();
+   const next=await rpc('papa_caliente_estado',{...credentials,p_sala:room});
+   const myTurnState=await rpc('papa_caliente_mi_turno_estado',{...credentials,p_sala:room});
+   next.intentos_incorrectos=Number(myTurnState?.intentos_incorrectos||0);
+   next.puede_pasarpapa_aleatorio=!!myTurnState?.puede_pasarpapa_aleatorio;
+   next.tarjetas=await rpc('papa_caliente_tarjetas_estado',{...credentials,p_sala:room});
    const responseReceivedAt=Date.now();
    if(next?.sala?.reloj_servidor_en)serverClockOffsetMs=new Date(next.sala.reloj_servidor_en).getTime()-((requestStartedAt+responseReceivedAt)/2);
    const signatureState=next?{...next,sala:next.sala?{...next.sala}:next.sala}:next;
