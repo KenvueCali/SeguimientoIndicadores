@@ -31,7 +31,7 @@ Esta continuación prepara infraestructura, pero todavía no habilita el uso de 
 - Verificar sintaxis JavaScript, CSS y renderizado de interfaz.
 - Probar visualmente reparto inicial, carta por ronda, cartas usadas, feed de eventos compartidos y preferencia de movimiento reducido.
 - Verificar que el feed público nunca devuelve eventos `reparto_inicial` o `reparto_ronda`, ni inventarios privados.
-- Aplicar en entorno de validación, en orden, las migraciones `20261222233000_papa_caliente_estado_privado_intentos.sql`, `20261222240000_papa_caliente_circulacion_secuencial.sql` y `20261222241000_papa_caliente_eventos_publicos.sql`.
+- Aplicar en entorno de validación, en orden, las migraciones `20261222233000_papa_caliente_estado_privado_intentos.sql`, `20261222235000_papa_caliente_circulacion_secuencial.sql` y `20261222235500_papa_caliente_eventos_publicos.sql`.
 - Probar dos respuestas incorrectas y confirmar que el botón aparece tras el segundo rechazo, no antes; verificar que un participante distinto no recibe el contador privado.
 - Verificar que el botón no aparece como accionable si no existe otro jugador activo o si venció cualquiera de los relojes.
 - Probar la RPC con expiración de participación y de ronda, para asegurar que el botón no extienda el reloj ni permita pasar después del cierre.
