@@ -9,8 +9,14 @@
 - El botón aparece tras dos intentos incorrectos y solo se habilita si el servidor confirma que existe otro jugador activo y que ambos relojes siguen vigentes.
 - La selección del destinatario sigue siendo aleatoria y la valida el servidor mediante `papa_caliente_pasarpapa`; el cliente no elige ni manipula el destino.
 
+## Infraestructura añadida en esta continuación
+- Se agrega un feed RPC de eventos públicos separado del inventario privado. Filtra los eventos de reparto para no revelar cartas ajenas y devuelve únicamente metadatos seguros de activaciones/circulación.
+- Todos los clientes consultan el feed y muestran una animación compartida cuando reciben un evento `tarjeta_activada`.
+- Se agrega base de datos para orden persistente de participantes, sentido de circulación, exclusión temporal por ronda y acumulación de tiempo extra con límite de 60 segundos.
+- El inicio de una partida asigna el orden de circulación por antigüedad de ingreso. El pase automático por dos fallos conserva la selección aleatoria en servidor.
+
 ## Alcance funcional que sigue pendiente
-Esta entrega no habilita todavía el uso de efectos de las 18 tarjetas. La mano sigue siendo privada y las cartas se reparten según la fase 1. No se debe presentar como implementado el uso de Escudo, Reflejo, Reverso, Revolución, Eliminación, tiempo extra u otros efectos hasta completar RPC transaccionales y pruebas de concurrencia.
+Esta continuación prepara infraestructura, pero todavía no habilita el uso de efectos de las 18 tarjetas. No se debe presentar como implementado el uso de Escudo, Reflejo, Reverso, Revolución, Eliminación, tiempo extra u otros efectos. El sentido de circulación y las exclusiones temporales aún no se activan desde una RPC de uso de tarjeta; falta conectar esos campos a efectos transaccionales y a una animación de escenario con estado de resolución.
 
 ## Reglas de servidor que deben respetarse al completar los efectos
 - Circulación secuencial persistente; Reverso invierte el sentido y Revolución genera una nueva secuencia.
@@ -23,9 +29,11 @@ Esta entrega no habilita todavía el uso de efectos de las 18 tarjetas. La mano 
 
 ## Validación
 - Verificar sintaxis JavaScript, CSS y renderizado de interfaz.
-- Probar visualmente reparto inicial, carta por ronda, cartas usadas y preferencia de movimiento reducido.
-- Aplicar en entorno de validación la migración `20261222233000_papa_caliente_estado_privado_intentos.sql`.
+- Probar visualmente reparto inicial, carta por ronda, cartas usadas, feed de eventos compartidos y preferencia de movimiento reducido.
+- Verificar que el feed público nunca devuelve eventos `reparto_inicial` o `reparto_ronda`, ni inventarios privados.
+- Aplicar en entorno de validación, en orden, las migraciones `20261222233000_papa_caliente_estado_privado_intentos.sql`, `20261222240000_papa_caliente_circulacion_secuencial.sql` y `20261222241000_papa_caliente_eventos_publicos.sql`.
 - Probar dos respuestas incorrectas y confirmar que el botón aparece tras el segundo rechazo, no antes; verificar que un participante distinto no recibe el contador privado.
 - Verificar que el botón no aparece como accionable si no existe otro jugador activo o si venció cualquiera de los relojes.
 - Probar la RPC con expiración de participación y de ronda, para asegurar que el botón no extienda el reloj ni permita pasar después del cierre.
+- Verificar inicio con orden estable de participantes, avance de ronda, expiración de exclusiones y límite de tiempo extra de 60 segundos.
 - No aplicar cambios de esquema a producción desde esta rama.
