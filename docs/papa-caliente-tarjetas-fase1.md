@@ -101,12 +101,14 @@ La propiedad siempre se determina en servidor. El cliente solo recibe sus propia
 
 ### Configuración de sala
 
-La configuración por sala debe guardar:
+La configuración objetivo por sala debe guardar:
 - si el sistema de tarjetas está habilitado;
 - claves de tarjetas habilitadas;
 - pesos configurados;
 - tope de mano (máximo 3, no editable en esta fase);
 - política de reparto inicial y por ronda.
+
+En esta primera implementación solo se expone el interruptor general de tarjetas; el catálogo completo usa sus pesos predeterminados. La selección individual y los pesos personalizados quedan pendientes.
 
 No se cambia el comportamiento de salas existentes. Si el sistema no está habilitado, el juego debe seguir funcionando exactamente como hoy.
 
@@ -125,7 +127,7 @@ Los cambios a `papa_caliente_salas` deben ser aditivos y compatibles. Antes de e
 1. Crear migración versionada y catálogo de 18 tarjetas.
 2. Crear inventario y bitácora, con RLS y permisos cerrados.
 3. Crear RPC transaccionales para reparto inicial y por ronda, autenticadas con KINGO.
-4. Añadir respuesta privada del inventario propio en `papa_caliente_estado`.
+4. Exponer el inventario propio mediante una RPC separada y autenticada, sin ampliar la respuesta compartida de estado.
 5. Añadir UI de mano privada, sin botón de uso de efectos todavía.
 6. Añadir pruebas de reparto, tope 3, conservación de cartas, no duplicación, aislamiento entre jugadores y compatibilidad con salas sin tarjetas.
 7. Revisar el diff y abrir PR de revisión. No mergear ni aplicar a producción sin aprobación posterior.
