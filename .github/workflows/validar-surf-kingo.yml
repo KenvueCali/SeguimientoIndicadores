@@ -1,0 +1,138 @@
+name: Validar Surf KINGO
+
+on:
+  push:
+    branches:
+      - feature/surf-kingo
+    paths:
+      - 'surf-kingo.js'
+      - 'mecanografia.js'
+      - 'sala-juegos.js'
+      - 'index.html'
+      - 'supabase/migrations/20261222120000_surf_kingo_core.sql'
+      - '.github/workflows/validar-surf-kingo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    name: Sintaxis e integración JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validar sintaxis JavaScript
+        run: |
+          node --check surf-kingo.js
+          node --check mecanografia.js
+          node --check sala-juegos.js
+      - name: Validar puntos de integración
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const index = fs.readFileSync('index.html', 'utf8');
+          const games = fs.readFileSync('mecanografia.js', 'utf8');
+          const admin = fs.readFileSync('sala-juegos.js', 'utf8');
+          const surf = fs.readFileSync('surf-kingo.js', 'utf8');
+          const checks = [
+            ['Carga del módulo Surf', index.includes('surf-kingo.js')],
+            ['Surf aparece en el selector', games.includes("btn('surf'")],
+            ['Panel de jugador Surf', games.includes("panel('surf'")],
+            ['Panel administrativo Surf', admin.includes('sj-admin-surf')],
+            ['RPC de inicio', surf.includes("surf_kingo_iniciar_partida")],
+            ['RPC de cierre', surf.includes("surf_kingo_finalizar_partida")],
+            ['Limpieza de controles', surf.includes('surfKingoCleanup')],
+          ];
+          for (const [name, ok] of checks) {
+            console.log((ok ? 'PASS ' : 'FAIL ') + name);
+            if (!ok) process.exitCode = 1;
+          }
+          NODE
+
+  postgres:
+    name: Migración SQL en PostgreSQL aislado
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: surf_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d surf_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar contratos mínimos de KINGO
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d surf_test -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon;
+          create role authenticated;
+          create table public.usuarios (
+            cedula text primary key,
+            nombre text not null,
+            rol text
+          );
+          create table public.sala_juegos_recompensas (
+            cedula text, mes text, puntos integer, partida_id uuid
+          );
+          create table public.rompecabezas_completados (
+            partida_id uuid, puntos integer, legacy_extra_puntos integer,
+            cedula text, completado_en timestamptz
+          );
+          create function public._user(text,text) returns void
+          language plpgsql as $$ begin return; end $$;
+          create function public._admin(text) returns void
+          language plpgsql as $$ begin return; end $$;
+          SQL
+      - name: Aplicar migración Surf KINGO
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d surf_test -v ON_ERROR_STOP=1 \
+            -f supabase/migrations/20261222120000_surf_kingo_core.sql
+      - name: Verificar tablas, funciones y aislamiento
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d surf_test -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          declare
+            n integer;
+          begin
+            select count(*) into n from information_schema.tables
+            where table_schema='public'
+              and table_name in (
+                'surf_kingo_config','surf_kingo_sesiones',
+                'surf_kingo_records','surf_kingo_recompensas',
+                'surf_kingo_podios_cerrados'
+              );
+            if n <> 5 then raise exception 'Faltan tablas Surf KINGO: %',n; end if;
+
+            select count(*) into n from pg_proc p
+            join pg_namespace s on s.oid=p.pronamespace
+            where s.nspname='public' and p.proname like 'surf_kingo_%';
+            if n <> 6 then raise exception 'Cantidad inesperada de RPC Surf: %',n; end if;
+
+            if to_regclass('public.sala_juegos_partidas') is not null then
+              raise exception 'La prueba no debe crear ni modificar tablas de partidas de otros juegos';
+            end if;
+
+            if not exists (
+              select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace
+              where s.nspname='public' and p.proname='_puntos_juegos_mes'
+            ) then raise exception 'No se integró la función central de puntos'; end if;
+          end $$;
+          select 'PASS: migración, RPC y aislamiento verificados' as resultado;
+          SQL
