@@ -1,6 +1,9 @@
 name: Validar Surf KINGO
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - feature/surf-kingo
