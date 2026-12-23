@@ -107,7 +107,7 @@ begin
       select cedula,
         -row_number() over(order by gen_random_uuid(),cedula)::integer as nuevo_orden
       from public.papa_caliente_jugadores
-      where sala_id=p_sala and estado='activo'
+      where sala_id=p_sala
     )
     update public.papa_caliente_jugadores j
     set orden_circulacion=shuffled.nuevo_orden
@@ -118,7 +118,7 @@ begin
       select cedula,
         row_number() over(order by abs(orden_circulacion),cedula)::integer as nuevo_orden
       from public.papa_caliente_jugadores
-      where sala_id=p_sala and estado='activo'
+      where sala_id=p_sala
     )
     update public.papa_caliente_jugadores j
     set orden_circulacion=normalized.nuevo_orden
