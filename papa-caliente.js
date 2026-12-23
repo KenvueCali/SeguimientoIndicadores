@@ -108,11 +108,13 @@
  '</style>';}
  function updateClock(){
   const s=state?.sala;if(!s?.vence_en)return;
-  const remaining=Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-serverNowMs())/1000));
+  const frozen=!!(s.reloj_congelado_hasta&&new Date(s.reloj_congelado_hasta).getTime()>serverNowMs());
+  const remaining=frozen?Math.max(0,Number(s.reloj_congelado_global_restante||0)):Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-serverNowMs())/1000));
   const clock=$('pc-clock');if(clock)clock.textContent=remaining+'s';
-  const turnRemaining=s.vence_turno_en?Math.max(0,Math.ceil((new Date(s.vence_turno_en).getTime()-serverNowMs())/1000)):0;
+  const turnRemaining=frozen?Math.max(0,Number(s.reloj_congelado_turno_restante||0)):(s.vence_turno_en?Math.max(0,Math.ceil((new Date(s.vence_turno_en).getTime()-serverNowMs())/1000)):0);
   const turnClock=$('pc-turn-clock');if(turnClock)turnClock.textContent=turnRemaining+'s';
-  if(remaining>0&&lastBeepSecond!==remaining){sound('tick');lastBeepSecond=remaining;}
+  const indicator=$('pc-clock-adjustment');if(indicator){indicator.textContent=frozen?'⏸ RELOJ CONGELADO':'';indicator.classList.toggle('pc-freeze-active',frozen);}
+  if(!frozen&&remaining>0&&lastBeepSecond!==remaining){sound('tick');lastBeepSecond=remaining;}
   const bar=$('pc-clock-bar');if(bar){const total=Math.max(1,Number(s.duracion_ronda_segundos||s.tiempo_actual||60));bar.style.width=Math.max(0,Math.min(100,remaining/total*100))+'%';}
  }
  function render(){
@@ -125,7 +127,7 @@
   if(s.estado==='finalizada'){
    el.innerHTML='<div class="card"><h3>🏆 Partida finalizada</h3><p class="mute">Podio por puntuación acumulada · premios KINGO acreditados una sola vez.</p>'+(state.resultados||[]).map(r=>'<div class="row" style="padding:9px;border-bottom:1px solid var(--line)"><b>'+(['🥇','🥈','🥉'][r.posicion-1]||r.posicion+'.')+' '+esc(r.nombre)+'</b><span><b>'+Number(r.puntuacion||0).toFixed(2)+' pts</b><small class="mute" style="display:block">Premio: '+Number(r.puntos||0)+' puntos KINGO</small></span></div>').join('')+'<button onclick="papaCalienteLeave()">Volver</button></div>';return;
   }
-  const remaining=s.vence_en?Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-serverNowMs())/1000)):0,holder=ps.find(p=>String(p.cedula??'').trim()===String(s.jugador_actual??'').trim()),mine=isMyTurn(state),accepted=state.respuesta_aceptada;
+  const frozen=!!(s.reloj_congelado_hasta&&new Date(s.reloj_congelado_hasta).getTime()>serverNowMs()),remaining=frozen?Math.max(0,Number(s.reloj_congelado_global_restante||0)):(s.vence_en?Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-serverNowMs())/1000)):0),holder=ps.find(p=>String(p.cedula??'').trim()===String(s.jugador_actual??'').trim()),mine=isMyTurn(state),accepted=state.respuesta_aceptada;
   const width=Math.max(0,Math.min(100,remaining/Math.max(1,Number(s.duracion_ronda_segundos||s.tiempo_actual)||1)*100));
   const seats=ps.map((p,i)=>{
    const angle=(-Math.PI/2)+(2*Math.PI*i/Math.max(1,ps.length)),x=50+Math.cos(angle)*42,y=50+Math.sin(angle)*39;
