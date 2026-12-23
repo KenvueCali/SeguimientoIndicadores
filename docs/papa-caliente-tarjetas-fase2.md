@@ -70,4 +70,4 @@ Las otras tarjetas continúan pendientes. La migración no se ha aplicado a ning
 
 
 ### Ajuste final del pase ordinario
-Después de una palabra válida, el botón **Pasar la papa** ya no pide elegir un destinatario: el servidor avanza al siguiente participante según el orden y sentido vigentes. La RPC rechaza destinos manuales en ese flujo. Esto no afecta la carta **Pasar turno**, que sí permite seleccionar un objetivo, ni el pase tras dos intentos incorrectos, que sigue seleccionando aleatoriamente en servidor.
+Después de una palabra válida, el botón **Pasar la papa** ya no pide elegir un destinatario: el servidor avanza al siguiente participante según el orden y sentido vigentes. La RPC ignora cualquier destino legado enviado por clientes antiguos y aplica siempre la secuencia. Esto no afecta la carta **Pasar turno**, que sí permite seleccionar un objetivo, ni el pase tras dos intentos incorrectos, que sigue seleccionando aleatoriamente en servidor.
