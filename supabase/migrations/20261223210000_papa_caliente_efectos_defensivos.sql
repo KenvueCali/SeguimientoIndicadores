@@ -1,3 +1,10 @@
+-- Esquema persistente necesario para las protecciones de esta migración.
+alter table public.papa_caliente_jugadores
+  add column if not exists escudo_disponible boolean not null default false,
+  add column if not exists reflejo_disponible boolean not null default false,
+  add column if not exists invisibilidad_hasta timestamptz,
+  add column if not exists salvavidas_disponible boolean not null default false;
+
 -- Papa Caliente: efectos defensivos y de supervivencia, validados en servidor.
 -- Escudo y Reflejo interceptan Eliminación; Invisibilidad evita ser objetivo;
 -- Salvavidas consume su protección al expirar el reloj global.
