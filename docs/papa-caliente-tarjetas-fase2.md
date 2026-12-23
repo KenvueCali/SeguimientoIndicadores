@@ -37,3 +37,22 @@ Esta continuación prepara infraestructura, pero todavía no habilita el uso de 
 - Probar la RPC con expiración de participación y de ronda, para asegurar que el botón no extienda el reloj ni permita pasar después del cierre.
 - Verificar inicio con orden estable de participantes, avance de ronda, expiración de exclusiones y límite de tiempo extra de 60 segundos.
 - No aplicar cambios de esquema a producción desde esta rama.
+
+
+## Fase 2 — activación transaccional inicial (borrador técnico)
+
+Se incorpora la migración `20261223090000_papa_caliente_tarjetas_activar_inicial.sql` con la RPC `papa_caliente_tarjeta_activar`. La función valida credenciales KINGO, sala, participante actual, ambos relojes y estado de la carta; bloquea la sala y la fila de inventario para impedir doble consumo concurrente; consume la carta y aplica el efecto dentro de la misma transacción; y emite `tarjeta_activada` en el feed público sin incluir datos de la mano privada.
+
+Efectos incluidos en esta primera entrega:
+- **Reverso:** invierte el sentido persistido.
+- **Revolución:** genera una nueva secuencia aleatoria sin colisiones en el índice único del orden.
+- **Eliminación:** excluye al objetivo hasta finalizar la ronda actual; la exclusión es temporal.
+- **Pasar turno:** entrega la papa al objetivo elegido y conserva el reloj global.
+
+La interfaz solo muestra el botón de activación para esas cuatro cartas y únicamente a quien tiene la papa. Las otras cartas permanecen explícitamente como “Próximamente”. La regla de pase aleatorio tras dos fallos no se modifica.
+
+### Validación y límites
+- La migración no se ha aplicado a ninguna base de datos.
+- No se han ejecutado pruebas PostgreSQL, de concurrencia ni de navegador/multijugador.
+- El cambio no habilita automáticamente tarjetas en salas ni publica producción.
+- La circulación secuencial automática entre participaciones aún requiere conectar el sentido y orden persistentes con el avance ordinario; Reverso y Revolución ya modifican esos valores, pero no se afirma que toda la rotación automática esté terminada.
