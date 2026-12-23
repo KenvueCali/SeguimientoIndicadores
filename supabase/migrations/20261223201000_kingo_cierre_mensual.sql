@@ -319,6 +319,7 @@ begin
   update public.simon_dice_progreso
   set etapa_actual=0,checkpoints='{}'::jsonb,respondio_correcto=false,
       completado=false,puntos_otorgados=0,actualizado_en=now();
+  delete from public.simon_dice_asignaciones;
 
   update public.game_user_progress
   set current_zone_id=null,player_state='{}'::jsonb,game_points=0,last_event_at=null,updated_at=now();
