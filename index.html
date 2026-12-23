@@ -4124,30 +4124,30 @@ function adminCierresMensualesView(){
   const d=CIERRE_MENSUAL_DETALLE;
   const ranking=Array.isArray(d?.ranking)?d.ranking:[];
   const top=ranking.slice(0,5);
-  return \`<div class="card" style="border-left:5px solid var(--gold)">
+  return `<div class="card" style="border-left:5px solid var(--gold)">
     <h3 style="margin:0 0 5px">🏁 Temporadas mensuales KINGO</h3>
     <p class="mute" style="margin:0 0 10px">Cada día 1, a las 00:10 (hora Colombia), KINGO guarda el ranking del mes que terminó y reinicia los récords y avances personales de los juegos. Las partidas y movimientos históricos se conservan.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap">
       <button type="button" class="sec" onclick="cargarCierresMensuales()">↻ Actualizar cierres</button>
-      \${CIERRES_MENSUALES.length?\`<label for="kingo-cierre-mes" class="mute" style="font-size:.85rem">Mes archivado</label><select id="kingo-cierre-mes" style="width:auto;min-width:190px;margin:0" onchange="seleccionarCierreMensual(this.value)">\${CIERRES_MENSUALES.map(x=>\`<option value="\${esc(x.mes)}" \${(CIERRE_MES_SELECCIONADO||CIERRES_MENSUALES[0]?.mes)===x.mes?'selected':''}>\${esc(nombreMesKingo(x.mes))}</option>\`).join('')}</select>\`:''}
+      ${CIERRES_MENSUALES.length?`<label for="kingo-cierre-mes" class="mute" style="font-size:.85rem">Mes archivado</label><select id="kingo-cierre-mes" style="width:auto;min-width:190px;margin:0" onchange="seleccionarCierreMensual(this.value)">${CIERRES_MENSUALES.map(x=>`<option value="${esc(x.mes)}" ${(CIERRE_MES_SELECCIONADO||CIERRES_MENSUALES[0]?.mes)===x.mes?'selected':''}>${esc(nombreMesKingo(x.mes))}</option>`).join('')}</select>`:''}
     </div>
-    \${CIERRES_MENSUALES_CARGANDO?'<p class="mute">Consultando cierres archivados…</p>':''}
-    \${!CIERRES_MENSUALES_CARGANDO&&!CIERRES_MENSUALES.length?'<p class="mute" style="margin-bottom:0">Todavía no hay meses cerrados. El primer informe aparecerá después del primer cierre automático.</p>':''}
+    ${CIERRES_MENSUALES_CARGANDO?'<p class="mute">Consultando cierres archivados…</p>':''}
+    ${!CIERRES_MENSUALES_CARGANDO&&!CIERRES_MENSUALES.length?'<p class="mute" style="margin-bottom:0">Todavía no hay meses cerrados. El primer informe aparecerá después del primer cierre automático.</p>':''}
   </div>
-  \${d?\`<div class="card">
+  ${d?`<div class="card">
     <div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
-      <div><span class="kg-eyebrow">INFORME HISTÓRICO</span><h3 style="margin:3px 0">\${esc(nombreMesKingo(d.mes))}</h3><p class="mute" style="margin:0">Cerrado: \${esc(new Date(d.cerrado_en).toLocaleString('es-CO'))}</p></div>
+      <div><span class="kg-eyebrow">INFORME HISTÓRICO</span><h3 style="margin:3px 0">${esc(nombreMesKingo(d.mes))}</h3><p class="mute" style="margin:0">Cerrado: ${esc(new Date(d.cerrado_en).toLocaleString('es-CO'))}</p></div>
       <button type="button" class="gold" onclick="descargarInformeMensual()">⬇ Generar imagen del ranking</button>
     </div>
     <div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0">
-      <div class="card" style="margin:0"><small class="mute">Usuarios en ranking</small><h2 style="margin:3px 0">\${Number(d.total_usuarios)||0}</h2></div>
-      <div class="card" style="margin:0"><small class="mute">Usuarios con puntos</small><h2 style="margin:3px 0">\${Number(d.usuarios_con_puntos)||0}</h2></div>
-      <div class="card" style="margin:0"><small class="mute">Puntos del mes</small><h2 style="margin:3px 0">\${(Number(d.puntos_totales)||0).toLocaleString('es-CO')}</h2></div>
+      <div class="card" style="margin:0"><small class="mute">Usuarios en ranking</small><h2 style="margin:3px 0">${Number(d.total_usuarios)||0}</h2></div>
+      <div class="card" style="margin:0"><small class="mute">Usuarios con puntos</small><h2 style="margin:3px 0">${Number(d.usuarios_con_puntos)||0}</h2></div>
+      <div class="card" style="margin:0"><small class="mute">Puntos del mes</small><h2 style="margin:3px 0">${(Number(d.puntos_totales)||0).toLocaleString('es-CO')}</h2></div>
     </div>
     <h4 style="margin:10px 0">Podio del mes</h4>
-    \${top.length?top.map((x,i)=>\`<div class="rk"><span class="n">\${Number(x.posicion)||i+1}</span><span>\${esc(x.nombre)} \${equipoLabel(x.equipo)}</span><b>\${(Number(x.puntos)||0).toLocaleString('es-CO')} pts</b></div>\`).join(''):'<p class="mute">No hay usuarios en este cierre.</p>'}
+    ${top.length?top.map((x,i)=>`<div class="rk"><span class="n">${Number(x.posicion)||i+1}</span><span>${esc(x.nombre)} ${equipoLabel(x.equipo)}</span><b>${(Number(x.puntos)||0).toLocaleString('es-CO')} pts</b></div>`).join(''):'<p class="mute">No hay usuarios en este cierre.</p>'}
     <p class="mute" style="margin-bottom:0">La imagen incluye el ranking completo, no solo los cinco primeros puestos.</p>
-  </div>\`:''}\`;
+  </div>`:''}`;
 }
 async function cargarCierresMensuales(){
   if(CIERRES_MENSUALES_CARGANDO)return;
