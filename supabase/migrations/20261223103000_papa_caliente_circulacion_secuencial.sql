@@ -327,7 +327,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path to 'public','extensions'
-as $
+as $$
 declare
   s public.papa_caliente_salas%rowtype;
   t public.papa_caliente_turnos%rowtype;
@@ -396,7 +396,7 @@ begin
 
   return public.papa_caliente__avanzar(p_sala,v_destino);
 end;
-$;
+$$;
 
 revoke all on function public.papa_caliente_pasarpapa(text,text,uuid,text) from public,anon,authenticated;
 grant execute on function public.papa_caliente_pasarpapa(text,text,uuid,text) to anon,authenticated;
