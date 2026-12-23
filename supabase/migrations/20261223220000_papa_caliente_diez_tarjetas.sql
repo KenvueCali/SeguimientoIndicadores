@@ -833,5 +833,4 @@ begin
   return jsonb_build_object('activada',true,'tarjeta',v_card.tarjeta_clave,
     'resultado',v_effect,'turno_actualizado',v_card.tarjeta_clave='pasar_turno');
 end;
-$function$
-
+$function$;
