@@ -184,7 +184,7 @@ begin
     'sentido_circulacion',v_direction
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.papa_caliente_responder(p_ced text, p_clave text, p_sala uuid, p_palabra text)
  RETURNS jsonb
@@ -451,7 +451,7 @@ begin
       ' segundos. Pasa la papa antes de que termine tu participación de '||t.segundos||' segundos.'
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.papa_caliente_mi_turno_estado(p_ced text, p_clave text, p_sala uuid)
  RETURNS jsonb
@@ -510,7 +510,7 @@ begin
     'puede_pasarpapa_aleatorio',v_can_pass
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.papa_caliente_tarjetas_estado(p_ced text, p_clave text, p_sala uuid)
  RETURNS jsonb
@@ -563,7 +563,7 @@ begin
     ) else '[]'::jsonb end
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.papa_caliente_tarjeta_activar(p_ced text, p_clave text, p_sala uuid, p_tarjeta_id uuid, p_objetivo text DEFAULT NULL::text)
  RETURNS jsonb
