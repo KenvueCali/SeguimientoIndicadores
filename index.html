@@ -4166,7 +4166,7 @@ async function cargarCierresMensuales(){
       CIERRE_MENSUAL_DETALLE=null;
     }
   }catch(e){
-    CIERRES_MENSUALES_CARGADOS=false;
+    CIERRES_MENSUALES_CARGADOS=true;
     alert('No se pudieron cargar los cierres mensuales: '+e.message);
   }finally{
     CIERRES_MENSUALES_CARGANDO=false;
