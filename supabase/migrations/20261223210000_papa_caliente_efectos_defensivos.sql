@@ -25,7 +25,7 @@ declare
   v_turn_seconds integer;
   v_current_order integer;
   v_direction integer;
-  v_saved boolean:=false;
+  v_saved_count integer:=0;
 begin
   select * into s from public.papa_caliente_salas where id=p_sala for update;
   if not found or s.estado<>'jugando' then
@@ -42,8 +42,8 @@ begin
       set salvavidas_disponible=false
       where sala_id=p_sala and cedula=t.jugador_cedula
         and estado='activo' and salvavidas_disponible=true;
-      get diagnostics v_saved = row_count;
-      if not v_saved then
+      get diagnostics v_saved_count = row_count;
+      if v_saved_count=0 then
         update public.papa_caliente_jugadores
         set estado='eliminado',eliminado_en=v_now
         where sala_id=p_sala and cedula=t.jugador_cedula and estado='activo';
@@ -281,7 +281,7 @@ begin
       v_effect:=jsonb_build_object('resultado','ataque_bloqueado','objetivo',p_objetivo,'animacion','escudo');
     elsif coalesce(v_target.reflejo_disponible,false) then
       update public.papa_caliente_jugadores
-      set reflejo_disponible=false,exclusion_hasta_ronda=s.ronda
+      set reflejo_disponible=false
       where sala_id=p_sala and cedula=p_objetivo;
       update public.papa_caliente_jugadores
       set exclusion_hasta_ronda=s.ronda
