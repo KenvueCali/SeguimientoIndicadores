@@ -379,6 +379,7 @@ begin
     where sala_id=p_sala
       and estado='activo'
       and cedula<>p_ced
+      and (exclusion_hasta_ronda is null or exclusion_hasta_ronda<s.ronda)
     order by random()
     limit 1;
 
