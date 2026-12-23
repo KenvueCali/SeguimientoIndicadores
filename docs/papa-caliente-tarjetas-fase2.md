@@ -54,3 +54,16 @@ Efectos habilitados en esta primera entrega:
 - No se han ejecutado pruebas PostgreSQL, de concurrencia ni de navegador/multijugador.
 - El cambio no habilita automáticamente tarjetas en salas ni publica producción.
 - La circulación secuencial automática entre participaciones aún requiere conectar el sentido y orden persistentes con el avance ordinario; Reverso y Revolución ya modifican esos valores, pero no se afirma que toda la rotación automática esté terminada.
+
+
+## Actualización — circulación secuencial conectada
+
+La migración adicional `20261223103000_papa_caliente_circulacion_secuencial.sql` conecta el avance ordinario con `orden_circulacion` y `sentido_circulacion`:
+- El siguiente participante se elige en secuencia, respetando el sentido actual y dando la vuelta al final de la lista.
+- **Reverso** invierte el sentido y ahora queda habilitada en la interfaz.
+- **Revolución** genera una nueva secuencia aleatoria entre todos los participantes y ahora queda habilitada en la interfaz.
+- **Eliminación** y **Pasar turno** mantienen sus efectos existentes.
+- El pase aleatorio tras dos intentos incorrectos permanece separado: `papa_caliente_pasarpapa` escoge al destinatario aleatoriamente en el servidor y llama al avance con un destino explícito. El avance secuencial ordinario solo se usa cuando no se entrega destino.
+- La espera cuando las exclusiones temporales dejan un único participante elegible se conserva; no se finaliza la partida por esa única razón.
+
+Las otras tarjetas continúan pendientes. La migración no se ha aplicado a ninguna base de datos; tampoco se ha probado todavía en PostgreSQL real ni en una sala multijugador. La sintaxis JavaScript se debe volver a validar tras este cambio. No publicar ni fusionar hasta completar esas pruebas.
