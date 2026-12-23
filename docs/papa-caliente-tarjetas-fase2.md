@@ -67,3 +67,7 @@ La migración adicional `20261223103000_papa_caliente_circulacion_secuencial.sql
 - La espera cuando las exclusiones temporales dejan un único participante elegible se conserva; no se finaliza la partida por esa única razón.
 
 Las otras tarjetas continúan pendientes. La migración no se ha aplicado a ninguna base de datos; tampoco se ha probado todavía en PostgreSQL real ni en una sala multijugador. La sintaxis JavaScript se debe volver a validar tras este cambio. No publicar ni fusionar hasta completar esas pruebas.
+
+
+### Ajuste final del pase ordinario
+Después de una palabra válida, el botón **Pasar la papa** ya no pide elegir un destinatario: el servidor avanza al siguiente participante según el orden y sentido vigentes. La RPC rechaza destinos manuales en ese flujo. Esto no afecta la carta **Pasar turno**, que sí permite seleccionar un objetivo, ni el pase tras dos intentos incorrectos, que sigue seleccionando aleatoriamente en servidor.
