@@ -36,9 +36,13 @@
   }catch(e){}
  }
  function unlockSound(){try{const Ctx=window.AudioContext||window.webkitAudioContext;if(Ctx){if(!audioCtx)audioCtx=new Ctx();if(audioCtx.state==='suspended')audioCtx.resume();}}catch(e){}}
+ function isMyTurn(snapshot=state){
+  const s=snapshot?.sala||{},ced=String(user().p_ced??'').trim(),holder=String(s.jugador_actual??'').trim();
+  return s.estado==='jugando'&&(snapshot?.mi_turno===true||snapshot?.mi_turno===1||snapshot?.mi_turno==='true'||(ced!==''&&holder!==''&&holder===ced));
+ }
  function syncSounds(next){
   const s=next?.sala||{},ps=next?.jugadores||[],eliminated=ps.filter(p=>p.estado!=='activo').length;
-  const mine=s.estado==='jugando'&&s.jugador_actual===user().p_ced;
+  const mine=isMyTurn(next);
   const eventId=Number(s.reloj_evento_id||0);
   if(lastClockEventId===null)lastClockEventId=eventId;
   else if(eventId>lastClockEventId){pendingClockAdjustment=Number(s.reloj_ajuste_segundos||0);lastClockEventId=eventId;}
@@ -113,7 +117,7 @@
  }
  function render(){
   const el=$('pc-content');if(!el||!state)return;
-  const s=state.sala||{},ps=state.jugadores||[],me=user().p_ced,host=s.anfitrion===me,active=ps.filter(p=>p.estado==='activo');
+  const s=state.sala||{},ps=state.jugadores||[],me=String(user().p_ced??'').trim(),host=String(s.anfitrion??'').trim()===me,active=ps.filter(p=>p.estado==='activo');
   if(s.estado==='lobby'){
    const mePlayer=ps.find(p=>p.cedula===me),allReady=ps.length>=2&&ps.every(p=>p.listo);
    el.innerHTML='<div class="card"><div class="row"><div><small>SALA DE ESPERA</small><h3>Código: <b style="letter-spacing:.14em">'+esc(s.codigo)+'</b></h3></div><span class="tag">'+ps.length+'/'+s.max_jugadores+' jugadores</span></div><p class="mute">Comparte el código con los participantes.</p><p class="mute">Palabras repetidas: <b>'+(s.permitir_palabras_repetidas?'Permitidas':'No permitidas')+'</b></p>'+(host?'<div style="margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px"><b>🃏 Tarjetas especiales</b><p class="mute" style="margin:5px 0">Cada jugador recibirá hasta 3 cartas iniciales y una carta al comenzar cada ronda, si tiene espacio. Los efectos se habilitarán en una fase posterior.</p><button class="sec" onclick="papaCalienteTarjetasConfigurar('+(!state.tarjetas?.habilitadas)+')">'+(state.tarjetas?.habilitadas?'Desactivar tarjetas':'Activar tarjetas para esta partida')+'</button><small class="mute" style="display:block;margin-top:5px">'+(state.tarjetas?.habilitadas?'Activadas para esta sala.':'Desactivadas. No se repartirán cartas.')+'</small></div>':'<p class="mute">Tarjetas especiales: <b>'+(state.tarjetas?.habilitadas?'Activadas':'Desactivadas')+'</b></p>')+ps.map(p=>'<span class="tag">'+esc(p.nombre)+(p.cedula===s.anfitrion?' · Anfitrión':'')+' · '+(p.listo?'✓ Listo':'Esperando')+'</span> ').join('')+(mePlayer&&!mePlayer.listo?'<p><button onclick="papaCalienteReady(true)">✓ Estoy listo</button></p>':'')+(host?'<p><button onclick="papaCalienteStart()" '+(!allReady?'disabled':'')+'>▶ Iniciar partida</button></p>':'<p class="mute">Esperando a que todos estén listos y el anfitrión inicie…</p>')+'<button class="sec" onclick="papaCalienteLeave()">Salir</button>'+(host?'<details><summary>Crear categoría personalizada</summary><label>Nombre</label><input id="pc-cat-name"><label>Palabras aceptadas (una por línea)</label><textarea id="pc-cat-words" rows="5"></textarea><button onclick="papaCalienteCreateCategory()">Guardar categoría</button></details>':'')+'</div>';return;
@@ -121,7 +125,7 @@
   if(s.estado==='finalizada'){
    el.innerHTML='<div class="card"><h3>🏆 Partida finalizada</h3><p class="mute">Podio por puntuación acumulada · premios KINGO acreditados una sola vez.</p>'+(state.resultados||[]).map(r=>'<div class="row" style="padding:9px;border-bottom:1px solid var(--line)"><b>'+(['🥇','🥈','🥉'][r.posicion-1]||r.posicion+'.')+' '+esc(r.nombre)+'</b><span><b>'+Number(r.puntuacion||0).toFixed(2)+' pts</b><small class="mute" style="display:block">Premio: '+Number(r.puntos||0)+' puntos KINGO</small></span></div>').join('')+'<button onclick="papaCalienteLeave()">Volver</button></div>';return;
   }
-  const remaining=s.vence_en?Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-serverNowMs())/1000)):0,holder=ps.find(p=>p.cedula===s.jugador_actual),mine=s.jugador_actual===me,accepted=state.respuesta_aceptada;
+  const remaining=s.vence_en?Math.max(0,Math.ceil((new Date(s.vence_en).getTime()-serverNowMs())/1000)):0,holder=ps.find(p=>String(p.cedula??'').trim()===String(s.jugador_actual??'').trim()),mine=isMyTurn(state),accepted=state.respuesta_aceptada;
   const width=Math.max(0,Math.min(100,remaining/Math.max(1,Number(s.duracion_ronda_segundos||s.tiempo_actual)||1)*100));
   const seats=ps.map((p,i)=>{
    const angle=(-Math.PI/2)+(2*Math.PI*i/Math.max(1,ps.length)),x=50+Math.cos(angle)*42,y=50+Math.sin(angle)*39;
@@ -187,7 +191,7 @@
  async function ready(value){unlockSound();try{await rpc('papa_caliente_listo',{...user(),p_sala:room,p_listo:!!value});stateSignature='';await refresh();}catch(e){alert(e.message);}}
  async function start(){unlockSound();try{await rpc('papa_caliente_iniciar',{...user(),p_sala:room});await refresh();}catch(e){alert(e.message);}}
  async function configureCards(enabled){unlockSound();try{await rpc('papa_caliente_tarjetas_configurar',{...user(),p_sala:room,p_habilitadas:!!enabled});stateSignature='';await refresh();}catch(e){alert(e.message);}}
- async function useCard(cardId,key,targetControlId){unlockSound();try{if(!state?.sala||state.sala.jugador_actual!==user().p_ced)throw new Error('Solo puedes activar una tarjeta cuando tienes la papa.');const target=targetControlId?$(targetControlId)?.value||null:null;if(targetControlId&&!target)throw new Error('Selecciona un participante activo como objetivo.');const result=await rpc('papa_caliente_tarjeta_activar',{...user(),p_sala:room,p_tarjeta_id:cardId,p_objetivo:target});if(!result?.activada)throw new Error('El servidor no confirmó la activación de la tarjeta.');stateSignature='';await refresh();}catch(e){await refresh();const fb=$('pc-feedback');if(fb)fb.textContent=e.message;else alert(e.message);}}
+ async function useCard(cardId,key,targetControlId){unlockSound();try{if(!isMyTurn(state))throw new Error('La tarjeta solo se puede activar durante tu turno. Espera a que el indicador confirme que tienes la papa.');const target=targetControlId?$(targetControlId)?.value||null:null;if(targetControlId&&!target)throw new Error('Selecciona un participante activo como objetivo.');const result=await rpc('papa_caliente_tarjeta_activar',{...user(),p_sala:room,p_tarjeta_id:cardId,p_objetivo:target});if(!result?.activada)throw new Error('El servidor no confirmó la activación de la tarjeta.');stateSignature='';await refresh();}catch(e){await refresh();const fb=$('pc-feedback');if(fb)fb.textContent=e.message;else alert(e.message);}}
  async function answer(){unlockSound();const input=$('pc-answer');if(input){input.classList.add('pc-answer-ready');input.focus();}try{const r=await rpc('papa_caliente_responder',{...user(),p_sala:room,p_palabra:input?.value||''});const msg=r.valida?('¡Correcto! '+Number(r.puntos||0).toFixed(2)+' puntos por responder en '+(Number(r.tiempo_ms||0)/1000).toFixed(2)+' segundos.'):r.mensaje||'Respuesta procesada.';if(!r.valida&&!r.expirado)sound('reject');await refresh();const fb=$('pc-feedback');if(fb)fb.textContent=msg+(!r.valida&&!r.expirado?' Intentos incorrectos: '+Number(r.intentos_incorrectos||0)+'/2.':'');}catch(e){sound('reject');const fb=$('pc-feedback');if(fb)fb.textContent=e.message;}}
  async function pass(){unlockSound();try{await rpc('papa_caliente_pasarpapa',{...user(),p_sala:room,p_destino:null});await refresh();}catch(e){alert(e.message);}}
  async function passRandom(){unlockSound();try{if(Number(state?.intentos_incorrectos||0)<2)throw new Error('Necesitas dos intentos incorrectos para pasar la papa de forma aleatoria.');const r=await rpc('papa_caliente_pasarpapa',{...user(),p_sala:room,p_destino:null});if(r?.pasado===false){const fb=$('pc-feedback');if(fb)fb.textContent=r.mensaje||'No hay otro participante activo al cual pasar la papa.';return;}await refresh();}catch(e){await refresh();const fb=$('pc-feedback');if(fb)fb.textContent=e.message;}}
