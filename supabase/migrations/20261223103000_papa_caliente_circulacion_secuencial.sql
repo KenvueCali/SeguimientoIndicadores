@@ -370,10 +370,7 @@ begin
   end if;
 
   if t.estado='respondido' then
-    -- El pase ordinario sigue la secuencia; el cliente no elige destinatario.
-    if p_destino is not null then
-      raise exception 'El pase ordinario sigue el orden de circulación';
-    end if;
+    -- El pase ordinario sigue la secuencia; cualquier destino legado del cliente se ignora.
     return public.papa_caliente__avanzar(p_sala);
   elsif t.estado='activo' and coalesce(t.intentos_incorrectos,0)>=2 then
     -- El destinatario se elige en el servidor; el cliente no puede manipularlo.
