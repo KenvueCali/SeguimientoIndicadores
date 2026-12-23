@@ -43,13 +43,11 @@ Esta continuación prepara infraestructura, pero todavía no habilita el uso de 
 
 Se incorpora la migración `20261223090000_papa_caliente_tarjetas_activar_inicial.sql` con la RPC `papa_caliente_tarjeta_activar`. La función valida credenciales KINGO, sala, participante actual, ambos relojes y estado de la carta; bloquea la sala y la fila de inventario para impedir doble consumo concurrente; consume la carta y aplica el efecto dentro de la misma transacción; y emite `tarjeta_activada` en el feed público sin incluir datos de la mano privada.
 
-Efectos incluidos en esta primera entrega:
-- **Reverso:** invierte el sentido persistido.
-- **Revolución:** genera una nueva secuencia aleatoria sin colisiones en el índice único del orden.
+Efectos habilitados en esta primera entrega:
 - **Eliminación:** excluye al objetivo hasta finalizar la ronda actual; la exclusión es temporal.
 - **Pasar turno:** entrega la papa al objetivo elegido y conserva el reloj global.
 
-La interfaz solo muestra el botón de activación para esas cuatro cartas y únicamente a quien tiene la papa. Las otras cartas permanecen explícitamente como “Próximamente”. La regla de pase aleatorio tras dos fallos no se modifica.
+**Reverso y Revolución siguen bloqueadas**: los campos persistentes de sentido y orden están preparados, pero el avance ordinario aún no consume esos valores para elegir al siguiente jugador. No se muestran como jugables hasta conectar esa regla de extremo a extremo. Las demás cartas también permanecen como “Próximamente”. La regla de pase aleatorio tras dos fallos no se modifica.
 
 ### Validación y límites
 - La migración no se ha aplicado a ninguna base de datos.
