@@ -316,4 +316,91 @@ begin
 end;
 $$;
 
+
+create or replace function public.papa_caliente_pasarpapa(
+  p_ced text,
+  p_clave text,
+  p_sala uuid,
+  p_destino text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public','extensions'
+as $
+declare
+  s public.papa_caliente_salas%rowtype;
+  t public.papa_caliente_turnos%rowtype;
+  v_destino text;
+begin
+  perform public._user(p_ced,p_clave);
+
+  select * into s
+  from public.papa_caliente_salas
+  where id=p_sala
+  for update;
+
+  if not found or s.estado<>'jugando' or s.jugador_actual<>p_ced then
+    raise exception 'No puedes pasar la papa en este momento';
+  end if;
+
+  select * into t
+  from public.papa_caliente_turnos
+  where id=s.turno_actual_id
+  for update;
+
+  if not found then
+    raise exception 'No se encontró la participación actual';
+  end if;
+
+  if clock_timestamp()>=s.turno_vence_en then
+    return public.papa_caliente__avanzar(p_sala);
+  end if;
+
+  if clock_timestamp()>=t.vence_en then
+    update public.papa_caliente_turnos
+    set estado='expirado'
+    where id=t.id and estado in ('activo','respondido');
+
+    update public.papa_caliente_jugadores
+    set estado='eliminado',eliminado_en=clock_timestamp()
+    where sala_id=p_sala and cedula=p_ced and estado='activo';
+
+    return public.papa_caliente__avanzar(p_sala);
+  end if;
+
+  if t.estado='respondido' then
+    -- El pase ordinario sigue la secuencia; el cliente no elige destinatario.
+    if p_destino is not null then
+      raise exception 'El pase ordinario sigue el orden de circulación';
+    end if;
+    return public.papa_caliente__avanzar(p_sala);
+  elsif t.estado='activo' and coalesce(t.intentos_incorrectos,0)>=2 then
+    -- El destinatario se elige en el servidor; el cliente no puede manipularlo.
+    select cedula into v_destino
+    from public.papa_caliente_jugadores
+    where sala_id=p_sala
+      and estado='activo'
+      and cedula<>p_ced
+    order by random()
+    limit 1;
+
+    if v_destino is null then
+      return jsonb_build_object(
+        'pasado',false,
+        'motivo','sin_jugadores_disponibles',
+        'mensaje','No hay otro participante activo al cual pasar la papa.'
+      );
+    end if;
+  else
+    raise exception 'Necesitas dos intentos incorrectos para pasar la papa de forma aleatoria.';
+  end if;
+
+  return public.papa_caliente__avanzar(p_sala,v_destino);
+end;
+$;
+
+revoke all on function public.papa_caliente_pasarpapa(text,text,uuid,text) from public,anon,authenticated;
+grant execute on function public.papa_caliente_pasarpapa(text,text,uuid,text) to anon,authenticated;
+
 commit;
