@@ -836,6 +836,7 @@ let INCENTIVOS_VAL_LOCAL = safeReadJSON(localStorage,'incentivos_val_local',{});
 let INCENTIVOS_IND_PTS = {};
 let INCENTIVOS_PTS_PERIODO = {};
 let selP='', tab='post', userTab='home', msg='';
+let CIERRES_MENSUALES=[], CIERRE_MENSUAL_DETALLE=null, CIERRE_MES_SELECCIONADO='', CIERRES_MENSUALES_CARGADOS=false, CIERRES_MENSUALES_CARGANDO=false;
 let vistaRk='global';
 let vistaNeg='global';
 let adminFiltroEq='global';
@@ -2731,7 +2732,7 @@ function heroHoyHtml(rk, i, pts, rkGlobal, misionesVisibles, nombreUsr, insignia
         <li><b>Misiones:</b> complétalas, envía la evidencia y al validarse ganas puntos e insignia.</li>
         <li><b>Atenciones increíbles:</b> postula un caso; si se aprueba ganas <b>${PTS_INCREIBLE} pts</b>.</li>
         <li><b>Mal comportamiento:</b> es informativo, <b>no resta</b> puntos.</li>
-        <li><b>🗓️ Reinicio mensual:</b> los puntos de indicadores, misiones y atenciones increíbles se reinician en cero el día 1 de cada mes.</li>
+        <li><b>🗓️ Nueva temporada mensual:</b> el día 1 todos comienzan con puntos KINGO, récords y avances de juegos en cero. El administrador conserva el ranking completo del mes anterior.</li>
       </ul>
     </details>
   </div>`;
@@ -4113,7 +4114,120 @@ function campanaAdminHtml(){
   </div>`;
 }
 
-const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',nov:'Novedades',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',pts:'Asignar puntos',ind:'Indicadores',inc:'Incentivos',sala:'Sala de juegos',ruleta:'Ruleta Diaria'};
+const T={pos:'Dashboard / Posiciones',post:'Postulaciones',mis:'Misiones e Insignias',nov:'Novedades',neg:'Conducta / Negativos',dia:'Cargar día',per:'Personas',pts:'Asignar puntos',ind:'Indicadores',inc:'Incentivos',sala:'Sala de juegos',ruleta:'Ruleta Diaria',mes:'Cierres mensuales'};
+function nombreMesKingo(mes){
+  if(!mes)return '';
+  const d=new Date(String(mes)+'-01T12:00:00');
+  return isNaN(d.getTime())?String(mes):d.toLocaleDateString('es-CO',{month:'long',year:'numeric'});
+}
+function adminCierresMensualesView(){
+  const d=CIERRE_MENSUAL_DETALLE;
+  const ranking=Array.isArray(d?.ranking)?d.ranking:[];
+  const top=ranking.slice(0,5);
+  return `<div class="card" style="border-left:5px solid var(--gold)">
+    <h3 style="margin:0 0 5px">🏁 Temporadas mensuales KINGO</h3>
+    <p class="mute" style="margin:0 0 10px">Cada día 1, a las 00:10 (hora Colombia), KINGO guarda el ranking del mes que terminó y reinicia los récords y avances personales de los juegos. Las partidas y movimientos históricos se conservan.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button type="button" class="sec" onclick="cargarCierresMensuales()">↻ Actualizar cierres</button>
+      ${CIERRES_MENSUALES.length?`<label for="kingo-cierre-mes" class="mute" style="font-size:.85rem">Mes archivado</label><select id="kingo-cierre-mes" style="width:auto;min-width:190px;margin:0" onchange="seleccionarCierreMensual(this.value)">${CIERRES_MENSUALES.map(x=>`<option value="${esc(x.mes)}" ${(CIERRE_MES_SELECCIONADO||CIERRES_MENSUALES[0]?.mes)===x.mes?'selected':''}>${esc(nombreMesKingo(x.mes))}</option>`).join('')}</select>`:''}
+    </div>
+    ${CIERRES_MENSUALES_CARGANDO?'<p class="mute">Consultando cierres archivados…</p>':''}
+    ${!CIERRES_MENSUALES_CARGANDO&&!CIERRES_MENSUALES.length?'<p class="mute" style="margin-bottom:0">Todavía no hay meses cerrados. El primer informe aparecerá después del primer cierre automático.</p>':''}
+  </div>
+  ${d?`<div class="card">
+    <div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
+      <div><span class="kg-eyebrow">INFORME HISTÓRICO</span><h3 style="margin:3px 0">${esc(nombreMesKingo(d.mes))}</h3><p class="mute" style="margin:0">Cerrado: ${esc(new Date(d.cerrado_en).toLocaleString('es-CO'))}</p></div>
+      <button type="button" class="gold" onclick="descargarInformeMensual()">⬇ Generar imagen del ranking</button>
+    </div>
+    <div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0">
+      <div class="card" style="margin:0"><small class="mute">Usuarios en ranking</small><h2 style="margin:3px 0">${Number(d.total_usuarios)||0}</h2></div>
+      <div class="card" style="margin:0"><small class="mute">Usuarios con puntos</small><h2 style="margin:3px 0">${Number(d.usuarios_con_puntos)||0}</h2></div>
+      <div class="card" style="margin:0"><small class="mute">Puntos del mes</small><h2 style="margin:3px 0">${(Number(d.puntos_totales)||0).toLocaleString('es-CO')}</h2></div>
+    </div>
+    <h4 style="margin:10px 0">Podio del mes</h4>
+    ${top.length?top.map((x,i)=>`<div class="rk"><span class="n">${Number(x.posicion)||i+1}</span><span>${esc(x.nombre)} ${equipoLabel(x.equipo)}</span><b>${(Number(x.puntos)||0).toLocaleString('es-CO')} pts</b></div>`).join(''):'<p class="mute">No hay usuarios en este cierre.</p>'}
+    <p class="mute" style="margin-bottom:0">La imagen incluye el ranking completo, no solo los cinco primeros puestos.</p>
+  </div>`:''}`;
+}
+async function cargarCierresMensuales(){
+  if(CIERRES_MENSUALES_CARGANDO)return;
+  CIERRES_MENSUALES_CARGANDO=true;
+  try{
+    const rows=await rpc('admin_listar_cierres_mensuales',{p_admin:S.clave});
+    CIERRES_MENSUALES=Array.isArray(rows)?rows:[];
+    CIERRES_MENSUALES_CARGADOS=true;
+    if(CIERRES_MENSUALES.length){
+      const preferred=CIERRES_MENSUALES.some(x=>x.mes===CIERRE_MES_SELECCIONADO)?CIERRE_MES_SELECCIONADO:CIERRES_MENSUALES[0].mes;
+      const detail=await rpc('admin_obtener_cierre_mensual',{p_admin:S.clave,p_mes:preferred});
+      CIERRE_MES_SELECCIONADO=preferred;
+      CIERRE_MENSUAL_DETALLE=detail;
+    }else{
+      CIERRE_MES_SELECCIONADO='';
+      CIERRE_MENSUAL_DETALLE=null;
+    }
+  }catch(e){
+    CIERRES_MENSUALES_CARGADOS=true;
+    alert('No se pudieron cargar los cierres mensuales: '+e.message);
+  }finally{
+    CIERRES_MENSUALES_CARGANDO=false;
+    if(S?.a&&tab==='mes')drawAdmin();
+  }
+}
+async function seleccionarCierreMensual(mes){
+  if(!mes||!S?.a)return;
+  try{
+    CIERRE_MES_SELECCIONADO=mes;
+    CIERRE_MENSUAL_DETALLE=await rpc('admin_obtener_cierre_mensual',{p_admin:S.clave,p_mes:mes});
+    drawAdmin();
+  }catch(e){alert(e.message);}
+}
+function descargarInformeMensual(){
+  const d=CIERRE_MENSUAL_DETALLE;
+  if(!d||!Array.isArray(d.ranking)){alert('Selecciona un cierre mensual válido.');return;}
+  const rows=d.ranking;
+  const canvas=document.createElement('canvas');
+  const W=1600, rowH=54, headerH=390;
+  canvas.width=W;canvas.height=headerH+Math.max(1,rows.length)*rowH+90;
+  const ctx=canvas.getContext('2d');
+  if(!ctx){alert('Este navegador no pudo crear la imagen.');return;}
+  ctx.fillStyle='#f1ede4';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#203b3a';ctx.fillRect(0,0,W,300);
+  ctx.fillStyle='#d7a85b';ctx.fillRect(0,292,W,8);
+  ctx.textAlign='left';ctx.fillStyle='#f3c978';ctx.font='700 26px Arial';ctx.fillText('KIN DE KIMBERLY + GO DE OPERACIÓN',86,72);
+  ctx.fillStyle='#ffffff';ctx.font='800 74px Arial';ctx.fillText('KINGO',82,160);
+  ctx.fillStyle='#d9e8df';ctx.font='700 42px Arial';ctx.fillText('CIERRE MENSUAL · '+nombreMesKingo(d.mes).toLocaleUpperCase('es-CO'),86,224);
+  ctx.font='24px Arial';ctx.fillStyle='#d9e8df';ctx.fillText('Avanza. Conecta. Logra.  ·  Foundever',88,270);
+  const stats=[['USUARIOS',Number(d.total_usuarios)||0],['CON PUNTOS',Number(d.usuarios_con_puntos)||0],['PUNTOS DEL MES',(Number(d.puntos_totales)||0).toLocaleString('es-CO')]];
+  stats.forEach((s,i)=>{
+    const x=86+i*485;
+    ctx.fillStyle='#ffffff';ctx.fillRect(x,325,440,84);
+    ctx.fillStyle='#6a7770';ctx.font='700 18px Arial';ctx.fillText(s[0],x+20,354);
+    ctx.fillStyle='#203b3a';ctx.font='800 34px Arial';ctx.fillText(String(s[1]),x+20,391);
+  });
+  const top=headerH;
+  ctx.fillStyle='#dfe5dc';ctx.fillRect(70,top,W-140,48);
+  ctx.fillStyle='#314a43';ctx.font='700 19px Arial';
+  ctx.fillText('PUESTO',96,top+31);ctx.fillText('PARTICIPANTE',220,top+31);
+  ctx.fillText('EQUIPO',1110,top+31);ctx.textAlign='right';ctx.fillText('PUNTOS KINGO',1500,top+31);
+  rows.forEach((r,i)=>{
+    const y=top+48+i*rowH;
+    ctx.fillStyle=i%2?'#ffffff':'#f8f6f0';ctx.fillRect(70,y,W-140,rowH);
+    ctx.textAlign='left';ctx.fillStyle=i<3?'#a06b22':'#53615a';ctx.font='800 22px Arial';ctx.fillText(String(r.posicion||i+1),100,y+34);
+    const av=String(r.avatar_icono||'');if(av){ctx.font='26px Arial';ctx.fillText(av,170,y+35);}
+    ctx.fillStyle='#273d38';ctx.font='700 22px Arial';
+    let name=String(r.nombre||'');while(ctx.measureText(name).width>820&&name.length>8)name=name.slice(0,-2)+'…';
+    ctx.fillText(name,220,y+34);
+    ctx.fillStyle='#66756d';ctx.font='19px Arial';ctx.fillText(({tradicional:'Tradicional',social:'Social',general:'Operación'})[r.equipo]||'Operación',1110,y+34);
+    ctx.textAlign='right';ctx.fillStyle='#203b3a';ctx.font='800 22px Arial';ctx.fillText((Number(r.puntos)||0).toLocaleString('es-CO'),1500,y+34);
+    ctx.strokeStyle='#e6e0d5';ctx.beginPath();ctx.moveTo(70,y+rowH);ctx.lineTo(W-70,y+rowH);ctx.stroke();
+  });
+  ctx.textAlign='center';ctx.fillStyle='#68756d';ctx.font='18px Arial';
+  ctx.fillText('KINGO · Informe histórico del ranking mensual · Datos archivados automáticamente',W/2,canvas.height-28);
+  const a=document.createElement('a');
+  a.href=canvas.toDataURL('image/png');
+  a.download='KINGO-ranking-'+String(d.mes||'mes').replace(/[^0-9-]/g,'')+'.png';
+  a.click();
+}
 function drawAdmin(){
   const rkAll = getRankingConsolidado((D && D.ranking) ? D.ranking : []);
   const rkFiltrado = adminFiltroEq==='global'
@@ -4230,7 +4344,8 @@ function drawAdmin(){
   </div>`).join(''),
   inc:()=>adminIncentivosView(),
   sala:()=>window.salaJuegosAdminHtml(),
-  ruleta:()=>window.ruletaAdminHtml()}[tab]();
+  ruleta:()=>window.ruletaAdminHtml(),
+  mes:()=>adminCierresMensualesView()}[tab]();
 
   app.innerHTML=`
   <div class="top kg-admin-topline">
@@ -4243,16 +4358,17 @@ function drawAdmin(){
   </div>
   <div class="kg-admin-layout">
     <aside class="kg-sidebar kg-admin-sidebar"><div class="kg-side-brand"><span class="kg-side-mark">K</span><div><b>KinGo</b><small>CONTROL CENTER</small></div></div><div class="kg-side-caption">ADMINISTRACIÓN</div>
-      <nav class="kg-side-nav">${Object.entries(T).map(([k,n])=>{let badge='';if(k==='post'&&pendientesList.length)badge=' <i class="kg-nav-count">'+pendientesList.length+'</i>';if(k==='mis'&&totalSolicitudesMis)badge=' <i class="kg-nav-count">'+totalSolicitudesMis+'</i>';if(k==='inc'&&totalSolicitudesInc)badge=' <i class="kg-nav-count">'+totalSolicitudesInc+'</i>';const icons={pos:'📊',post:'✨',mis:'🎯',nov:'📰',neg:'🛡️',dia:'📅',per:'👥',pts:'➕',ind:'📈',inc:'🏆',sala:'🎮',ruleta:'🎡'};return '<button type="button" title="'+n+'" aria-label="'+n+'" aria-current="'+(k===tab?'page':'false')+'" data-action="admin-tab" data-tab="'+k+'" class="'+(k===tab?'active':'')+'"><span class="kg-nav-icon" aria-hidden="true">'+icons[k]+'</span><span>'+n+'</span>'+badge+'</button>';}).join('')}</nav><div class="kg-side-footer"><span class="kg-live-dot"></span> Panel administrativo<small>Foundever · KinGo</small></div></aside>
+      <nav class="kg-side-nav">${Object.entries(T).map(([k,n])=>{let badge='';if(k==='post'&&pendientesList.length)badge=' <i class="kg-nav-count">'+pendientesList.length+'</i>';if(k==='mis'&&totalSolicitudesMis)badge=' <i class="kg-nav-count">'+totalSolicitudesMis+'</i>';if(k==='inc'&&totalSolicitudesInc)badge=' <i class="kg-nav-count">'+totalSolicitudesInc+'</i>';const icons={pos:'📊',post:'✨',mis:'🎯',nov:'📰',neg:'🛡️',dia:'📅',per:'👥',pts:'➕',ind:'📈',inc:'🏆',sala:'🎮',ruleta:'🎡',mes:'🗓️'};return '<button type="button" title="'+n+'" aria-label="'+n+'" aria-current="'+(k===tab?'page':'false')+'" data-action="admin-tab" data-tab="'+k+'" class="'+(k===tab?'active':'')+'"><span class="kg-nav-icon" aria-hidden="true">'+icons[k]+'</span><span>'+n+'</span>'+badge+'</button>';}).join('')}</nav><div class="kg-side-footer"><span class="kg-live-dot"></span> Panel administrativo<small>Foundever · KinGo</small></div></aside>
     <section class="kg-admin-workspace"><div class="kg-admin-section-head"><span class="kg-eyebrow">CONTROL CENTER</span><h2>${T[tab]||'Administración'}</h2><p>Gestiona la experiencia KinGo desde un solo lugar.</p></div>
   ${v}
-  ${tab!=='sala'?'<div class="kg-ranking-admin"><div class="row" style="margin:20px 0 10px"><h2 style="margin:0">Ranking actual</h2><div class="seg-switch" style="margin:0"><button type="button" class="'+(adminFiltroEq==='global'?'on':'')+'" onclick="adminFiltroEq=\'global\';drawAdmin()">Global</button><button type="button" class="'+(adminFiltroEq==='tradicional'?'on':'')+'" onclick="adminFiltroEq=\'tradicional\';drawAdmin()">Tradicional</button><button type="button" class="'+(adminFiltroEq==='social'?'on':'')+'" onclick="adminFiltroEq=\'social\';drawAdmin()">Social</button></div></div><div class="card">'+rkFiltrado.map((x,j)=>'<div class="rk"><span class="n">'+(j+1)+'</span><span>'+esc(x.nombre)+' '+equipoLabel(getEquipo(x.nombre,x.cedula))+'</span><span>'+x.puntos+' pts</span></div>').join('')+'</div></div>':''}
+  ${tab!=='sala'&&tab!=='mes'?'<div class="kg-ranking-admin"><div class="row" style="margin:20px 0 10px"><h2 style="margin:0">Ranking actual</h2><div class="seg-switch" style="margin:0"><button type="button" class="'+(adminFiltroEq==='global'?'on':'')+'" onclick="adminFiltroEq=\'global\';drawAdmin()">Global</button><button type="button" class="'+(adminFiltroEq==='tradicional'?'on':'')+'" onclick="adminFiltroEq=\'tradicional\';drawAdmin()">Tradicional</button><button type="button" class="'+(adminFiltroEq==='social'?'on':'')+'" onclick="adminFiltroEq=\'social\';drawAdmin()">Social</button></div></div><div class="card">'+rkFiltrado.map((x,j)=>'<div class="rk"><span class="n">'+(j+1)+'</span><span>'+esc(x.nombre)+' '+equipoLabel(getEquipo(x.nombre,x.cedula))+'</span><span>'+x.puntos+' pts</span></div>').join('')+'</div></div>':''}
     </section>
   </div>`;
   if(tab==='dia')avisoFecha();
   if(tab==='inc')toggleTipoMetaForm();
   if(tab==='sala'){window.salaJuegosAdminInit?.();}
   if(tab==='ruleta')window.ruletaAdminInit?.(S.clave);
+  if(tab==='mes'&&!CIERRES_MENSUALES_CARGADOS&&!CIERRES_MENSUALES_CARGANDO)cargarCierresMensuales();
 }
 
 function toggleSelectorAlgunos(){
