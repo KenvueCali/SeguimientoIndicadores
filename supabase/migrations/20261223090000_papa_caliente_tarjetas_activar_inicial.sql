@@ -69,7 +69,7 @@ begin
   end if;
 
   v_key:=v_card.tarjeta_clave;
-  if v_key not in ('reverso','revolucion','eliminacion','pasar_turno') then
+  if v_key not in ('eliminacion','pasar_turno') then
     raise exception 'Esta tarjeta todavía no tiene un efecto habilitado';
   end if;
 
