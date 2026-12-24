@@ -153,3 +153,16 @@ grant execute on function public.guitar_kingo_admin_guardar(text,uuid,text,text,
 grant execute on function public.guitar_kingo_usuario_estado(text,text) to anon,authenticated;
 grant execute on function public.guitar_kingo_iniciar(text,text,uuid) to anon,authenticated;
 grant execute on function public.guitar_kingo_finalizar(text,text,uuid,integer,integer,integer) to anon,authenticated;
+revoke all on function public.guitar_kingo_abandonar(text,text,uuid) from public,anon,authenticated;
+grant execute on function public.guitar_kingo_abandonar(text,text,uuid) to anon,authenticated;
+
+create or replace function public.guitar_kingo_abandonar(p_ced text,p_clave text,p_sesion uuid)
+returns void language plpgsql security definer set search_path=public,extensions as $
+declare v_s public.guitar_kingo_sesiones%rowtype;
+begin
+ perform public._user(p_ced,p_clave);
+ select * into v_s from public.guitar_kingo_sesiones where id=p_sesion and cedula=p_ced and finalizada_en is null for update;
+ if v_s.id is null then return; end if;
+ update public.guitar_kingo_sesiones set finalizada_en=now(),puntaje=0,aciertos=0,fallos=notas_totales,puntos_otorgados=0 where id=p_sesion;
+ update public.sala_juegos_partidas set finalizada_en=now(),puntaje=0,puntos_otorgados=0 where id=v_s.partida_id;
+end $;
