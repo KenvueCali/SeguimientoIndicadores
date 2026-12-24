@@ -64,6 +64,7 @@
           <button type="button" class="sec" data-sj-admin-tab="million" aria-pressed="false" onclick="salaJuegosAdminSelect('million')"><span>💡</span> La pregunta del millón</button>
           <button type="button" class="sec" data-sj-admin-tab="stop" aria-pressed="false" onclick="salaJuegosAdminSelect('stop')"><span>🛑</span> STOP</button>
           <button type="button" class="sec" data-sj-admin-tab="papa" aria-pressed="false" onclick="salaJuegosAdminSelect('papa')"><span>🥔</span> Papa Caliente</button>
+          <button type="button" class="sec" data-sj-admin-tab="guitar" aria-pressed="false" onclick="salaJuegosAdminSelect('guitar')"><span>🎸</span> Guitar KINGO</button>
         </nav>
       </div>
       <section id="sj-admin-flappy" style="display:none"></section>
@@ -72,6 +73,7 @@
       <section id="sj-admin-million" style="display:none"></section>
       <section id="sj-admin-stop" style="display:none"></section>
       <section id="sj-admin-papa" style="display:none"></section>
+      <section id="sj-admin-guitar" style="display:none"></section>
     </div>`;
   }
   function adminContent(){
@@ -475,9 +477,9 @@
   window.salaJuegosHtml=userHtml;
   let adminSelectedTab=null;
   async function selectAdminTab(tab){
-    if(tab!==null&&!['flappy','typing','puzzle','million','stop','papa'].includes(tab))return;
+    if(tab!==null&&!['flappy','typing','puzzle','million','stop','papa','guitar'].includes(tab))return;
     adminSelectedTab=tab;
-    ['flappy','typing','puzzle','million','stop','papa'].forEach(id=>{
+    ['flappy','typing','puzzle','million','stop','papa','guitar'].forEach(id=>{
       const panel=$('sj-admin-'+id);if(panel)panel.style.display=id===tab?'block':'none';
       const button=document.querySelector('[data-sj-admin-tab="'+id+'"]');
       if(button){button.classList.toggle('sec',id!==tab);button.setAttribute('aria-pressed',id===tab?'true':'false');}
@@ -500,6 +502,11 @@
         const panel=$('sj-admin-stop');
         if(panel&&!panel.dataset.loaded){panel.innerHTML=window.kingoStopAdminHtml?.()||'<div class="card">No se pudo abrir la configuración.</div>';panel.dataset.loaded='1';}
         await window.kingoStopAdminInit?.();
+      }else if(tab==='guitar'){
+        const panel=$('sj-admin-guitar');
+        if(panel&&!panel.dataset.loaded){panel.innerHTML=window.guitarKingoAdminHtml?.()||'<div class="card">No se pudo abrir Guitar KINGO.</div>';panel.dataset.loaded='1';}
+        if(typeof window.guitarKingoAdminInit!=='function')throw new Error('El módulo Guitar KINGO no terminó de cargar.');
+        await window.guitarKingoAdminInit();
       }else if(tab==='papa'){
         const panel=$('sj-admin-papa');
         if(panel&&!panel.dataset.loaded){panel.innerHTML=window.papaCalienteAdminHtml?.()||'<div class="card">No se pudo abrir Papa Caliente.</div>';panel.dataset.loaded='1';}
