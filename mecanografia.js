@@ -231,7 +231,7 @@
   function editPhrase(id){const p=(adminState?.phrases||[]).find(x=>x.id===id);if(!p)return;editPhraseId=id;$('mg-phrase-id').value=id;$('mg-phrase-text').value=p.phrase;$('mg-phrase-order').value=p.order;$('mg-phrase-text').focus();}
   async function togglePhrase(id,active){const p=(adminState?.phrases||[]).find(x=>x.id===id);if(!p)return;const c=ctx();try{await rpc('mecanografia_admin_frase_guardar',{p_admin:c.S.clave,p_id:id,p_frase:p.phrase,p_orden:p.order,p_activa:active});await loadAdmin();}catch(e){alert(e.message);}}
   function resetPhrase(){editPhraseId=null;const id=$('mg-phrase-id');if(id)id.value='';const t=$('mg-phrase-text');if(t)t.value='';const o=$('mg-phrase-order');if(o)o.value=String((adminState?.phrases||[]).length+1);}
-  const validGames=['flappybird','typing','puzzle','stop','million','papa'];
+  const validGames=['flappybird','typing','puzzle','stop','million','papa','guitar'];
   // La Sala de juegos siempre inicia en el menú. La selección vive en memoria
   // mientras el usuario permanece en KinGo y no fuerza un juego al entrar.
   let selectedGame=null;
@@ -247,7 +247,7 @@
     if(!validGames.includes(game))return;
     const nextGame=game;
     const changed=nextGame!==selectedGame;selectedGame=nextGame;
-    const panels={flappybird:$('sj-game-flappybird'),typing:$('sj-game-typing'),puzzle:$('sj-game-puzzle'),stop:$('sj-game-stop'),million:$('sj-game-million'),papa:$('sj-game-papa')};
+    const panels={flappybird:$('sj-game-flappybird'),typing:$('sj-game-typing'),puzzle:$('sj-game-puzzle'),stop:$('sj-game-stop'),million:$('sj-game-million'),papa:$('sj-game-papa'),guitar:$('sj-game-guitar')};
     Object.entries(panels).forEach(([id,el])=>{if(el)el.style.display=selectedGame===id?'':'none';});
     document.querySelectorAll('[data-sj-game]').forEach(btn=>{
       const active=btn.getAttribute('data-sj-game')===selectedGame;
@@ -262,6 +262,8 @@
     if(selectedGame==='stop'&&changed)window.kingoStopLoad?.();
     if(selectedGame==='million'&&changed)window.kingoMillionUserInit?.();
     if(changed&&selectedGame==='papa')window.papaCalienteInit?.();
+    if(changed&&selectedGame==='guitar')window.guitarKingoUserInit?.();
+    if(changed&&nextGame!=='guitar')window.guitarKingoCleanup?.();
     if(changed&&nextGame!=='papa'&&window.papaCalienteCleanup)window.papaCalienteCleanup();
 
   }
@@ -280,6 +282,7 @@
       btn('stop','🛑','STOP','Juega en equipo y suma puntos')+
       btn('million','💡','La pregunta del millón','Resuelve el acertijo y gana el premio')+
       btn('papa','🥔','Papa Caliente','Pasa la papa antes de que se acabe el tiempo')+
+      btn('guitar','🎸','Guitar KINGO','Sigue el ritmo con tu teclado')+
       '</div></section>'+
       panel('flappybird',oldUserHtml().replace('id="sj-game-flappybird"','id="sj-game-flappy-content"'))+
       panel('typing',userPanel())+
@@ -287,6 +290,7 @@
       panel('stop','<section class="card" id="stop-root"><p class="mute">Cargando STOP…</p></section>')+
       panel('million',window.kingoMillionUserHtml?.()||'<section class="card">La pregunta del millón no está disponible.</section>')+
       panel('papa',window.papaCalienteHtml?.()||'<section class="card">Papa Caliente no está disponible.</section>')+
+      panel('guitar',window.guitarKingoUserHtml?.()||'<section class="card">Guitar KINGO no está disponible.</section>')+
   };
   const oldUserInit=window.salaJuegosInit;
   if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();if(selectedGame==='stop')await window.kingoStopLoad?.();if(selectedGame==='papa')await window.papaCalienteInit?.();};
