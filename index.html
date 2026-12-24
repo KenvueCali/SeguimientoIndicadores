@@ -2943,6 +2943,40 @@ function historialIncentivosHtml(){
 }
 let calendarioMesUsuario=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 function calendarioUsuarioHtml(){const y=calendarioMesUsuario.getFullYear(),m=calendarioMesUsuario.getMonth(),first=new Date(y,m,1),last=new Date(y,m+1,0),mis=getMisionesVisiblesUsuario(),incs=(D&&D.incentivos||[]).map(enrichIncentivo);const mm=mis.filter(x=>(!x.fecha_inicio||new Date(x.fecha_inicio)<=last)&&(!x.fecha_limite||new Date(x.fecha_limite)>=first)&&!x._yaValidada&&x._est!=='rechazada');const ii=incs.filter(x=>(!x.habilita_desde||new Date(x.habilita_desde)<=last)&&(!x.vigente_hasta||new Date(x.vigente_hasta)>=first));let html='<div class="card"><div class="row"><h2>🗓️ Mi calendario</h2><div><button class="sec" data-calendar-move="-1">‹</button> <b>'+first.toLocaleDateString('es-CO',{month:'long',year:'numeric'})+'</b> <button class="sec" data-calendar-move="1">›</button> <button class="sec" data-calendar-current="1">Hoy</button></div></div><div class="cal-stats"><div><b>'+mm.length+'</b><br>Misiones en curso</div><div><b>'+ii.length+'</b><br>Incentivos activos</div></div><div class="cal-grid">';const off=(first.getDay()+6)%7;for(let n=0;n<off;n++)html+='<span></span>';for(let d=1;d<=last.getDate();d++){const date=new Date(y,m,d);const same=(v)=>{if(!v)return false;const q=new Date(v);return !Number.isNaN(q.getTime())&&q.getFullYear()===y&&q.getMonth()===m&&q.getDate()===d;};const starts=mis.filter(x=>!x._yaValidada&&x._est!=='rechazada'&&same(x.fecha_inicio));const deadlines=mis.filter(x=>!x._yaValidada&&x._est!=='rechazada'&&same(x.fecha_limite));const incStarts=incs.filter(x=>same(x.habilita_desde));const incEnds=incs.filter(x=>same(x.vigente_hasta));html+='<div class="cal-day"><b>'+d+'</b>'+starts.map(x=>'<small>🚀 Inicia: '+esc(x.titulo)+'</small>').join('')+deadlines.map(x=>'<small>⏰ Límite: '+esc(x.titulo)+'</small>').join('')+incStarts.map(x=>'<small>🎁 Inicia: '+esc(x.nombre||x.premio)+'</small>').join('')+incEnds.map(x=>'<small>🏁 Termina: '+esc(x.nombre||x.premio)+'</small>').join('')+'</div>';}html+='</div><h3>Misiones del mes ('+mm.length+')</h3>'+(mm.length?mm.map(x=>'<p><b>'+esc(x.titulo)+'</b> · '+(x.fecha_limite?'Hasta '+fmtFechaCorta(x.fecha_limite):'En curso')+'</p>').join(''):'<p class="mute">No tienes misiones en curso.</p>')+'<h3>Incentivos del mes ('+ii.length+')</h3>'+(ii.length?ii.map(x=>'<p><b>'+esc(x.nombre||x.premio)+'</b> <button class="sec" data-user-tab="resultados">Ver avance</button></p>').join(''):'<p class="mute">No hay incentivos activos.</p>')+'</div>';return html;}
+function kingoBuildGamesMenuFallback(){
+  const original=typeof window.salaJuegosHtml==='function'?String(window.salaJuegosHtml()||''):'';
+  // La extensión mecanografia.js ya construye el menú completo cuando está disponible.
+  if(original.includes('data-sj-game=')) return original;
+  const flappy=original.replace('id="sj-game-flappybird"','id="sj-game-flappy-content"');
+  const games=[
+    ['flappybird','🐤','Flappy Bird','Vuela y supera tu récord'],
+    ['typing','⌨️','Reto de Mecanografía','Escribe y gana puntos'],
+    ['puzzle','🧩','Rompecabezas','Arma imágenes y gana puntos'],
+    ['stop','🛑','STOP','Juega en equipo y suma puntos'],
+    ['million','💡','La pregunta del millón','Resuelve el acertijo y gana el premio'],
+    ['papa','🥔','Papa Caliente','Pasa la papa antes de que se acabe el tiempo']
+  ];
+  const buttons=games.map(([id,ico,name,desc])=>'<button type="button" data-sj-game="'+id+'" onclick="kingoSelectGame(\''+id+'\')" style="min-height:92px;border-radius:14px;padding:12px;background:#fff;color:#174c72;border:2px solid #c6d9e7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span style="font-size:1.8rem">'+ico+'</span><b>'+name+'</b><small>'+desc+'</small></button>').join('');
+  const panel=(id,body)=>'<div id="sj-game-'+id+'" style="display:none">'+body+'</div>';
+  return '<section class="card" style="padding:16px;margin-bottom:16px;border:1px solid #d5e3ec;background:linear-gradient(135deg,#f8fbfd,#edf5fa)"><div class="row" style="justify-content:space-between"><h2 style="margin:0;color:#174c72">🎮 Sala de juegos</h2><span class="tag">Selecciona un juego</span></div><p class="mute">Elige una opción para comenzar. Puedes cambiar de juego desde este mismo menú.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px">'+buttons+'</div></section>'+
+  panel('flappybird',flappy)+
+  panel('typing','<section class="card" id="typing-game"><h2>⌨️ Reto de Mecanografía</h2><p class="mute">Cargando el reto…</p></section>')+
+  panel('puzzle','<section class="card" id="rp-root"><p class="mute">Cargando Rompecabezas…</p></section>')+
+  panel('stop','<section class="card" id="stop-root"><p class="mute">Cargando STOP…</p></section>')+
+  panel('million',window.kingoMillionUserHtml?.()||'<section class="card">Cargando La pregunta del millón…</section>')+
+  panel('papa',window.papaCalienteHtml?.()||'<section class="card">Cargando Papa Caliente…</section>');
+}
+window.kingoSelectGame=function(id){
+  const allowed=['flappybird','typing','puzzle','stop','million','papa'];if(!allowed.includes(id))return;
+  allowed.forEach(key=>{const panel=document.getElementById('sj-game-'+key);if(panel)panel.style.display=key===id?'':'none';const button=document.querySelector('[data-sj-game="'+key+'"]');if(button){button.style.background=key===id?'#174c72':'#fff';button.style.color=key===id?'#fff':'#174c72';button.setAttribute('aria-pressed',key===id?'true':'false');}});
+  if(id==='flappybird')window.salaJuegosInit?.();
+  if(id==='typing'&&window.mecanografiaShowGame)window.mecanografiaShowGame('typing');
+  if(id==='puzzle')window.rompecabezasLoadUser?.();
+  if(id==='stop')window.kingoStopLoad?.();
+  if(id==='million')window.kingoMillionUserInit?.();
+  if(id==='papa')window.papaCalienteInit?.();
+  if(id!=='papa')window.papaCalienteCleanup?.();
+};
 function drawUser(){
   if(S && S.creador){ drawCreador(); return; }
   const nombreUsr = (D && D.nombre) ? D.nombre : 'Usuario';
@@ -2984,7 +3018,7 @@ function drawUser(){
     const post='<div class="kg-post" id="postular"><div class="row"><b>✨ Postular una atención increíble</b><span class="tag">+'+PTS_INCREIBLE+' pts si se aprueba</span></div><div style="margin:10px 0;padding:12px 14px;border:1px solid #e7c66d;border-radius:12px;background:rgba(242,182,50,.10)"><b>⭐ ¿Qué se considera una Atención Increíble?</b><p style="margin:5px 0 8px">Es una gestión que supera los estándares habituales y genera un impacto positivo excepcional para el consumidor, la marca o la operación. <b>No basta con haber atendido correctamente.</b></p><p style="margin:0 0 7px"><b>Tu postulación debe demostrar al menos 3 de estos 7 criterios:</b></p><ol style="margin:0;padding-left:22px"><li>Recuperaste exitosamente una experiencia negativa del consumidor.</li><li>El consumidor reconoció explícitamente tu gestión.</li><li>Resolviste una situación compleja o poco habitual.</li><li>Tomaste una iniciativa adicional que generó valor para el consumidor.</li><li>Evitaste una posible escalación o un impacto reputacional.</li><li>Aplicaste procesos o políticas de manera ejemplar.</li><li>Aportaste evidencia clara del resultado obtenido.</li></ol><p style="margin:8px 0 0;font-size:.88rem"><b>¿Cómo se evalúa?</b> Se revisan los hechos documentados y la evidencia. La evaluación usa los mismos criterios para todos; no depende de tu antigüedad, cargo, relación con quien evalúa, ranking ni resultados anteriores. Si no se aprueba, recibirás una observación que explique el motivo.</p><p style="margin:7px 0 0;font-size:.88rem"><b>Postulaciones sin límite:</b> puedes presentar todas las Atenciones Increíbles que consideres. No existe un máximo diario ni mensual. Cada caso se evalúa de forma independiente con los mismos criterios y sin penalizar la cantidad de postulaciones.</p></div><div class="kg-post-form"><label>Número de caso<input id="nc" maxlength="60" placeholder="Ej.: número de caso"></label><label>Cuéntanos qué ocurrió, qué hiciste y qué resultado lograste<textarea id="t" rows="3" maxlength="2000" placeholder="Explica los hechos y señala cuáles de los 7 criterios cumples. Incluye el resultado o evidencia que permite comprobarlo."></textarea><small id="kg-count">0 / 2000</small></label><button onclick="postular()">✨ Postular</button></div></div>';
     cuerpoUser = `<div class="card"><h2 style="margin-top:0">✨ Postular una Atención Increíble</h2><p class="mute">Registra un caso excepcional. Puedes enviar todas las postulaciones que consideres; no existe límite diario ni mensual.</p></div>` + post;
   }else if(userTab === 'juegos'){
-    cuerpoUser = window.salaJuegosHtml();
+    cuerpoUser = kingoBuildGamesMenuFallback();
   }else if(userTab === 'avatar'){
     cuerpoUser = `<div class="card"><h2 style="margin-top:0">👤 Mi avatar</h2><p class="mute">Elige tu personaje de KinGo. Lo verás en tu perfil y en el ranking.</p></div>` + avatarSelectorHtml();
   }else if(userTab === 'dashboard'){
