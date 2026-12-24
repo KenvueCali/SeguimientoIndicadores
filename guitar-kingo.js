@@ -33,7 +33,7 @@
     const bind=(id,fn)=>$(id)?.addEventListener('click',fn);
     bind('gk-generate',()=>{const bpm=Number($('gk-bpm').value),duration=Math.min(900,Math.max(15,Number($('gk-duration').value)||120));if(bpm<40||bpm>240){alert('BPM debe estar entre 40 y 240.');return;}const step=120000/bpm;notes=[];for(let t=0,i=0;t<duration*1000;t+=step,i++)notes.push({time:Math.round(t),lane:(i*7+Math.floor(i/4))%4});renderNotes();});
     bind('gk-add-note',()=>{notes=readNotes();notes.push({time:notes.length?notes[notes.length-1].time+.5:0,lane:0});renderNotes();});
-    bind('gk-save',saveSong);
+    bind('gk-save',()=>saveSong());
     bind('gk-reset',()=>{editId=null;notes=[];const host=$('sj-admin-guitar');if(host)host.innerHTML=adminHtml();bindAdmin();});
     host.querySelectorAll('[data-gk-edit]').forEach(b=>b.addEventListener('click',()=>{editId=b.dataset.gkEdit;const s=(adminState.songs||[]).find(x=>x.id===editId);notes=(s?.notes||[]).map(n=>({time:Number(n.time),lane:Number(n.lane)}));host.innerHTML=adminHtml();bindAdmin();}));
     host.querySelectorAll('[data-gk-status]').forEach(b=>b.addEventListener('click',async()=>{const s=(adminState.songs||[]).find(x=>x.id===b.dataset.gkStatus);if(!s)return;await saveSong(s.id,b.dataset.status,s);}));
