@@ -23,6 +23,7 @@ create table if not exists public.guitar_kingo_sesiones (
  cancion_id uuid not null references public.guitar_kingo_canciones(id),
  cedula text not null references public.usuarios(cedula) on delete cascade,
  notas_totales integer not null default 0,
+ duracion_ms bigint not null default 0,
  iniciada_en timestamptz not null default now(),
  finalizada_en timestamptz,
  puntaje integer,
@@ -96,7 +97,7 @@ end $$;
 
 create or replace function public.guitar_kingo_iniciar(p_ced text,p_clave text,p_cancion uuid)
 returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-declare v_song public.guitar_kingo_canciones%rowtype; v_partida uuid; v_session uuid;
+declare v_song public.guitar_kingo_canciones%rowtype; v_partida uuid; v_session uuid; v_duration bigint;
 begin
  perform public._user(p_ced,p_clave);
  perform pg_advisory_xact_lock(hashtext(p_ced));
@@ -104,8 +105,9 @@ begin
  where id=p_cancion and estado in ('publicada','programada') and now()>=inicia_en and now()<termina_en
  and (cardinality(grupos)=0 or p_ced=any(grupos)) for share;
  if v_song.id is null then raise exception 'Esta canción no está disponible en este momento'; end if;
+ select coalesce(max((value->>'time')::bigint),0) into v_duration from jsonb_array_elements(v_song.notas);
  insert into public.sala_juegos_partidas(cedula) values(p_ced) returning id into v_partida;
- insert into public.guitar_kingo_sesiones(partida_id,cancion_id,cedula,notas_totales) values(v_partida,v_song.id,p_ced,jsonb_array_length(v_song.notas)) returning id into v_session;
+ insert into public.guitar_kingo_sesiones(partida_id,cancion_id,cedula,notas_totales,duracion_ms) values(v_partida,v_song.id,p_ced,jsonb_array_length(v_song.notas),v_duration) returning id into v_session;
  return jsonb_build_object('session_id',v_session,'partida_id',v_partida,'song',jsonb_build_object(
  'id',v_song.id,'title',v_song.titulo,'youtube_id',v_song.youtube_id,'bpm',v_song.bpm,'difficulty',v_song.dificultad,'notes',v_song.notas));
 end $$;
@@ -122,7 +124,7 @@ begin
  if v_s.id is null then raise exception 'La partida no existe o ya fue cerrada'; end if;
  select * into v_song from public.guitar_kingo_canciones where id=v_s.cancion_id;
  v_elapsed:=extract(epoch from (clock_timestamp()-v_s.iniciada_en));
- if v_elapsed<10 then raise exception 'La partida terminó demasiado rápido'; end if;
+ if v_elapsed<greatest(10,(v_s.duracion_ms::numeric/1000)-3) then raise exception 'Debes completar la canción antes de guardar el resultado'; end if;
  if p_puntaje is null or p_puntaje<0 or p_puntaje>v_s.notas_totales*100
  or p_aciertos is null or p_aciertos<0 or p_aciertos>v_s.notas_totales
  or p_fallos is null or p_fallos<0 or p_fallos>v_s.notas_totales
