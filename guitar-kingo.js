@@ -26,7 +26,7 @@
       '<hr><h3>Canciones configuradas</h3>'+
       (a.length?a.map(x=>'<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><b>'+esc(x.title)+'</b><div class="mute">'+x.bpm+' BPM · '+esc(x.difficulty)+' · '+esc(x.status)+' · '+new Date(x.starts_at).toLocaleString()+' – '+new Date(x.ends_at).toLocaleString()+'</div></div><div class="row"><button type="button" class="sec" data-gk-edit="'+x.id+'">Editar</button><button type="button" class="sec" data-gk-status="'+x.id+'" data-status="'+(x.status==='pausada'?'publicada':'pausada')+'">'+(x.status==='pausada'?'Reactivar':'Pausar')+'</button></div></div>').join(''):'<p class="mute">Todavía no hay canciones. Crea la primera.</p>')+'</section>';
   }
-  function readNotes(){const out=[];document.querySelectorAll('[data-note-time]').forEach(el=>{const i=Number(el.dataset.noteTime),lane=$('[data-note-lane="'+i+'"]');out.push({time:Math.max(0,Number(el.value)||0),lane:Number(lane?.value)||0});});return out.sort((a,b)=>a.time-b.time);}
+  function readNotes(){const out=[];document.querySelectorAll('[data-note-time]').forEach(el=>{const i=Number(el.dataset.noteTime),lane=document.querySelector('[data-note-lane="'+i+'"]');out.push({time:Math.max(0,Number(el.value)||0),lane:Number(lane?.value)||0});});return out.sort((a,b)=>a.time-b.time);}
   async function loadAdmin(){const c=ctx();if(!c?.S?.a)return;adminState=await rpc('guitar_kingo_admin_estado',{p_admin:c.S.clave});notes=[];const host=$('sj-admin-guitar');if(host)host.innerHTML=adminHtml();bindAdmin();}
   function bindAdmin(){
     const host=$('gk-admin');if(!host)return;
@@ -43,13 +43,13 @@
   async function saveSong(idOverride,statusOverride,existing){
     const c=ctx(),id=idOverride||editId||null,yt=youtubeId($('gk-youtube')?.value||existing?.youtube_id||'');notes=(statusOverride&&existing?(existing.notes||[]):readNotes()).map(n=>({time:Math.round(Number(n.time)*(statusOverride&&existing?1:1000)),lane:Number(n.lane)}));
     if(!yt){alert('Pega un enlace válido de YouTube.');return;}if(!notes.length){alert('Genera o agrega al menos una nota.');return;}
-    const title=$('gk-title')?.value||existing?.title,bpm=Number($('gk-bpm')?.value||existing?.bpm),points=Number($('gk-points')?.value??existing?.points??10);
-    const starts=$('gk-starts')?.value||localDate(existing?.starts_at),ends=$('gk-ends')?.value||localDate(existing?.ends_at);
+    const title=statusOverride&&existing?existing.title:($('gk-title')?.value||existing?.title),bpm=Number(statusOverride&&existing?existing.bpm:($('gk-bpm')?.value||existing?.bpm)),points=Number(statusOverride&&existing?existing.points:($('gk-points')?.value??existing?.points??10));
+    const starts=statusOverride&&existing?localDate(existing.starts_at):($('gk-starts')?.value||localDate(existing?.starts_at)),ends=statusOverride&&existing?localDate(existing.ends_at):($('gk-ends')?.value||localDate(existing?.ends_at));
     const status=statusOverride||$('gk-status')?.value||'borrador';
     const toIso=v=>v?new Date(v).toISOString():null;
     if(!title?.trim()||!starts||!ends||new Date(ends)<=new Date(starts)){alert('Completa título y periodo de disponibilidad válido.');return;}
     const btn=$('gk-save'),msg=$('gk-admin-status');if(btn){btn.disabled=true;btn.textContent='Guardando…';}
-    try{await rpc('guitar_kingo_admin_guardar',{p_admin:c.S.clave,p_id:id,p_titulo:title,p_youtube_id:yt,p_bpm:bpm,p_dificultad:$('gk-difficulty')?.value||existing?.difficulty||'medio',p_notas:notes,p_puntos:points,p_inicia_en:toIso(starts),p_termina_en:toIso(ends),p_estado:status,p_grupos:[]});editId=null;await loadAdmin();if(msg)msg.textContent='Canción guardada.';}
+    try{await rpc('guitar_kingo_admin_guardar',{p_admin:c.S.clave,p_id:id,p_titulo:title,p_youtube_id:yt,p_bpm:bpm,p_dificultad:statusOverride&&existing?existing.difficulty:($('gk-difficulty')?.value||existing?.difficulty||'medio'),p_notas:notes,p_puntos:points,p_inicia_en:toIso(starts),p_termina_en:toIso(ends),p_estado:status,p_grupos:[]});editId=null;await loadAdmin();if(msg)msg.textContent='Canción guardada.';}
     catch(e){alert(e.message||'No se pudo guardar la canción.');if(btn){btn.disabled=false;btn.textContent='Guardar canción';}}
   }
   async function loadYT(){if(window.YT?.Player)return window.YT; if(apiPromise)return apiPromise;apiPromise=new Promise((resolve,reject)=>{const old=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{try{old?.();}catch(e){}resolve(window.YT);};const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>reject(new Error('No se pudo cargar el reproductor de YouTube.'));document.head.appendChild(s);});return apiPromise;}
