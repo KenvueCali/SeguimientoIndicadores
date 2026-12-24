@@ -290,7 +290,7 @@
       panel('stop','<section class="card" id="stop-root"><p class="mute">Cargando STOP…</p></section>')+
       panel('million',window.kingoMillionUserHtml?.()||'<section class="card">La pregunta del millón no está disponible.</section>')+
       panel('papa',window.papaCalienteHtml?.()||'<section class="card">Papa Caliente no está disponible.</section>')+
-      panel('guitar',window.guitarKingoUserHtml?.()||'<section class="card">Guitar KINGO no está disponible.</section>')+
+      panel('guitar',window.guitarKingoUserHtml?.()||'<section class="card">Guitar KINGO no está disponible.</section>')
   };
   const oldUserInit=window.salaJuegosInit;
   if(oldUserInit)window.salaJuegosInit=async function(){await oldUserInit();if(selectedGame==='stop')await window.kingoStopLoad?.();if(selectedGame==='papa')await window.papaCalienteInit?.();};
