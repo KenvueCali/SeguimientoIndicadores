@@ -72,7 +72,7 @@ begin
    (coalesce((v_power->>'pickup_every')::integer,0) not between 3 and 100 or
     coalesce((v_power->>'seconds_per_pickup')::integer,0) not between 1 and 10 or
     coalesce((v_power->>'max_seconds')::integer,0) not between 5 and 60 or
-    upper(coalesce(v_power->>'activation_key','SPACE')) not in ('SPACE','SHIFT','ENTER','A','S','D','F','J','K','L')) then
+    upper(coalesce(v_power->>'activation_key','SPACE')) not in ('SPACE','SHIFT','ENTER','A','S')) then
    raise exception 'Configuración de KINGO POWER no válida';
  end if;
  insert into public.guitar_kingo_canciones(id,titulo,youtube_id,bpm,dificultad,notas,puntos_por_partida,inicia_en,termina_en,estado,grupos,power_config,actualizada_en)
