@@ -130,7 +130,7 @@ create or replace function public.guitar_kingo_finalizar_v2(
 ) returns jsonb language plpgsql security definer set search_path=public,extensions as $$
 declare v_s public.guitar_kingo_sesiones%rowtype; v_song public.guitar_kingo_canciones%rowtype;
  v_elapsed numeric; v_reward integer:=0; v_today integer:=0; v_month text:=to_char(now() at time zone 'America/Bogota','YYYY-MM');
- v_power jsonb; v_valid_pickups integer:=0; v_accuracy numeric; v_power_hits integer:=0;
+ v_power jsonb; v_valid_pickups integer:=0; v_accuracy numeric; v_power_hits integer:=0; v_max_power_hits integer:=0;
 begin
  perform public._user(p_ced,p_clave); perform pg_advisory_xact_lock(hashtext(p_ced));
  select * into v_s from public.guitar_kingo_sesiones where id=p_sesion and cedula=p_ced and finalizada_en is null for update;
@@ -150,6 +150,8 @@ begin
    if v_valid_pickups<>jsonb_array_length(coalesce(p_power_notas,'[]'::jsonb)) then raise exception 'Se detectaron notas POWER no válidas'; end if;
    select count(*) into v_power_hits from (select distinct (value)::integer idx from jsonb_array_elements_text(coalesce(p_power_hit_notas,'[]'::jsonb))) q where idx>=0 and idx<v_s.notas_totales;
    if v_power_hits<>jsonb_array_length(coalesce(p_power_hit_notas,'[]'::jsonb)) or v_power_hits>p_aciertos then raise exception 'Aciertos con multiplicador no válidos'; end if;
+   v_max_power_hits:=ceil((p_power_duracion_ms::numeric/1000)*(v_song.bpm::numeric/60)*4)::integer+1;
+   if v_power_hits>v_max_power_hits then raise exception 'Hay más notas x2 que las posibles durante el tiempo de poder'; end if;
    if p_power_duracion_ms<0 or p_power_duracion_ms>least(coalesce((v_power->>'max_seconds')::integer,20),v_valid_pickups*coalesce((v_power->>'seconds_per_pickup')::integer,2))*1000 then raise exception 'Duración POWER no válida'; end if;
    if p_puntaje>p_aciertos*100+v_power_hits*100 then raise exception 'El puntaje supera el multiplicador x2 permitido'; end if;
  else
