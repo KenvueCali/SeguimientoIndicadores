@@ -46,7 +46,7 @@ begin
  perform public._admin(p_admin);
  return jsonb_build_object('songs',coalesce((select jsonb_agg(jsonb_build_object(
  'id',id,'title',titulo,'youtube_id',youtube_id,'bpm',bpm,'difficulty',dificultad,'notes',notas,
- 'points',puntos_por_partida,'starts_at',inicia_en,'ends_at',termina_en,'status',estado,'groups',grupos,'power_config',power_config
+ 'points',puntos_por_partida,'starts_at',inicia_en,'ends_at',termina_en,'status',estado,'groups',grupos,'power_config',power_config,'leaderboard',coalesce((select jsonb_agg(jsonb_build_object('name',u.nombre,'score',s.puntaje,'difficulty',s.dificultad_jugada,'accuracy',s.precision,'best_combo',s.mejor_combo) order by s.puntaje desc,s.precision desc,s.mejor_combo desc) from public.guitar_kingo_sesiones s join public.usuarios u on u.cedula=s.cedula where s.cancion_id=public.guitar_kingo_canciones.id and s.finalizada_en is not null and s.id=(select s2.id from public.guitar_kingo_sesiones s2 where s2.cancion_id=s.cancion_id and s2.cedula=s.cedula and s2.dificultad_jugada=s.dificultad_jugada and s2.finalizada_en is not null order by s2.puntaje desc,s2.finalizada_en asc limit 1)),'[]'::jsonb)
  ) order by creada_en desc) from public.guitar_kingo_canciones),'[]'::jsonb));
 end $$;
 
