@@ -6,7 +6,8 @@ alter table public.guitar_kingo_sesiones
   add column if not exists precision numeric(5,2) not null default 0,
   add column if not exists mejor_combo integer not null default 0,
   add column if not exists power_notas jsonb not null default '[]'::jsonb,
-  add column if not exists power_duracion_ms integer not null default 0;
+  add column if not exists power_duracion_ms integer not null default 0,
+  add column if not exists power_hits jsonb not null default '[]'::jsonb;
 
 create or replace function public.guitar_kingo_notas_dificultad(p_notas jsonb,p_dificultad text)
 returns jsonb language plpgsql immutable set search_path=public,extensions as $$
@@ -125,11 +126,11 @@ end $$;
 
 create or replace function public.guitar_kingo_finalizar_v2(
  p_ced text,p_clave text,p_sesion uuid,p_puntaje integer,p_aciertos integer,p_fallos integer,
- p_mejor_combo integer,p_power_notas jsonb,p_power_duracion_ms integer
+ p_mejor_combo integer,p_power_notas jsonb,p_power_hit_notas jsonb,p_power_duracion_ms integer
 ) returns jsonb language plpgsql security definer set search_path=public,extensions as $$
 declare v_s public.guitar_kingo_sesiones%rowtype; v_song public.guitar_kingo_canciones%rowtype;
  v_elapsed numeric; v_reward integer:=0; v_today integer:=0; v_month text:=to_char(now() at time zone 'America/Bogota','YYYY-MM');
- v_power jsonb; v_valid_pickups integer:=0; v_accuracy numeric;
+ v_power jsonb; v_valid_pickups integer:=0; v_accuracy numeric; v_power_hits integer:=0;
 begin
  perform public._user(p_ced,p_clave); perform pg_advisory_xact_lock(hashtext(p_ced));
  select * into v_s from public.guitar_kingo_sesiones where id=p_sesion and cedula=p_ced and finalizada_en is null for update;
@@ -143,13 +144,16 @@ begin
  raise exception 'Resultado de partida incompleto o no válido'; end if;
  v_power:=coalesce(v_song.power_config,'{}'::jsonb);
  if coalesce((v_power->>'enabled')::boolean,false) then
-   if jsonb_typeof(coalesce(p_power_notas,'[]'::jsonb))<>'array' or jsonb_array_length(coalesce(p_power_notas,'[]'::jsonb))>p_aciertos then raise exception 'Registro de notas POWER no válido'; end if;
+   if jsonb_typeof(coalesce(p_power_notas,'[]'::jsonb))<>'array' or jsonb_array_length(coalesce(p_power_notas,'[]'::jsonb))>p_aciertos or jsonb_typeof(coalesce(p_power_hit_notas,'[]'::jsonb))<>'array' or jsonb_array_length(coalesce(p_power_hit_notas,'[]'::jsonb))>p_aciertos then raise exception 'Registro de notas POWER no válido'; end if;
    select count(*) into v_valid_pickups from (select distinct (value)::integer idx from jsonb_array_elements_text(coalesce(p_power_notas,'[]'::jsonb))) q
    where idx>=0 and idx<v_s.notas_totales and ((idx+1)%coalesce((v_power->>'pickup_every')::integer,12)=0);
    if v_valid_pickups<>jsonb_array_length(coalesce(p_power_notas,'[]'::jsonb)) then raise exception 'Se detectaron notas POWER no válidas'; end if;
-   if p_power_duracion_ms<0 or p_power_duracion_ms>coalesce((v_power->>'max_seconds')::integer,20)*1000 then raise exception 'Duración POWER no válida'; end if;
+   select count(*) into v_power_hits from (select distinct (value)::integer idx from jsonb_array_elements_text(coalesce(p_power_hit_notas,'[]'::jsonb))) q where idx>=0 and idx<v_s.notas_totales;
+   if v_power_hits<>jsonb_array_length(coalesce(p_power_hit_notas,'[]'::jsonb)) or v_power_hits>p_aciertos then raise exception 'Aciertos con multiplicador no válidos'; end if;
+   if p_power_duracion_ms<0 or p_power_duracion_ms>least(coalesce((v_power->>'max_seconds')::integer,20),v_valid_pickups*coalesce((v_power->>'seconds_per_pickup')::integer,2))*1000 then raise exception 'Duración POWER no válida'; end if;
+   if p_puntaje>p_aciertos*100+v_power_hits*100 then raise exception 'El puntaje supera el multiplicador x2 permitido'; end if;
  else
-   if jsonb_array_length(coalesce(p_power_notas,'[]'::jsonb))>0 or coalesce(p_power_duracion_ms,0)>0 then raise exception 'KINGO POWER no está habilitado'; end if;
+   if jsonb_array_length(coalesce(p_power_notas,'[]'::jsonb))>0 or jsonb_array_length(coalesce(p_power_hit_notas,'[]'::jsonb))>0 or coalesce(p_power_duracion_ms,0)>0 then raise exception 'KINGO POWER no está habilitado'; end if;
    v_valid_pickups:=0;
  end if;
  v_accuracy:=case when v_s.notas_totales=0 then 0 else round(p_aciertos::numeric/v_s.notas_totales*100,2) end;
@@ -158,7 +162,7 @@ begin
  if p_aciertos>0 then v_reward:=least(v_song.puntos_por_partida,greatest(0,100-v_today)); end if;
  update public.guitar_kingo_sesiones set finalizada_en=now(),puntaje=p_puntaje,aciertos=p_aciertos,fallos=p_fallos,
  puntos_otorgados=v_reward,precision=v_accuracy,mejor_combo=greatest(0,p_mejor_combo),
- power_notas=coalesce(p_power_notas,'[]'::jsonb),power_duracion_ms=greatest(0,p_power_duracion_ms) where id=p_sesion;
+ power_notas=coalesce(p_power_notas,'[]'::jsonb),power_hits=coalesce(p_power_hit_notas,'[]'::jsonb),power_duracion_ms=greatest(0,p_power_duracion_ms) where id=p_sesion;
  update public.sala_juegos_partidas set finalizada_en=now(),puntaje=p_puntaje,puntos_otorgados=v_reward where id=v_s.partida_id;
  if v_reward>0 then
   insert into public.guitar_kingo_recompensas(sesion_id,cedula,puntos) values(p_sesion,p_ced,v_reward);
